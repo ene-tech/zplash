@@ -2612,6 +2612,13 @@ const HeroSection = () => {
       const bottom = copy.getBoundingClientRect().bottom - section.getBoundingClientRect().top
 
       section.style.setProperty('--gr-copy-bottom', `${Math.round(bottom)}px`)
+
+      // Zplash: borde izquierdo del texto medido desde la foto de fondo. En
+      // pantallas anchas el texto queda lejos del borde y lo que sobra a su
+      // izquierda muestra la foto en vez de crema (ver .gr-fondo::after)
+      const fondo = section.querySelector('.gr-fondo')
+      const left = copy.getBoundingClientRect().left - (fondo ?? section).getBoundingClientRect().left
+      section.style.setProperty('--gr-copy-left', `${Math.round(left)}px`)
     }
 
     const observer = new ResizeObserver(measure)
@@ -3090,8 +3097,19 @@ const BLOCK_CSS = `@layer theme, base, components, utilities;
 }
 
 @media (min-width: 768px) {
+  /* Zplash: a la izquierda del texto (--gr-copy-left, lo mide el componente)
+     se ve la foto; de ahí a la derecha, el degradé de siempre en porcentajes */
   .gr-fondo::after {
-    background: linear-gradient(90deg, var(--gr-panel) 0%, var(--gr-panel) 34%, color-mix(in srgb, var(--gr-panel) 55%, transparent) 50%, transparent 66%);
+    background: linear-gradient(
+      90deg,
+      /* La foto asoma a la izquierda solo si el texto empieza a más de 200 px
+         del borde (pantallas anchas) y crece de a poco; si no, todo crema */
+      transparent calc(min(var(--gr-copy-left, 0px) - 40px, max(0px, (var(--gr-copy-left, 0px) - 200px) * 2)) - 180px),
+      var(--gr-panel) min(calc(var(--gr-copy-left, 0px) - 40px), max(0px, calc((var(--gr-copy-left, 0px) - 200px) * 2))),
+      var(--gr-panel) 34%,
+      color-mix(in srgb, var(--gr-panel) 55%, transparent) 50%,
+      transparent 66%
+    );
   }
 }
 
@@ -3315,6 +3333,43 @@ const BLOCK_CSS = `@layer theme, base, components, utilities;
 
 .gr-root {
   --gr-phone: min(258px, calc(100vw - 96px));
+}
+
+/* Zplash, solo celular: la foto del lavado va en una franja bajo el texto (no
+   detrás de todo el bloque, que la agrandaba demasiado) y el celular, chico en
+   la esquina de abajo a la izquierda para que el protagonista sea el lavado */
+@media (max-width: 767px) {
+  .gr-root {
+    --gr-foto-h: 400px;
+  }
+
+  .gr-panel {
+    min-height: calc(var(--gr-copy-bottom, 600px) + 24px + var(--gr-foto-h));
+  }
+
+  /* El fondo sigue tapando el mapa detrás del texto; la foto va solo en la franja */
+  .gr-fondo {
+    background-color: var(--gr-panel);
+  }
+
+  .gr-fondo img {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--gr-foto-h);
+  }
+
+  .gr-fondo::after {
+    background: linear-gradient(180deg, var(--gr-panel) 0%, var(--gr-panel) calc(var(--gr-copy-bottom, 600px) + 24px), transparent calc(var(--gr-copy-bottom, 600px) + 72px));
+  }
+
+  /* A la izquierda: ahí la foto muestra reja y cielo; el auto y el hombre quedan libres */
+  .gr-phone-spot {
+    top: auto;
+    bottom: 18px;
+    left: 14px;
+    scale: 0.46;
+    transform-origin: 0 100%;
+  }
 }
 
 @media (min-width: 768px) {

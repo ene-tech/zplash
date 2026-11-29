@@ -1,15 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CheckCheck } from "lucide-react";
+import { CheckCircle2, Droplets, RefreshCw, Ticket, Wind } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
+import { Russo_One } from "next/font/google";
 import { cn } from "@/lib/utils";
+import * as PricingCard from "@/components/ui/pricing-card";
 import { PASES_INCLUIDOS_X3, fmtCLP } from "@/lib/helpers";
 import type { PreciosPublicos } from "@/components/cliente/types";
 import { INCLUYE_LAVADO } from "./EscaleraTickets";
 import { FormularioCompraTickets } from "./FormularioCompraTickets";
 import { ConsultaTickets } from "./ConsultaTickets";
+
+// Números grandes de la tarjeta en celular (cuántos lavados trae): gruesos,
+// cuadrados y en cursiva con sombra dorada, al estilo del logo.
+const russo = Russo_One({ weight: "400", subsets: ["latin"], display: "swap" });
 
 // Precios de la sección Lavados de la landing, con el diseño de "pricing"
 // (21st.dev, @uilayout.contact) en dorado Zplash: tarjetas con la destacada en
@@ -32,7 +38,10 @@ type Tarjeta = {
   vence?: string;
   etiqueta?: string;
   destacada?: boolean;
-  boton: { texto: string; href: string };
+  // Cuántos lavados trae ("4", "10+"): va grande, saliéndose de la tarjeta
+  numero?: number | string;
+  // Sin botón, la tarjeta muestra lo que se le pase como children (Pack 10/+)
+  boton?: { texto: string; href: string };
   incluyeTitulo: string;
   incluye: string[];
 };
@@ -45,17 +54,6 @@ const aparecer = (i: number) => ({
   transition: { duration: 0.45, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] as const },
 });
 
-function Check({ texto }: { texto: string }) {
-  return (
-    <li className="flex items-center gap-3">
-      <span className="grid size-6 shrink-0 place-content-center rounded-full border border-[#E5AE00] bg-white">
-        <CheckCheck className="size-4 text-[#B58500]" aria-hidden />
-      </span>
-      <span className="text-sm text-neutral-600">{texto}</span>
-    </li>
-  );
-}
-
 const claseBoton = (destacada?: boolean) =>
   cn(
     "block w-full rounded-xl p-3.5 text-center text-lg font-semibold no-underline transition-transform active:scale-[0.98]",
@@ -64,89 +62,114 @@ const claseBoton = (destacada?: boolean) =>
       : "border border-neutral-700 bg-gradient-to-t from-neutral-900 to-neutral-600 text-white shadow-lg shadow-neutral-900/30",
   );
 
-// En celular la tarjeta es compacta (nombre, precio, por lavado y botón al
-// costado; sin descripción ni lista) para que los 3 tickets quepan en una
-// pantalla; la lista va una sola vez debajo del grupo (IncluyeCelular).
+// Ícono de la tarjeta que no tiene número (Zona Aspirado)
+function IconoTarjeta({ clave }: { clave: string }) {
+  const props = { className: "text-[#B58500]", "aria-hidden": true } as const;
+  if (clave === "lavado_unico") return <Droplets {...props} />;
+  if (clave.startsWith("plan_")) return <RefreshCw {...props} />;
+  if (clave === "zona_aspirado") return <Wind {...props} />;
+  return <Ticket {...props} />;
+}
+
+// Tarjeta de precio de ui/pricing-card (21st.dev), en celular y escritorio:
+// número grande de lavados a la izquierda, nombre, etiqueta, precio (tachado el normal si es promo) y botón; abajo
+// la descripción y lo que incluye.
+function TarjetaPrecioCard({ t, children }: { t: Tarjeta; children?: ReactNode }) {
+  const original = t.ahorro && t.ahorro > 0 ? t.precio + t.ahorro : null;
+  // Con el número grande al lado, el nombre no lo repite ("4 Tickets de Lavado" → "Tickets de Lavado")
+  const nombreCorto = typeof t.numero === "number" ? t.nombre.replace(new RegExp(`^${t.numero} `), "") : t.nombre;
+  return (
+    <PricingCard.Card className={cn("h-full max-w-none", t.destacada && "border-[#E5AE00] ring-2 ring-[#FFC72C]")}>
+      <PricingCard.Header className={t.destacada ? "bg-[#FFF8E1]" : undefined}>
+        <PricingCard.Plan className="mb-6 items-start justify-start gap-3">
+          {/* El número grande va a la izquierda del nombre, en lugar del ícono,
+              y se sale por arriba de la tarjeta */}
+          {t.numero != null && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                russo.className,
+                "relative z-10 -mt-16 -ml-1 inline-block shrink-0 -skew-x-12 text-neutral-950 select-none",
+                // "10+" ocupa el triple de ancho: más chico y apretado para que quepa el nombre
+                String(t.numero).length > 1 ? "text-[84px] tracking-tighter" : "text-[120px]",
+                // Después del tamaño: cn() borra un leading puesto antes de un text-[...]
+                "leading-[0.8]",
+              )}
+              style={{ textShadow: "-4px 3px 0 #FFC72C" }}
+            >
+              {t.numero}
+            </span>
+          )}
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <PricingCard.PlanName>
+              {t.numero == null && <IconoTarjeta clave={t.clave} />}
+              {/* El número grande es aria-hidden: el lector de pantalla oye el nombre completo */}
+              <h3 className="m-0 text-base font-semibold text-neutral-900">
+                <span aria-hidden="true">{nombreCorto}</span>
+                <span className="sr-only">{typeof t.numero === "string" ? `${t.numero} ${t.nombre}` : t.nombre}</span>
+              </h3>
+            </PricingCard.PlanName>
+            {t.etiqueta && (
+              <PricingCard.Badge className="shrink-0 border-[#E5AE00] whitespace-nowrap bg-[#FFC72C] font-semibold text-neutral-900">
+                {t.etiqueta}
+              </PricingCard.Badge>
+            )}
+          </div>
+        </PricingCard.Plan>
+        <PricingCard.Price className="mb-1 flex-wrap gap-x-1.5 gap-y-0">
+          <PricingCard.MainPrice className="text-neutral-900">{fmtCLP(t.precio)}</PricingCard.MainPrice>
+          <PricingCard.Period>{t.sufijo}</PricingCard.Period>
+          {original && <PricingCard.OriginalPrice>{fmtCLP(original)}</PricingCard.OriginalPrice>}
+        </PricingCard.Price>
+        {(t.detalle || original) && (
+          <p className="m-0 text-[13px]">
+            {t.detalle && <span className="font-semibold text-[#8A6500]">{t.detalle}</span>}
+            {t.detalle && original ? " · " : null}
+            {original && <span className="font-semibold text-[var(--green)]">Ahorras {fmtCLP(t.ahorro!)}</span>}
+          </p>
+        )}
+        {t.vence && <p className="m-0 mt-0.5 text-[13px] text-neutral-600">{t.vence}</p>}
+        {t.boton && (
+          <Link href={t.boton.href} className={cn(claseBoton(t.destacada), "relative mt-4")}>
+            {t.boton.texto}
+          </Link>
+        )}
+        {children}
+      </PricingCard.Header>
+      <PricingCard.Body className="space-y-4 pt-0">
+        <PricingCard.Description className="m-0 text-sm text-neutral-600">{t.descripcion}</PricingCard.Description>
+        <PricingCard.Separator>{t.incluyeTitulo}</PricingCard.Separator>
+        <PricingCard.List className="m-0 list-none p-0">
+          {t.incluye.map((x) => (
+            <PricingCard.ListItem key={x} className="text-neutral-600">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#B58500]" aria-hidden="true" />
+              <span>{x}</span>
+            </PricingCard.ListItem>
+          ))}
+        </PricingCard.List>
+      </PricingCard.Body>
+    </PricingCard.Card>
+  );
+}
+
+// Tarjeta con su animación de entrada
 function TarjetaPrecio({ t, i }: { t: Tarjeta; i: number }) {
   return (
-    <motion.div
-      {...aparecer(i)}
-      className={cn(
-        "relative flex flex-col rounded-2xl border border-neutral-200 p-4 md:p-6",
-        t.destacada ? "bg-[#FFF8E1] ring-2 ring-[#FFC72C]" : "bg-white",
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="m-0 text-lg font-semibold text-neutral-900 md:text-2xl">{t.nombre}</h3>
-        {t.etiqueta && (
-          <span className="shrink-0 rounded-full bg-[#FFC72C] px-2.5 py-0.5 text-[11px] font-semibold text-neutral-900 md:px-3 md:py-1 md:text-xs">
-            {t.etiqueta}
-          </span>
-        )}
-      </div>
-      <p className="mt-2 mb-4 hidden text-sm text-neutral-600 md:block">{t.descripcion}</p>
-
-      <div className="mt-1 flex items-end justify-between gap-3 md:mt-0 md:block">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-1.5">
-            <span className="text-[26px] leading-tight font-semibold text-neutral-900 md:text-4xl">{fmtCLP(t.precio)}</span>
-            <span className="text-sm text-neutral-600 md:text-base">{t.sufijo}</span>
-          </div>
-          <p className="mt-0.5 text-[13px] md:mt-1 md:mb-5 md:min-h-[1.25rem] md:text-sm">
-            {t.detalle && <span className="font-semibold text-[#8A6500]">{t.detalle}</span>}
-            {t.detalle && t.ahorro && t.ahorro > 0 ? " · " : null}
-            {t.ahorro && t.ahorro > 0 ? <span className="font-semibold text-[var(--green)]">Ahorras {fmtCLP(t.ahorro)}</span> : null}
-          </p>
-          {t.vence && <p className="mt-0.5 text-[13px] text-neutral-600 md:-mt-4 md:mb-5 md:text-sm">{t.vence}</p>}
-        </div>
-        <Link
-          href={t.boton.href}
-          className={cn(claseBoton(t.destacada), "w-auto shrink-0 px-4 py-2.5 text-base md:w-full md:p-3.5 md:text-lg")}
-        >
-          {t.boton.texto}
-        </Link>
-      </div>
-
-      <div className="mt-6 hidden border-t border-neutral-200 pt-4 md:block">
-        <p className="mb-3 text-sm font-semibold tracking-wide text-neutral-900 uppercase">{t.incluyeTitulo}</p>
-        <ul className="m-0 list-none space-y-2 p-0">
-          {t.incluye.map((x) => (
-            <Check key={x} texto={x} />
-          ))}
-        </ul>
-      </div>
+    <motion.div {...aparecer(i)} className="min-w-0 md:h-full">
+      <TarjetaPrecioCard t={t} />
     </motion.div>
   );
 }
 
-function Grilla({
-  tarjetas,
-  columnas,
-  incluye,
-}: {
-  tarjetas: Tarjeta[];
-  columnas: 2 | 3;
-  incluye?: { titulo: string; items: string[] };
-}) {
+function Grilla({ tarjetas, columnas }: { tarjetas: Tarjeta[]; columnas: 2 | 3 }) {
   return (
-    <div className="mb-6">
-      <div className={cn("grid gap-3 md:gap-4", columnas === 3 ? "md:grid-cols-3" : "md:grid-cols-2")}>
+    <div className="mb-6 px-3 pt-10 md:px-0">
+      <div className={cn("grid gap-y-14 md:gap-x-4", columnas === 3 ? "md:grid-cols-3" : "md:grid-cols-2")}>
         {tarjetas.map((t, i) => (
           <TarjetaPrecio key={t.clave} t={t} i={i} />
         ))}
       </div>
-      {incluye && <IncluyeCelular titulo={incluye.titulo} items={incluye.items} />}
     </div>
-  );
-}
-
-// Solo celular: lo que incluye cada lavado, una vez por grupo y en poco alto
-function IncluyeCelular({ titulo, items }: { titulo: string; items: string[] }) {
-  return (
-    <p className="mt-3 text-[13px] leading-snug text-neutral-600 md:hidden">
-      <span className="font-semibold text-neutral-900">{titulo}: </span>
-      {items.join(" · ")}.
-    </p>
   );
 }
 
@@ -164,6 +187,7 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
       descripcion: "Lavado exterior para cualquier tipo de vehículo (Estándar) y aspirado autoservicio sin límite.",
       precio: unitario,
       sufijo: "pago único",
+      numero: 1,
       boton: { texto: "Comprar", href: "/pagar?item=lavado_unico" },
       incluyeTitulo: "Incluye",
       incluye: ["Sin reserva de hora", ...INCLUYE_LAVADO],
@@ -177,6 +201,7 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
       detalle: `${fmtCLP(Math.round(p2.precio / p2.lavados))} por lavado`,
       ahorro: unitario * p2.lavados - p2.precio,
       vence: textoVence(p2.vigenciaDias),
+      numero: p2.lavados,
       boton: { texto: "Comprar", href: "/pagar?item=promo_2_lavados" },
       incluyeTitulo: "Cada lavado incluye",
       incluye: [`Válidos ${p2.vigenciaDias} días desde la compra`, "Uso en 1 patente", ...INCLUYE_LAVADO],
@@ -190,6 +215,7 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
       detalle: `${fmtCLP(Math.round(p4.precio / p4.lavados))} por lavado`,
       ahorro: unitario * p4.lavados - p4.precio,
       vence: textoVence(p4.vigenciaDias),
+      numero: p4.lavados,
       etiqueta: "Más conveniente",
       destacada: true,
       boton: { texto: "Comprar", href: "/pagar?item=promo_5_lavados" },
@@ -200,13 +226,13 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
 
   return (
     <MotionConfig reducedMotion="user">
-      <Grilla tarjetas={tarjetas} columnas={3} incluye={{ titulo: "Cada lavado incluye", items: INCLUYE_LAVADO }} />
+      <Grilla tarjetas={tarjetas} columnas={3} />
     </MotionConfig>
   );
 }
 
 export function TarjetasPlanes({ precios }: { precios: PreciosPublicos }) {
-  const comunes = ["Renovación automática con tu tarjeta", "Te avisamos antes de que venza", "Aspirado autoservicio sin límite"];
+  const comunes = ["Renovación automática con tu tarjeta", "Aspirado autoservicio sin límite"];
   const tarjetas: Tarjeta[] = [
     {
       clave: "plan_x3",
@@ -215,6 +241,7 @@ export function TarjetasPlanes({ precios }: { precios: PreciosPublicos }) {
       precio: precios.planX3Oneclick.precio,
       sufijo: "/ mes",
       detalle: `${PASES_INCLUIDOS_X3} lavados al mes · ${fmtCLP(Math.round(precios.planX3Oneclick.precio / PASES_INCLUIDOS_X3))} c/u`,
+      numero: PASES_INCLUIDOS_X3,
       boton: { texto: "Activar plan", href: "/pagar?item=plan_x3" },
       incluyeTitulo: "Incluye",
       incluye: [`${PASES_INCLUIDOS_X3} lavados Full Tunnel al mes`, ...comunes],
@@ -228,6 +255,7 @@ export function TarjetasPlanes({ precios }: { precios: PreciosPublicos }) {
       detalle: `5 lavados al mes · ${fmtCLP(Math.round(precios.planOneclick.precio / 5))} c/u`,
       etiqueta: "¿Lavas todos los meses?",
       destacada: true,
+      numero: 5,
       boton: { texto: "Activar plan", href: "/servicios/plan-mensual" },
       incluyeTitulo: "Incluye",
       incluye: ["5 lavados Full Tunnel al mes", ...comunes],
@@ -236,7 +264,7 @@ export function TarjetasPlanes({ precios }: { precios: PreciosPublicos }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Grilla tarjetas={tarjetas} columnas={2} incluye={{ titulo: "Los planes incluyen", items: comunes }} />
+      <Grilla tarjetas={tarjetas} columnas={2} />
     </MotionConfig>
   );
 }
@@ -257,50 +285,50 @@ export function TarjetaAspirado({ precios }: { precios: PreciosPublicos | null }
   };
   return (
     <MotionConfig reducedMotion="user">
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
+      <div className="mb-6 grid gap-4 px-3 md:grid-cols-3 md:px-0">
         <TarjetaPrecio t={t} i={0} />
       </div>
     </MotionConfig>
   );
 }
 
-// Venta empresa: tarjeta ancha con el mismo diseño. Comprar abre el mismo
-// formulario de siempre (FormularioCompraTickets) y la consulta de tickets.
+// Venta empresa: misma tarjeta que el resto, con "10+" grande. Comprar abre el
+// mismo formulario de siempre (FormularioCompraTickets) y la consulta de tickets.
 export function TarjetaEmpresa({ precios }: { precios: PreciosPublicos | null }) {
   const [compraAbierta, setCompraAbierta] = useState(false);
   const [consultaAbierta, setConsultaAbierta] = useState(false);
   const tickets = precios?.tickets;
+  if (!tickets) return null;
+
+  const t: Tarjeta = {
+    clave: "pack_tickets",
+    nombre: "Pack de Tickets",
+    descripcion:
+      "Tickets de lavado prepagados para tu flota, tu familia o tu día a día. Cómpralos por adelantado y úsalos cuando quieras.",
+    precio: tickets.precioBase,
+    sufijo: `${tickets.cantidadMinima} tickets`,
+    detalle: `${fmtCLP(tickets.precioUnitario)} por lavado`,
+    etiqueta: "Para cualquier patente",
+    numero: `${tickets.cantidadMinima}+`,
+    incluyeTitulo: "Incluye",
+    incluye: [
+      "Abierto a cualquier patente, o limitado a las de tu flota",
+      "Gestión de cada ticket desde Mi Cuenta, con informe de uso",
+      `Válido ${tickets.vigenciaDias} días desde la compra`,
+      `Agrega los que quieras desde ${tickets.cantidadMinima}`,
+      "Boleta o factura, IVA incluido",
+    ],
+  };
 
   return (
     <MotionConfig reducedMotion="user">
-      <motion.div {...aparecer(0)} className="mb-6 rounded-2xl border border-neutral-200 bg-white p-6">
-        <div className="grid gap-6 md:grid-cols-[1.1fr_1fr]">
-          <div>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <h3 className="m-0 text-2xl font-semibold text-neutral-900">
-                <Link href="/pack-tickets" className="text-inherit no-underline">
-                  Pack de Tickets 10/+
-                </Link>
-              </h3>
-              <span className="shrink-0 rounded-full bg-[#FFC72C] px-3 py-1 text-xs font-semibold text-neutral-900">
-                Para cualquier patente
-              </span>
-            </div>
-            <p className="mt-2 mb-4 text-sm text-neutral-600">
-              Tickets de lavado prepagados para tu flota, tu familia o tu día a día. Cómpralos por adelantado y úsalos
-              cuando quieras.
-            </p>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <span className="text-4xl font-semibold text-neutral-900">{tickets ? fmtCLP(tickets.precioBase) : "..."}</span>
-              <span className="text-neutral-600">{tickets ? `${tickets.cantidadMinima} tickets` : ""}</span>
-            </div>
-            <p className="mt-1 mb-5 text-sm font-semibold text-[#8A6500]">
-              {tickets ? `${fmtCLP(tickets.precioUnitario)} por lavado` : ""}
-            </p>
-            <button type="button" className={claseBoton(false)} onClick={() => setCompraAbierta((v) => !v)}>
+      <div className="mb-6 grid gap-4 px-3 pt-10 md:grid-cols-2 md:px-0">
+        <motion.div {...aparecer(0)} className="min-w-0">
+          <TarjetaPrecioCard t={t}>
+            <button type="button" className={cn(claseBoton(false), "relative mt-4")} onClick={() => setCompraAbierta((v) => !v)}>
               {compraAbierta ? "Cerrar" : "Comprar"}
             </button>
-            {compraAbierta && tickets && (
+            {compraAbierta && (
               <FormularioCompraTickets
                 cantidadMinima={tickets.cantidadMinima}
                 cantidadMaxima={tickets.cantidadMaxima}
@@ -309,30 +337,22 @@ export function TarjetaEmpresa({ precios }: { precios: PreciosPublicos | null })
             )}
             <button
               type="button"
-              className="mt-3 w-full rounded-xl border border-neutral-200 bg-white p-3 text-sm font-semibold text-neutral-900 shadow-sm"
+              className="relative mt-3 w-full rounded-xl border border-neutral-200 bg-white p-3 text-sm font-semibold text-neutral-900 shadow-sm"
               onClick={() => setConsultaAbierta((v) => !v)}
             >
               {consultaAbierta ? "Ocultar" : "¿Ya compraste? Consulta tus tickets"}
             </button>
             {consultaAbierta && (
-              <div className="mt-3">
+              <div className="relative mt-3">
                 <ConsultaTickets />
               </div>
             )}
-          </div>
-
-          <div className="border-neutral-200 md:border-l md:pl-6">
-            <p className="mb-3 text-sm font-semibold tracking-wide text-neutral-900 uppercase">Incluye</p>
-            <ul className="m-0 list-none space-y-2 p-0">
-              <Check texto="Abierto a cualquier patente, o limitado a las de tu flota" />
-              <Check texto="Gestión de cada ticket desde Mi Cuenta, con informe de uso" />
-              <Check texto={`Válido ${tickets?.vigenciaDias ?? 45} días desde la compra`} />
-              <Check texto={`Agrega los que quieras desde ${tickets ? tickets.cantidadMinima : 10}`} />
-              <Check texto="Boleta o factura, IVA incluido" />
-            </ul>
-          </div>
-        </div>
-      </motion.div>
+            <Link href="/pack-tickets" className="relative mt-3 block text-center text-sm font-semibold text-[#8A6500]">
+              Ver detalles del pack
+            </Link>
+          </TarjetaPrecioCard>
+        </motion.div>
+      </div>
     </MotionConfig>
   );
 }

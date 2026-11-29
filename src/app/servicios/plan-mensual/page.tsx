@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Car, CreditCard, Bell, Repeat, Check } from "lucide-react";
+import { Car, CreditCard, Repeat, Check } from "lucide-react";
 import { fmtCLP } from "@/lib/helpers";
 import { getPreciosPublicos } from "@/lib/preciosPublicos";
 import FaqAccordion from "@/components/cliente/FaqAccordion";
@@ -70,7 +70,6 @@ export default async function PlanMensualPage() {
           features={[
             { icon: <Car />, titulo: "5 lavados al mes", detalle: "Un ingreso al día por el túnel, durante el mes que va desde la contratación." },
             { icon: <CreditCard />, titulo: "Se renueva solo", detalle: "Inscribes tu tarjeta una vez y se cobra cada mes; cancelas cuando quieras." },
-            { icon: <Bell />, titulo: "Te avisamos antes de que venza", detalle: "Para que no te quedes sin plan sin darte cuenta." },
           ]}
         />
 
