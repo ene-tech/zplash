@@ -164,8 +164,10 @@ export interface GorideProps {
   conMenu?: boolean
   /** Zplash: false quita la pantalla de carga amarilla. */
   conSplash?: boolean
-  /** Zplash: foto de fondo del hero, detrás del celular (tapa el mapa grande, se funde hacia el texto). */
-  fondo?: string
+  /** Zplash: foto de fondo del hero, detrás del celular (tapa el mapa grande, se funde hacia el texto).
+      Con varias fotos se van turnando con un fundido (carrusel); `posicion` es el
+      object-position de esa foto (sirve en celular, donde la franja recorta los lados). */
+  fondo?: string | readonly (string | { src: string; posicion?: string })[]
   /** Colour roles written to the `--gr-*` variables; any omitted role keeps its default. */
   theme?: Partial< typeof THEME >
   /** Brand name and link. */
@@ -212,7 +214,7 @@ const DEFAULT_CONTENT = {
   reducedMotion: undefined as boolean | undefined,
   conMenu: true,
   conSplash: true,
-  fondo: '',
+  fondo: '' as NonNullable< GorideProps['fondo'] >,
   cuenta: {
     lugarRotulo: 'Tu lavado',
     lugar: 'Zplash · Prieto Norte 71',
@@ -1710,6 +1712,33 @@ const pathFrom = (points: PointType[]) =>
  * live cars. Tapping the page sets a drop-off; holding Book brings the nearest car to the pin, then the
  * phone stays put while the car drives out of its screen and across the page to the drop-off
  */
+// Zplash: fotos de fondo del hero. Con más de una, cambian cada 6 s con un
+// fundido; todas quedan apiladas en el mismo lugar (las tapa el mismo degradé).
+const FondoCarrusel = ({ fotos: lista, reduceMotion }: { fotos: Exclude< NonNullable< GorideProps['fondo'] >, string >; reduceMotion: boolean }) => {
+  const fotos = lista.map((f) => (typeof f === 'string' ? { src: f, posicion: undefined } : f))
+  const [actual, setActual] = useState(0)
+  useEffect(() => {
+    if (fotos.length < 2 || reduceMotion) return
+    const id = setInterval(() => setActual((i) => (i + 1) % fotos.length), 6000)
+    return () => clearInterval(id)
+  }, [fotos.length, reduceMotion])
+  return (
+    <div aria-hidden className='gr-fondo pointer-events-none absolute inset-0 z-[15]'>
+      {fotos.map(({ src, posicion }, i) => (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          key={src}
+          src={src}
+          alt=''
+          fetchPriority={i === 0 ? 'high' : 'low'}
+          className='absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out'
+          style={{ opacity: i === actual ? 1 : 0, objectPosition: posicion }}
+        />
+      ))}
+    </div>
+  )
+}
+
 const CityStage = ({ reduceMotion, start }: CityStageProps) => {
   const { FONDO } = useGoride()
   // States
@@ -2119,12 +2148,7 @@ const CityStage = ({ reduceMotion, start }: CityStageProps) => {
   return (
     // Zplash: sin clic ni puntero sobre el mapa (marcaba un destino con tarifa, propio de una app de viajes)
     <div ref={stageRef} className='absolute inset-0'>
-      {FONDO && (
-        <div aria-hidden className='gr-fondo pointer-events-none absolute inset-0 z-[15]'>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={FONDO} alt='' fetchPriority='high' className='size-full object-cover' />
-        </div>
-      )}
+      {FONDO.length > 0 && <FondoCarrusel fotos={typeof FONDO === 'string' ? [FONDO] : FONDO} reduceMotion={reduceMotion} />}
       {city && (
         <>
           {/* The city draws itself outward from the phone, after the screen has come on */}

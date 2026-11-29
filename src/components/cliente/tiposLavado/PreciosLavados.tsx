@@ -109,13 +109,14 @@ function TarjetaPrecioCard({ t, children }: { t: Tarjeta; children?: ReactNode }
                 <span className="sr-only">{typeof t.numero === "string" ? `${t.numero} ${t.nombre}` : t.nombre}</span>
               </h3>
             </PricingCard.PlanName>
-            {t.etiqueta && (
-              <PricingCard.Badge className="max-w-full border-[#E5AE00] text-balance bg-[#FFC72C] font-semibold text-neutral-900">
-                {t.etiqueta}
-              </PricingCard.Badge>
-            )}
           </div>
         </PricingCard.Plan>
+        {/* La etiqueta va en su propia línea, con todo el ancho de la tarjeta, para no partirse */}
+        {t.etiqueta && (
+          <PricingCard.Badge className="relative -mt-3 mb-4 inline-block max-w-full border-[#E5AE00] bg-[#FFC72C] font-semibold whitespace-nowrap text-neutral-900">
+            {t.etiqueta}
+          </PricingCard.Badge>
+        )}
         <PricingCard.Price className="mb-1 flex-wrap gap-x-1.5 gap-y-0">
           <PricingCard.MainPrice className="text-neutral-900">{fmtCLP(t.precio)}</PricingCard.MainPrice>
           <PricingCard.Period>{t.sufijo}</PricingCard.Period>

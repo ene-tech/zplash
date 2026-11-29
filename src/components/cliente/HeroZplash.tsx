@@ -4,12 +4,20 @@ import GoRide from "@/components/ui/goride";
 // "goride" de 21st.dev adaptado a Zplash. Mapa de Temuco con autos andando y un
 // celular que muestra la cuenta de una patente (lavados que le quedan). Sin el
 // menú propio del componente (arriba va SiteNav) y sin la pantalla de carga.
+
+// Carrusel del banner: túnel y estaciones de aspirado, se turnan cada 6 s
+// (aspirado corrido a la derecha: en celular el auto y las últimas aspiradoras quedan fuera del celular dibujado)
+const FOTOS_PORTADA = [
+  "/tunel/prelavado-portada12.jpg",
+  { src: "/tunel/aspirado-portada2.jpg", posicion: "88% 50%" },
+];
+
 export default function HeroZplash() {
   return (
     <GoRide
       conMenu={false}
       conSplash={false}
-      fondo="/tunel/prelavado-portada7.jpg"
+      fondo={FOTOS_PORTADA}
       theme={{ accent: "#FFC72C", accentSoft: "#FFF1C7" }}
       brand={{ name: "Zplash", href: "/" }}
       copy={{
