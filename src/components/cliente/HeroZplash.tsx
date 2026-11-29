@@ -14,10 +14,10 @@ export default function HeroZplash() {
       brand={{ name: "Zplash", href: "/" }}
       copy={{
         headline: "Tu auto brillante,",
-        phrases: ["en minutos.", "sin bajarte.", "sin reserva.", "todos los días."],
+        phrases: ["en 5 minutos.", "sin bajarte.", "no necesitas reservas.", "abierto todos los días."],
         phraseEvery: 2.8,
-        lede: "Lavado exterior en túnel + aspirado autoservicio sin límite de tiempo. Llega sin reserva, abierto todos los días en Prieto Norte 71, Temuco.",
-        primary: { label: "Ver precios", hover: "Compra por la web", href: "#lavados" },
+        lede: "Ahorra Tiempo y Dinero!",
+        primary: { label: "VER PRECIOS Y PLANES", hover: "Compra por la web", href: "#lavados" },
         secondary: { label: "Cómo funciona", href: "#como-funciona" },
         stores: [],
         rating: "",

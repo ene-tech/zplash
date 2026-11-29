@@ -110,7 +110,7 @@ function TarjetaPrecioCard({ t, children }: { t: Tarjeta; children?: ReactNode }
               </h3>
             </PricingCard.PlanName>
             {t.etiqueta && (
-              <PricingCard.Badge className="shrink-0 border-[#E5AE00] whitespace-nowrap bg-[#FFC72C] font-semibold text-neutral-900">
+              <PricingCard.Badge className="max-w-full border-[#E5AE00] text-balance bg-[#FFC72C] font-semibold text-neutral-900">
                 {t.etiqueta}
               </PricingCard.Badge>
             )}
@@ -183,7 +183,7 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
   const tarjetas: Tarjeta[] = [
     {
       clave: "lavado_unico",
-      nombre: "Lavado Full Tunnel",
+      nombre: "Lavado Exterior Full + Uso Ilimitado zona Aspirado Autoservicio",
       descripcion: "Lavado exterior para cualquier tipo de vehículo (Estándar) y aspirado autoservicio sin límite.",
       precio: unitario,
       sufijo: "pago único",
@@ -194,7 +194,7 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
     },
     {
       clave: "promo_2_lavados",
-      nombre: `${p2.lavados} Tickets de Lavado`,
+      nombre: `${p2.lavados} Tickets de Lavado Exterior Full + Uso Ilimitado zona Aspirado Autoservicio`,
       descripcion: `${p2.lavados} lavados Full Tunnel para tu auto, a usar dentro de ${p2.vigenciaDias} días.`,
       precio: p2.precio,
       sufijo: "pago único",
@@ -208,7 +208,7 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
     },
     {
       clave: "promo_5_lavados",
-      nombre: `${p4.lavados} Tickets de Lavado`,
+      nombre: `${p4.lavados} Tickets de Lavado Exterior Full + Uso Ilimitado zona Aspirado Autoservicio`,
       descripcion: `${p4.lavados} lavados Full Tunnel para tu auto, a usar dentro de ${p4.vigenciaDias} días. Pagas una vez: sin plan ni renovación.`,
       precio: p4.precio,
       sufijo: "pago único",
@@ -216,7 +216,7 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
       ahorro: unitario * p4.lavados - p4.precio,
       vence: textoVence(p4.vigenciaDias),
       numero: p4.lavados,
-      etiqueta: "Más conveniente",
+      etiqueta: "TOP #2 EN VENTAS",
       destacada: true,
       boton: { texto: "Comprar", href: "/pagar?item=promo_5_lavados" },
       incluyeTitulo: "Cada lavado incluye",
@@ -232,33 +232,43 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
 }
 
 export function TarjetasPlanes({ precios }: { precios: PreciosPublicos }) {
-  const comunes = ["Renovación automática con tu tarjeta", "Aspirado autoservicio sin límite"];
   const tarjetas: Tarjeta[] = [
     {
       clave: "plan_x3",
       nombre: "Plan X3",
-      descripcion: `${PASES_INCLUIDOS_X3} lavados por el túnel cada mes, sin preocuparte de volver a comprar: se cobra solo a tu tarjeta con Oneclick.`,
+      descripcion: `${PASES_INCLUIDOS_X3} Tickets de Lavado Exterior Full + Uso Ilimitado zona Aspirado Autoservicio con cada lavado`,
       precio: precios.planX3Oneclick.precio,
       sufijo: "/ mes",
       detalle: `${PASES_INCLUIDOS_X3} lavados al mes · ${fmtCLP(Math.round(precios.planX3Oneclick.precio / PASES_INCLUIDOS_X3))} c/u`,
       numero: PASES_INCLUIDOS_X3,
-      boton: { texto: "Activar plan", href: "/pagar?item=plan_x3" },
+      boton: { texto: "Activar Plan", href: "/pagar?item=plan_x3" },
       incluyeTitulo: "Incluye",
-      incluye: [`${PASES_INCLUIDOS_X3} lavados Full Tunnel al mes`, ...comunes],
+      incluye: [
+        `${PASES_INCLUIDOS_X3} lavados Full Tunnel al mes`,
+        "Renovación automática con tu tarjeta",
+        "Puedes terminar el servicio cuando quieras.",
+        "Aspirado autoservicio sin límite",
+      ],
     },
     {
       clave: "plan_x5",
       nombre: "Plan X5",
-      descripcion: "5 lavados por el túnel cada mes, sin preocuparte de volver a comprar: se cobra solo a tu tarjeta con Oneclick.",
+      descripcion: "5 Tickets de Lavado Exterior Full + Uso Ilimitado zona Aspirado Autoservicio con cada lavado",
       precio: precios.planOneclick.precio,
       sufijo: "/ mes",
       detalle: `5 lavados al mes · ${fmtCLP(Math.round(precios.planOneclick.precio / 5))} c/u`,
-      etiqueta: "¿Lavas todos los meses?",
+      etiqueta: "TOP#1 - IMPOSIBLE MÁS BARATO!",
       destacada: true,
       numero: 5,
-      boton: { texto: "Activar plan", href: "/servicios/plan-mensual" },
+      boton: { texto: "Activar Plan", href: "/servicios/plan-mensual" },
       incluyeTitulo: "Incluye",
-      incluye: ["5 lavados Full Tunnel al mes", ...comunes],
+      incluye: [
+        "Agrega Lavados extras si te faltan por solo $3.990",
+        "5 lavados Full Tunnel al mes",
+        "Renovación automática con tu tarjeta",
+        "Puedes terminar el servicio cuando quieras.",
+        "Aspirado autoservicio sin límite",
+      ],
     },
   ].filter((t) => t.precio > 0);
 
@@ -274,14 +284,19 @@ export function TarjetaAspirado({ precios }: { precios: PreciosPublicos | null }
   if (!precios || precios.zonaAspirado.precio <= 0) return null;
   const t: Tarjeta = {
     clave: "zona_aspirado",
-    nombre: "Zona Aspirado Autoservicio",
+    nombre: "Uso Ilimitado Aspiradora Autoservicio",
     descripcion:
       "Uso único de estación de aspirado autoservicio para el interior de tu auto, cuando no necesitas lavar el exterior.",
     precio: precios.zonaAspirado.precio,
     sufijo: "por uso",
-    boton: { texto: "Ver detalles", href: "/servicios/zona-aspirado" },
+    boton: { texto: "Comprar", href: "/servicios/zona-aspirado" },
     incluyeTitulo: "Incluye",
-    incluye: ["Sin límite de tiempo por uso"],
+    incluye: [
+      "Sin límite de tiempo por uso",
+      "Maquinas limpia pisos de goma automáticas",
+      "Zona de Aspirado Techada",
+      "Pistola de Aire a Presión para detallar  interior.",
+    ],
   };
   return (
     <MotionConfig reducedMotion="user">
@@ -302,18 +317,19 @@ export function TarjetaEmpresa({ precios }: { precios: PreciosPublicos | null })
 
   const t: Tarjeta = {
     clave: "pack_tickets",
-    nombre: "Pack de Tickets",
+    nombre: "Pack de Tickets ABIERTOS",
     descripcion:
-      "Tickets de lavado prepagados para tu flota, tu familia o tu día a día. Cómpralos por adelantado y úsalos cuando quieras.",
+      "Tickets de lavado prepagados para tu flota, tu familia o tu día a día. Cómpralos por adelantado y úsalos cuando quieras en el auto que quieras.",
     precio: tickets.precioBase,
     sufijo: `${tickets.cantidadMinima} tickets`,
     detalle: `${fmtCLP(tickets.precioUnitario)} por lavado`,
-    etiqueta: "Para cualquier patente",
+    etiqueta: "Control absoluto desde la APP",
     numero: `${tickets.cantidadMinima}+`,
     incluyeTitulo: "Incluye",
     incluye: [
-      "Abierto a cualquier patente, o limitado a las de tu flota",
-      "Gestión de cada ticket desde Mi Cuenta, con informe de uso",
+      "Abierto a cualquier patente",
+      "Gestión su uso desde la APP",
+      "Recibe informe de uso",
       `Válido ${tickets.vigenciaDias} días desde la compra`,
       `Agrega los que quieras desde ${tickets.cantidadMinima}`,
       "Boleta o factura, IVA incluido",

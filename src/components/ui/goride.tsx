@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref, type RefObject, type SVGProps, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createContext, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type CSSProperties, type ReactNode, type Ref, type RefObject, type SVGProps, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, LazyMotion, MotionConfig, animate, domMax, m, type MotionValue, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react'
 import { cn } from '@/lib/utils'
 import Patente from '@/components/cliente/Patente'
@@ -2465,7 +2465,13 @@ const HeroCopy = ({ reduceMotion, start }: HeroCopyProps) => {
       </m.p>
 
       {/* The first line rises from its mask; the yellow line keeps rolling through its phrases */}
-      <h1 id='gr-title' className='gr-title font-gr-display mt-5 font-semibold'>
+      {/* Zplash: el tamaño se calcula con la frase amarilla más larga (no se parte en
+          dos líneas), así cualquier texto que se ponga cabe en el ancho del celular */}
+      <h1
+        id='gr-title'
+        className='gr-title font-gr-display mt-5 font-semibold'
+        style={{ '--gr-title-div': Math.max(6.9, 0.47 * Math.max(0, ...COPY.phrases.map(p => p.length))) } as CSSProperties}
+      >
         <span className='block overflow-hidden pb-[0.06em]'>
           <m.span
             initial={entrada ? { transform: 'translateY(105%)' } : false}
@@ -3151,7 +3157,7 @@ const BLOCK_CSS = `@layer theme, base, components, utilities;
 
 /* On phones the size is capped by the width, so the longest phrase still fits on its one line */
 .gr-title {
-  font-size: min(clamp(2.6rem, 1.2rem + 8vw, 5rem), calc(100cqi / 6.9));
+  font-size: min(clamp(2.6rem, 1.2rem + 8vw, 5rem), calc(100cqi / var(--gr-title-div, 6.9)));
   line-height: 0.92;
   letter-spacing: -0.05em;
 }
@@ -3167,19 +3173,19 @@ const BLOCK_CSS = `@layer theme, base, components, utilities;
 
 @media (min-width: 768px) {
   .gr-title {
-    font-size: min(3.6rem, calc(100cqi / 6.9));
+    font-size: min(3.6rem, calc(100cqi / var(--gr-title-div, 6.9)));
   }
 }
 
 @media (min-width: 1024px) {
   .gr-title {
-    font-size: min(clamp(3.6rem, 1.8rem + 4.4vw, 6.8rem), 12dvh, calc(100cqi / 6.9));
+    font-size: min(clamp(3.6rem, 1.8rem + 4.4vw, 6.8rem), 12dvh, calc(100cqi / var(--gr-title-div, 6.9)));
   }
 }
 
 @media (min-width: 1800px) {
   .gr-title {
-    font-size: min(7.6rem, 12dvh, calc(100cqi / 6.9));
+    font-size: min(7.6rem, 12dvh, calc(100cqi / var(--gr-title-div, 6.9)));
   }
 }
 

@@ -9,6 +9,7 @@ export const INCLUYE_LAVADO = [
   "Cepillos libres de Rayas",
   "Enjuague, Cera y Secado",
   "Aspirado sin límite de tiempo",
+  "Boleta/Factura",
 ];
 
 /** "Ahorras $Y" contra comprar `cantidad` lavados sueltos (el "$X por lavado" va junto al precio). */

@@ -23,31 +23,31 @@ export default function TiposLavadoTab({ precios }: { precios: PreciosPublicos |
       </div>
 
       <h2 className="section-title">
-        Lavado exterior túnel
+        No Necesitas Bajarte
         <br />
-        <span className="section-title-indent">+ aspirado autoservicio sin límite de tiempo</span>
+        <span className="section-title-indent">Nosotros Lavamos tu Auto</span>
       </h2>
       <Subtitulo
         destacado
-        titulo="Lavado único y promociones"
-        bajada="Sin plan ni inscripción: pagas una vez y, mientras más llevas, menos pagas por cada lavado."
+        titulo="Tickets de Lavados"
+        bajada="1 Patente  - 1 mes de Validez"
       />
       {precios && <TarjetasUnicoYPromos precios={precios} />}
 
       {precios && (
         <>
           <Subtitulo
-            titulo="Planes mensuales · cobro automático"
-            bajada="¿Lavas todos los meses? Elige cuántos lavados quieres y se renueva solo con tu tarjeta."
+            titulo="Tickets Recarga Automática  VIP"
+            bajada="Lo que nuestros clientes expertos prefieren!"
           />
           <TarjetasPlanes precios={precios} />
         </>
       )}
 
-      <Subtitulo titulo="Venta empresa, convenios y familias" bajada="Packs de 10 tickets o más para tu flota o tu familia." />
+      <Subtitulo titulo="TICKETS SIN VENCIMIENTO ABIERTOS CUALQUIER PATENTE" bajada="Ideal para: Familias - Empresas - Convenios." />
       <TarjetaEmpresa precios={precios} />
 
-      <Subtitulo titulo="Otras opciones" />
+      <Subtitulo titulo="ZONA ASPIRADO AUTOSERVICIO - SIN LAVADO EXTERIOR" />
       <TarjetaAspirado precios={precios} />
     </div>
   );

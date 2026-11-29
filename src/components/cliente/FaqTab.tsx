@@ -7,12 +7,12 @@ export const PREGUNTAS: FaqPregunta[] = [
     q: "¿En qué consiste el servicio?",
     a: [
       "Lavamos el exterior de tu auto en un túnel automático, en minutos: prelavado, jabón, cepillado, enjuague y secado en un solo pase.",
-      "Después puedes usar la zona de aspirado autoservicio todo el tiempo que quieras para limpiar el interior.",
+      "Después puedes usar las aspiradoras autoservicio todo el tiempo que quieras para limpiar el interior.",
     ],
   },
   {
     q: "¿Necesito reservar hora?",
-    a: ["No, el lavado en túnel no necesita reserva: llega directo al local."],
+    a: ["Solo llegar y pasar, sin necesidad de hora ni reserva."],
   },
   {
     q: "¿Dónde están y en qué horario atienden?",
@@ -32,7 +32,7 @@ export const PREGUNTAS: FaqPregunta[] = [
   },
   {
     q: "¿El lavado de chasis viene incluido?",
-    a: ["No, el Lavado de Chasis con Ducha Química se cobra aparte."],
+    a: ["No, el Lavado de Chasis es un servicio adicional"],
   },
   {
     q: "¿Puedo comprar lavados para mi empresa?",
@@ -73,29 +73,27 @@ export const PREGUNTAS: FaqPregunta[] = [
     ],
   },
   {
-    q: "¿Qué incluye el Plan X5?",
+    q: "¿Qué incluye el Plan X5 y X3?",
     a: [
-      "5 lavados Full Túnel durante el mes que va desde la contratación.",
-      "Máximo 1 ingreso cada 24 horas.",
-      "Aspirado autoservicio sin límite de tiempo, en cada uno de los 5 lavados, después de pasar por el túnel.",
+      "5 y 3 lavados Full Túnel  respectivamente, Durante el mes que va desde la contratación.",
+      "Aspirado autoservicio sin límite de tiempo, en cada uno de los  lavados, después de pasar por el túnel.",
       "Válido para una patente; puede cambiarse al término del período.",
-      "Para vehículos de uso particular o empresa; prohibido para transporte público, taxi, Uber o colectivos.",
+      "Para vehículos de uso particular o empresa.",
     ],
   },
   {
-    q: "¿Cómo renuevo mi plan?",
+    q: "¿Dónde gestiono el pago de mi plan?",
     a: [
-      "En el local.",
-      "Desde la web, en la sección Pagar, ingresando tu patente.",
-      "Ahí puedes pagar un período con tarjeta (Webpay Plus) o activar la renovación automática mensual.",
+      "Desde la web, en la sección Mi cuenta, ingresando tu mail.",
+      "Ahí puedes gestionar cambio de  tarjeta o bien desactivar la renovación automática mensual.",
     ],
   },
   {
     q: "¿Qué pasa si mi plan vence?",
     a: [
       "Puedes seguir viniendo y pagar un lavado único.",
-      "Puedes renovar tu plan apenas quieras.",
-      "Te avisamos cuando esté por vencer.",
+      "Puedes renovar tu plan cuando quieras.",
+      "Puedes cambiar tu tarjeta debito /crédito ,  para  continuar con tu plan sin interrupciones.",
     ],
   },
   {
@@ -104,10 +102,11 @@ export const PREGUNTAS: FaqPregunta[] = [
       "En el local: efectivo, tarjeta y transferencia bancaria.",
       "Desde la web: tarjetas de crédito o débito a través de Webpay Plus.",
       "Renovación automática con Oneclick.",
+      "La suscripción de planes es exclusivamente online, si tienes problemas para suscribir tu plan, podemos ayudarte en el local para guiarte en el proceso.",
     ],
   },
   {
-    q: "¿Tienen descuento para mi primera visita?",
+    q: "¿Tienen algún tipo de descuento para mi primera visita?",
     a: [
       "Sí. Escríbenos por WhatsApp con la palabra \"descuento\" seguida de tu patente.",
       "Te enviamos un código de descuento válido por 7 días.",
