@@ -223,7 +223,10 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
       incluyeTitulo: "Cada lavado incluye",
       incluye: [`Válidos ${p4.vigenciaDias} días desde la compra`, "Uso en 1 patente", ...INCLUYE_LAVADO],
     },
-  ].filter((t) => t.precio > 0);
+  ]
+    // Se muestran 4, 1 y 2: el de 4 tickets primero (el que más se vende)
+    .sort((a, b) => Number(b.clave === "promo_5_lavados") - Number(a.clave === "promo_5_lavados"))
+    .filter((t) => t.precio > 0);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -233,24 +236,8 @@ export function TarjetasUnicoYPromos({ precios }: { precios: PreciosPublicos }) 
 }
 
 export function TarjetasPlanes({ precios }: { precios: PreciosPublicos }) {
+  // El X5 primero (el más vendido), después el X3
   const tarjetas: Tarjeta[] = [
-    {
-      clave: "plan_x3",
-      nombre: "Plan X3",
-      descripcion: `${PASES_INCLUIDOS_X3} Tickets de Lavado Exterior Full + Uso Ilimitado zona Aspirado Autoservicio con cada lavado`,
-      precio: precios.planX3Oneclick.precio,
-      sufijo: "/ mes",
-      detalle: `${PASES_INCLUIDOS_X3} lavados al mes · ${fmtCLP(Math.round(precios.planX3Oneclick.precio / PASES_INCLUIDOS_X3))} c/u`,
-      numero: PASES_INCLUIDOS_X3,
-      boton: { texto: "Activar Plan", href: "/pagar?item=plan_x3" },
-      incluyeTitulo: "Incluye",
-      incluye: [
-        `${PASES_INCLUIDOS_X3} lavados Full Tunnel al mes`,
-        "Renovación automática con tu tarjeta",
-        "Puedes terminar el servicio cuando quieras.",
-        "Aspirado autoservicio sin límite",
-      ],
-    },
     {
       clave: "plan_x5",
       nombre: "Plan X5",
@@ -266,6 +253,23 @@ export function TarjetasPlanes({ precios }: { precios: PreciosPublicos }) {
       incluye: [
         "Agrega Lavados extras si te faltan por solo $3.990",
         "5 lavados Full Tunnel al mes",
+        "Renovación automática con tu tarjeta",
+        "Puedes terminar el servicio cuando quieras.",
+        "Aspirado autoservicio sin límite",
+      ],
+    },
+    {
+      clave: "plan_x3",
+      nombre: "Plan X3",
+      descripcion: `${PASES_INCLUIDOS_X3} Tickets de Lavado Exterior Full + Uso Ilimitado zona Aspirado Autoservicio con cada lavado`,
+      precio: precios.planX3Oneclick.precio,
+      sufijo: "/ mes",
+      detalle: `${PASES_INCLUIDOS_X3} lavados al mes · ${fmtCLP(Math.round(precios.planX3Oneclick.precio / PASES_INCLUIDOS_X3))} c/u`,
+      numero: PASES_INCLUIDOS_X3,
+      boton: { texto: "Activar Plan", href: "/pagar?item=plan_x3" },
+      incluyeTitulo: "Incluye",
+      incluye: [
+        `${PASES_INCLUIDOS_X3} lavados Full Tunnel al mes`,
         "Renovación automática con tu tarjeta",
         "Puedes terminar el servicio cuando quieras.",
         "Aspirado autoservicio sin límite",

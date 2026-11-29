@@ -1,11 +1,11 @@
 import type { PreciosPublicos } from "./types";
 import { TarjetaAspirado, TarjetaEmpresa, TarjetasPlanes, TarjetasUnicoYPromos } from "./tiposLavado/PreciosLavados";
 
-// Sección Lavados de la landing, en orden de prioridad: lavado único y
-// promociones (1, 2 y 4 tickets por Webpay, sin plan), planes mensuales con
-// cobro automático Oneclick (X3 y X5), venta empresa (Pack 10/+) y otras
-// opciones. Las tarjetas son de PreciosLavados (diseño pricing de 21st.dev).
-// Cada grupo lleva su <Subtitulo>; el de lavado único y promociones, destacado.
+// Sección Lavados de la landing, en orden de prioridad (desde 29-nov-2026 los
+// planes van primero): planes mensuales con cobro automático Oneclick (X3 y X5),
+// lavado único y promociones (1, 2 y 4 tickets por Webpay, sin plan), venta
+// empresa (Pack 10/+) y aspirado. Las tarjetas son de PreciosLavados (diseño
+// pricing de 21st.dev). Cada grupo lleva su <Subtitulo>; el primero, destacado.
 export default function TiposLavadoTab({ precios }: { precios: PreciosPublicos | null }) {
   return (
     <div className="relative isolate">
@@ -27,22 +27,22 @@ export default function TiposLavadoTab({ precios }: { precios: PreciosPublicos |
         <br />
         <span className="section-title-indent">Nosotros Lavamos tu Auto</span>
       </h2>
-      <Subtitulo
-        destacado
-        titulo="Tickets de Lavados"
-        bajada="1 Patente  - 1 mes de Validez"
-      />
-      {precios && <TarjetasUnicoYPromos precios={precios} />}
-
       {precios && (
         <>
           <Subtitulo
+            destacado
             titulo="Tickets Recarga Automática  VIP"
             bajada="Lo que nuestros clientes expertos prefieren!"
           />
           <TarjetasPlanes precios={precios} />
         </>
       )}
+
+      <Subtitulo
+        titulo="Tickets de Lavados"
+        bajada="1 Patente  - 1 mes de Validez"
+      />
+      {precios && <TarjetasUnicoYPromos precios={precios} />}
 
       <Subtitulo titulo="TICKETS SIN VENCIMIENTO ABIERTOS CUALQUIER PATENTE" bajada="Ideal para: Familias - Empresas - Convenios." />
       <TarjetaEmpresa precios={precios} />
@@ -54,7 +54,7 @@ export default function TiposLavadoTab({ precios }: { precios: PreciosPublicos |
 }
 
 // Título de cada grupo de la sección (barra dorada a la izquierda). El primero
-// (lavado único y promociones) va destacado: es lo que más se vende.
+// (los planes) va destacado.
 function Subtitulo({ titulo, bajada, destacado = false }: { titulo: string; bajada?: string; destacado?: boolean }) {
   return (
     <div className={destacado ? "lavados-sub destacado" : "lavados-sub"}>
