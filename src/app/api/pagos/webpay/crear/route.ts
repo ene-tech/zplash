@@ -30,6 +30,7 @@ import { resolverLinkSms } from "@/lib/linkSms";
 import { buscarCuponDescuentoPlan } from "@/lib/pagos";
 import { esPatenteDeLaSesion, telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
+import { guardarAtribucionPendiente } from "@/lib/atribucion/guardar";
 import { webpayTransaction } from "@/lib/transbank";
 
 export const runtime = "nodejs";
@@ -326,6 +327,9 @@ export async function POST(request: NextRequest) {
 
     const respuesta = await webpayTransaction().create(buyOrder, sessionId, montoTotal, returnUrl);
     await db.update(pagosWebpay).set({ token: respuesta.token }).where(eq(pagosWebpay.buyOrder, buyOrder));
+    // Antes de devolver la URL: el regreso desde Transbank es un POST cruzado
+    // y no trae la cookie. Si la tabla no existe, el pago igual sigue.
+    await guardarAtribucionPendiente(request, { buyOrder });
     return NextResponse.json({ url: respuesta.url, token: respuesta.token });
   } catch (error) {
     console.error("Error en /api/pagos/webpay/crear", error);

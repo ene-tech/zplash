@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: "Qué datos personales usa ZPlash en su sitio y su app, para qué, con quién se comparten y cómo pedir su eliminación.",
 };
 
-const VERSION = "17/11/2026";
+const VERSION = "30/11/2026";
 const CORREO = "contacto@zplash.cl";
 
 const SECCIONES: { id?: string; titulo: string; puntos: React.ReactNode[] }[] = [
@@ -40,6 +40,7 @@ const SECCIONES: { id?: string; titulo: string; puntos: React.ReactNode[] }[] = 
       "Foto de la fila: los clientes con plan vigente pueden ver una imagen de la entrada del local que se actualiza cada pocos segundos. No se usa para identificar personas.",
       "Analítica del sitio web: solo si la aceptas en el aviso de cookies, medimos cómo se usa el sitio (PostHog, con servidores en la Unión Europea). En Mi Cuenta los textos e ingresos de datos van ocultos en esas mediciones.",
       "Publicidad: solo si aceptas las cookies, el píxel de Meta registra las páginas que visitas, si inicias un pago y si lo completas (monto y número de orden), para medir y mostrar nuestros anuncios en Facebook e Instagram. Esos avisos de pago también se los enviamos a Meta desde nuestro servidor junto con tu dirección IP y tu navegador; no le enviamos tu nombre, patente, correo ni teléfono.",
+      "Campaña del link: si entras por un aviso o un mensaje con un link marcado (utm_campaign, utm_content y el resto de los utm, o fbclid), guardamos esa marca junto con tu compra para saber qué campaña la originó. No se la enviamos a Meta ni a PostHog. Las cookies del píxel (_fbp y _fbc) solo se guardan con esa compra si aceptaste las cookies.",
     ],
   },
   {
