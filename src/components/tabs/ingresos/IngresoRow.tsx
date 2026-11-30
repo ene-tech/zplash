@@ -1,6 +1,7 @@
 import { memo } from "react";
-import { fmtFecha, fmtHora, tipoIngreso } from "@/lib/helpers";
-import type { Ingreso } from "@/types";
+import { fmtCLP, fmtFecha, fmtHora, tipoIngreso } from "@/lib/helpers";
+import { desgloseVenta } from "@/lib/helpers/desgloseVenta";
+import type { Cupon, Ingreso, Venta } from "@/types";
 
 // Fila memoizada por la misma razón que ClienteRow (ver
 // @/components/tabs/clientes/ClienteRow): `filtered` cambia de referencia en
@@ -9,14 +10,21 @@ import type { Ingreso } from "@/types";
 // cada tecla aunque casi ninguna hubiera cambiado.
 export const IngresoRow = memo(function IngresoRow({
   ingreso: i,
+  venta,
+  cuponesPorCodigo,
   puedeBorrar,
   onBorrar,
 }: {
   ingreso: Ingreso;
+  // Venta cobrada junto con este ingreso (ver ventaLavadoUnicoDeIngreso); sin
+  // venta = entró con plan, ticket o vale y no pagó nada en el momento.
+  venta: Venta | undefined;
+  cuponesPorCodigo: Map<string, Cupon>;
   puedeBorrar: boolean;
   onBorrar: (i: Ingreso) => void;
 }) {
   const tipo = tipoIngreso(i);
+  const d = venta ? desgloseVenta(venta, cuponesPorCodigo) : null;
   return (
     <tr>
       <td>{fmtFecha(i.fecha)}</td>
@@ -27,6 +35,12 @@ export const IngresoRow = memo(function IngresoRow({
       <td>
         <span className={`status-pill ${tipo.cls}`}>{tipo.label}</span>
       </td>
+      <td>{venta?.tipo || "-"}</td>
+      <td>{d ? fmtCLP(d.precioLista) : "-"}</td>
+      <td title={d?.cuponCodigo ? `Código ${d.cuponCodigo}${d.cuponNombre ? ` · ${d.cuponNombre}` : ""}` : undefined}>
+        {!d ? "-" : d.descuento > 0 ? `−${fmtCLP(d.descuento)}` : d.cuponSinMonto ? `Cupón ${d.cuponCodigo}` : "-"}
+      </td>
+      <td style={{ fontWeight: 600 }}>{d ? fmtCLP(d.total) : "-"}</td>
       {puedeBorrar && (
         <td>
           <button className="icon-btn" onClick={() => onBorrar(i)}>

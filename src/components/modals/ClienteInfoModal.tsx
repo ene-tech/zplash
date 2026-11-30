@@ -42,6 +42,7 @@ import {
   TIPOS_VENTA_PLAN,
   visitasUltimos30Dias,
 } from "@/lib/helpers";
+import { desgloseVenta, indexarCuponesPorCodigo } from "@/lib/helpers/desgloseVenta";
 import { referidosDePatente } from "@/lib/referidos";
 import { TIPO_LIBRO_LABELS, type Cliente, type Cupon, type LibroComentario, type Venta } from "@/types";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -195,6 +196,8 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
     [appData.ventas, c.id]
   );
   const [detallePagos, setDetallePagos] = useState<Record<string, DetallePagoVenta>>({});
+  // Para mostrar precio − descuento = pagó en cada compra (ver desgloseVenta).
+  const cuponesPorCodigo = useMemo(() => indexarCuponesPorCodigo(appData.cupones), [appData.cupones]);
 
   // Devolución a la tarjeta de un pago Transbank. El contra-asiento lo
   // inserta la Server Action directo en la base (igual que "Cobrar ahora"
@@ -847,7 +850,9 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                   <TableRow>
                     <TableHead>Fecha</TableHead>
                     <TableHead>Tipo</TableHead>
-                    <TableHead>Monto</TableHead>
+                    <TableHead>Precio</TableHead>
+                    <TableHead>Descuento</TableHead>
+                    <TableHead>Pagó</TableHead>
                     <TableHead>Origen</TableHead>
                     <TableHead>Método</TableHead>
                     <TableHead>Comprobante</TableHead>
@@ -859,6 +864,8 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                     <TableRow className="text-muted-foreground">
                       <TableCell className="whitespace-nowrap">{fmtDate(proximoCobroActivo)}</TableCell>
                       <TableCell className="whitespace-nowrap">Próximo cobro automático</TableCell>
+                      <TableCell>-</TableCell>
+                      <TableCell>-</TableCell>
                       <TableCell>-</TableCell>
                       <TableCell>Oneclick</TableCell>
                       <TableCell className="whitespace-nowrap">
@@ -881,11 +888,14 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                           <TableCell>-</TableCell>
                           <TableCell>-</TableCell>
                           <TableCell>-</TableCell>
+                          <TableCell>-</TableCell>
+                          <TableCell>-</TableCell>
                           <TableCell />
                         </TableRow>
                       );
                     }
                     const detalle = detallePagos[v.id];
+                    const desglose = desgloseVenta(v, cuponesPorCodigo);
                     // Solo pagos que Transbank cobró de verdad se pueden
                     // devolver desde acá (efectivo/POS GETNET/transferencia
                     // se devuelven por fuera y se registran a mano).
@@ -897,7 +907,18 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                         <TableCell className="whitespace-nowrap" title={v.notas || undefined}>
                           {v.tipo}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap">{fmtCLP(v.precio)}</TableCell>
+                        <TableCell className="whitespace-nowrap">{fmtCLP(desglose.precioLista)}</TableCell>
+                        <TableCell
+                          className="whitespace-nowrap"
+                          title={desglose.cuponCodigo ? `Código ${desglose.cuponCodigo}${desglose.cuponNombre ? ` · ${desglose.cuponNombre}` : ""}` : undefined}
+                        >
+                          {desglose.descuento > 0
+                            ? `−${fmtCLP(desglose.descuento)}`
+                            : desglose.cuponSinMonto
+                              ? `Cupón ${desglose.cuponCodigo}`
+                              : "-"}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap font-medium">{fmtCLP(desglose.total)}</TableCell>
                         <TableCell className="whitespace-nowrap">{v.creadoPor || "-"}</TableCell>
                         <TableCell className="whitespace-nowrap capitalize">{v.metodoPago || "-"}</TableCell>
                         <TableCell>

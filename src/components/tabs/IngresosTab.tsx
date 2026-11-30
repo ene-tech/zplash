@@ -5,7 +5,8 @@ import { useApp } from "@/context/AppContext";
 import { TRAMO_LISTA, useListaPorTramos } from "@/hooks/useListaPorTramos";
 import { eliminarIngreso } from "@/lib/logic";
 import { fmtCLP, fmtFecha, fmtHora, inRange, normPlate, puedeBorrarIngreso, tipoIngreso, ventaLavadoUnicoDeIngreso } from "@/lib/helpers";
-import type { Ingreso } from "@/types";
+import { desgloseVenta, indexarCuponesPorCodigo } from "@/lib/helpers/desgloseVenta";
+import type { Ingreso, Venta } from "@/types";
 import { IngresoRow } from "./ingresos/IngresoRow";
 
 export default function IngresosTab() {
@@ -54,10 +55,32 @@ export default function IngresosTab() {
   }, [data.ingresos, desde, hasta, searchDiferido]);
   const { visibles, restantes, mostrarMas } = useListaPorTramos(filtered);
 
+  // Venta cobrada junto con cada ingreso (lavado único / solo túnel / extra
+  // plan), para mostrar producto − descuento = pagó. Se indexa por cliente una
+  // sola vez: ventaLavadoUnicoDeIngreso recorre todas las ventas y por cada
+  // fila sería lento en los celulares del mesón.
+  const ventasPorCliente = useMemo(() => {
+    const m = new Map<string, Venta[]>();
+    for (const v of data.ventas) {
+      if (!v.clienteId) continue;
+      const arr = m.get(v.clienteId);
+      if (arr) arr.push(v);
+      else m.set(v.clienteId, [v]);
+    }
+    return m;
+  }, [data.ventas]);
+  const ventaDe = useCallback(
+    (i: Ingreso) => ventaLavadoUnicoDeIngreso(ventasPorCliente.get(i.clienteId) || [], i),
+    [ventasPorCliente]
+  );
+  const cuponesPorCodigo = useMemo(() => indexarCuponesPorCodigo(data.cupones), [data.cupones]);
+
   const exportarExcel = () => {
     import("xlsx").then((XLSX) => {
       const filas = filtered.map((i) => {
         const tipo = tipoIngreso(i);
+        const venta = ventaDe(i);
+        const d = venta ? desgloseVenta(venta, cuponesPorCodigo) : null;
         return {
           Fecha: fmtFecha(i.fecha),
           Hora: fmtHora(i.fecha),
@@ -65,6 +88,11 @@ export default function IngresosTab() {
           Cliente: i.nombre,
           Operador: i.creadoPor || "",
           "Tipo de ingreso": tipo.label,
+          Producto: venta?.tipo || "",
+          Precio: d ? d.precioLista : "",
+          Descuento: d ? d.descuento : "",
+          Pagó: d ? d.total : "",
+          "Código descuento": d?.cuponCodigo || "",
           "Estado plan al ingreso": i.planEstadoAlIngreso,
           "Vía cupón": i.viaCupon ? "Sí" : "No",
           "Código cupón": i.cuponCodigo || "",
@@ -88,6 +116,11 @@ export default function IngresosTab() {
                   Cliente: "",
                   Operador: "",
                   "Tipo de ingreso": "",
+                  Producto: "",
+                  Precio: "",
+                  Descuento: "",
+                  Pagó: "",
+                  "Código descuento": "",
                   "Estado plan al ingreso": "",
                   "Vía cupón": "",
                   "Código cupón": "",
@@ -162,18 +195,31 @@ export default function IngresosTab() {
             <th>Cliente</th>
             <th>Operador</th>
             <th>Tipo de ingreso</th>
+            <th>Producto</th>
+            <th>Precio</th>
+            <th>Descuento</th>
+            <th>Pagó</th>
             {puedeBorrar && <th></th>}
           </tr>
         </thead>
         <tbody>
           {filtered.length === 0 ? (
             <tr>
-              <td colSpan={puedeBorrar ? 7 : 6}>
+              <td colSpan={puedeBorrar ? 11 : 10}>
                 <div className="empty">Sin registros</div>
               </td>
             </tr>
           ) : (
-            visibles.map((i) => <IngresoRow key={i.id} ingreso={i} puedeBorrar={puedeBorrar} onBorrar={borrarIngreso} />)
+            visibles.map((i) => (
+              <IngresoRow
+                key={i.id}
+                ingreso={i}
+                venta={ventaDe(i)}
+                cuponesPorCodigo={cuponesPorCodigo}
+                puedeBorrar={puedeBorrar}
+                onBorrar={borrarIngreso}
+              />
+            ))
           )}
         </tbody>
       </table>
