@@ -13,7 +13,7 @@ const BASE_URL = "https://zplash.cl";
 // activos: uno desactivado responde "No encontramos".
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const activos = new Set((await getPreciosPublicos()).servicios.map((s) => s.id));
-  const rutasFijas = ["/", "/politicas", "/servicios/full-tunnel", "/servicios/plan-mensual", "/servicios/zona-aspirado"];
+  const rutasFijas = ["/", "/politicas", "/servicios/full-tunnel", "/servicios/plan-mensual", "/servicios/plan-x3", "/servicios/zona-aspirado"];
   const rutasServicio = Object.keys(SERVICIO_CONTENIDO)
     .filter((id) => activos.has(id))
     .map((id) => `/servicios/${id}`);

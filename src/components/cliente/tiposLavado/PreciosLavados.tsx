@@ -266,7 +266,7 @@ export function TarjetasPlanes({ precios }: { precios: PreciosPublicos }) {
       sufijo: "/ mes",
       detalle: `${PASES_INCLUIDOS_X3} lavados al mes · ${fmtCLP(Math.round(precios.planX3Oneclick.precio / PASES_INCLUIDOS_X3))} c/u`,
       numero: PASES_INCLUIDOS_X3,
-      boton: { texto: "Activar Plan", href: "/pagar?item=plan_x3" },
+      boton: { texto: "Activar Plan", href: "/servicios/plan-x3" },
       incluyeTitulo: "Incluye",
       incluye: [
         `${PASES_INCLUIDOS_X3} lavados Full Tunnel al mes`,
