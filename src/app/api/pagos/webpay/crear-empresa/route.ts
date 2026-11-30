@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pagosWebpay, pagosWebpayItems, precios } from "@/db/schema";
 import { CANTIDAD_MAXIMA_TICKETS, CANTIDAD_MINIMA_TICKETS, formatRut, isValidEmail, isValidPatente, isValidRut, normPlate, precioTickets } from "@/lib/helpers";
+import { guardarAtribucionPendiente } from "@/lib/atribucion/guardar";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { webpayTransaction } from "@/lib/transbank";
 
@@ -151,6 +152,7 @@ export async function POST(request: NextRequest) {
 
     const respuesta = await webpayTransaction().create(buyOrder, sessionId, monto, returnUrl);
     await db.update(pagosWebpay).set({ token: respuesta.token }).where(eq(pagosWebpay.buyOrder, buyOrder));
+    await guardarAtribucionPendiente(request, { buyOrder });
     return NextResponse.json({ url: respuesta.url, token: respuesta.token });
   } catch (error) {
     console.error("Error en /api/pagos/webpay/crear-empresa", error);

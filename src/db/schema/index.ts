@@ -41,6 +41,7 @@ export * from "./pushSubscriptions";
 export * from "./servicios";
 export * from "./sms";
 export * from "./ventas";
+export * from "./atribucion";
 // Después de ./ventas y ./inventario: venta_items tiene FK a ambas.
 export * from "./ventaItems";
 export * from "./whatsapp";

@@ -23,6 +23,8 @@ const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 export const CLAVE_CONSENTIMIENTO = "zplash_cookies";
 /** Evento para que el link "Preferencias de cookies" vuelva a abrir el aviso. */
 export const EVENTO_PREFERENCIAS_COOKIES = "zplash:preferencias-cookies";
+/** Lo dispara el aviso cuando la persona acepta o rechaza, sin recargar. */
+export const EVENTO_CONSENTIMIENTO = "zplash:consentimiento-cookies";
 
 export type Consentimiento = "aceptado" | "rechazado";
 
@@ -33,7 +35,7 @@ export function esPanelInterno(): boolean {
 // Para que el dueño mire la web sin contarse como cliente: entrar una vez a
 // zplash.cl/?no_medir=1 marca ese navegador para siempre (?no_medir=0 lo
 // desmarca). Ese navegador tampoco ve el aviso de cookies.
-function navegadorExcluido(): boolean {
+export function navegadorExcluido(): boolean {
   try {
     const param = new URLSearchParams(window.location.search).get("no_medir");
     if (param === "1") localStorage.setItem("zplash_no_medir", "1");

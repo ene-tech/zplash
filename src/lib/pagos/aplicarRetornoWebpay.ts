@@ -8,6 +8,7 @@ import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import { cuponesPromoLavados, cuponesUpgradePack, esIdPromoLavados, esVentaLavadoUnicoUpgradable, sigueVigenteHoy, ventaUpgradeElegible } from "@/lib/helpers";
 import type { Cupon } from "@/types";
 import type { DbOrTx } from "@/db";
+import { enlazarAtribucionWebpay } from "@/lib/atribucion/guardar";
 import { aplicarPagoAprobado } from "./aplicarPagoAprobado";
 import { aplicarPagoPackEmpresa } from "./aplicarPagoPackEmpresa";
 import { otorgarTicketReactivacion } from "./ticketReactivacion";
@@ -335,6 +336,10 @@ export async function aplicarRetornoWebpay(
   // ticket no puede tumbar nada, se registra y se sigue (mismo criterio que
   // /api/pagos/oneclick/inscripcion/retorno). otorgarTicketReactivacion es
   // una sola vez por cliente, así que no puede duplicar el del otro camino.
+  if (resultado.tipo === "ok" || (resultado.tipo === "ya-procesado" && resultado.estadoPrevio === "aprobada")) {
+    await enlazarAtribucionWebpay(buyOrder);
+  }
+
   if (resultado.tipo === "ok" && resultado.ticketPara) {
     const { patente, email } = resultado.ticketPara;
     try {

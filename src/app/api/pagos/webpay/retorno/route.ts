@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pagosWebpay, pagosWebpayItems } from "@/db/schema";
+import { enlazarAtribucionWebpay } from "@/lib/atribucion/guardar";
 import { aplicarRetornoWebpay, TIPOS_PROMO_CUENTA, type ResultadoRetornoWebpay } from "@/lib/pagos";
 import { webpayTransaction } from "@/lib/transbank";
 
@@ -75,6 +76,9 @@ async function procesarRetorno(
     .where(eq(pagosWebpay.token, tokenWs))
     .limit(1);
   if (previo && previo.estado !== "iniciada") {
+    // Recarga de un pago ya aprobado: si la primera vuelta no alcanzó a unir
+    // la campaña, se reintenta. No toca la venta.
+    if (previo.estado === "aprobada") await enlazarAtribucionWebpay(previo.buyOrder);
     const items = await db.select({ tipo: pagosWebpayItems.tipo }).from(pagosWebpayItems).where(eq(pagosWebpayItems.buyOrder, previo.buyOrder));
     const volverCuenta = items.length > 0 ? items.some((i) => TIPOS_PROMO_CUENTA.has(i.tipo)) : TIPOS_PROMO_CUENTA.has(previo.tipo);
     return redirectResultado(origin, previo.estado === "aprobada" ? "ok" : "error", previo.buyOrder, volverCuenta);

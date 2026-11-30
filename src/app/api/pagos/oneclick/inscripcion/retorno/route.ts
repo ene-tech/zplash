@@ -12,6 +12,7 @@ import {
   planStatus,
   promoPrimerCobroOneclick,
 } from "@/lib/helpers";
+import { enlazarAtribucionOneclick, enlazarAtribucionOneclickReciente } from "@/lib/atribucion/guardar";
 import { buscarClientePorPatente, registrarAceptacionPoliticas } from "@/lib/dataAccess/clientes";
 import { calcularOfertasPlanDeCliente } from "@/lib/dataAccess/ofertasPlan";
 import { cobrarOfertaOneclick, cobrarSuscripcion, migrarDeWooCommerceLegacy, otorgarTicketReactivacion } from "@/lib/pagos";
@@ -58,7 +59,10 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
   // hay algo en vuelo — el token con el que la encontramos ya lo dice.
   const conservaTarjeta = conservaTarjetaAlReinscribir(suscripcion);
   if (suscripcion.estado !== "pendiente" && !esSoloTarjeta && !conservaTarjeta) {
-    // Ya procesado (doble callback): no repetir el cobro inmediato.
+    // Ya procesado (doble callback): no repetir el cobro inmediato. Si el
+    // primero alcanzó a cobrar pero no a unir la campaña, se reintenta: solo
+    // mira el cobro de los últimos 10 minutos, no una renovación del cron.
+    if (suscripcion.estado === "activa") await enlazarAtribucionOneclickReciente(suscripcion.id);
     return redirectResultado(origin, suscripcion.estado === "activa" ? "ok" : "anulado");
   }
 
@@ -236,6 +240,9 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
         if (cobro?.recien) buyOrderCobro = cobro.id;
         if (suscripcion.operadorQr && cobro?.ventaId) {
           await db.update(ventas).set({ operadorQr: suscripcion.operadorQr }).where(eq(ventas.id, cobro.ventaId));
+        }
+        if (cobro?.recien && cobro.ventaId) {
+          await enlazarAtribucionOneclick(suscripcion.id, { buyOrder: cobro.id, ventaId: cobro.ventaId });
         }
       } catch (error) {
         console.error("No se pudo atribuir la venta al operador del QR", suscripcion.patente, error);

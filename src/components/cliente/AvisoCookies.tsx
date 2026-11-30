@@ -4,13 +4,12 @@ import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import {
   analiticaDisponible,
+  EVENTO_CONSENTIMIENTO,
   EVENTO_PREFERENCIAS_COOKIES,
   guardarConsentimiento,
   leerConsentimiento,
   type Consentimiento,
 } from "@/lib/analitica";
-
-const EVENTO_DECIDIO = "zplash:consentimiento-cookies";
 
 // "Preferencias de cookies" lo vuelve a abrir aunque ya haya decidido. Vive a
 // nivel de módulo porque el aviso es uno solo (está en el layout raíz).
@@ -22,11 +21,11 @@ function subscribe(callback: () => void) {
     callback();
   };
   window.addEventListener(EVENTO_PREFERENCIAS_COOKIES, reabrir);
-  window.addEventListener(EVENTO_DECIDIO, callback);
+  window.addEventListener(EVENTO_CONSENTIMIENTO, callback);
   window.addEventListener("storage", callback);
   return () => {
     window.removeEventListener(EVENTO_PREFERENCIAS_COOKIES, reabrir);
-    window.removeEventListener(EVENTO_DECIDIO, callback);
+    window.removeEventListener(EVENTO_CONSENTIMIENTO, callback);
     window.removeEventListener("storage", callback);
   };
 }
@@ -55,7 +54,7 @@ export default function AvisoCookies() {
   const decidir = (valor: Consentimiento) => {
     guardarConsentimiento(valor);
     reabierto = false;
-    window.dispatchEvent(new Event(EVENTO_DECIDIO));
+    window.dispatchEvent(new Event(EVENTO_CONSENTIMIENTO));
   };
 
   return (

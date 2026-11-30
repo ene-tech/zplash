@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import AvisoCookies from "@/components/cliente/AvisoCookies";
+import CapturaAtribucion from "@/components/cliente/CapturaAtribucion";
 
 // Título de sección (.section-title en globals.css): opción E de la
 // propuesta de tipografías, más liviana que el peso 800 de Helvetica Neue
@@ -47,6 +49,9 @@ export default function RootLayout({
         <Toaster />
         <RegisterServiceWorker />
         <AvisoCookies />
+        <Suspense fallback={null}>
+          <CapturaAtribucion />
+        </Suspense>
       </body>
     </html>
   );

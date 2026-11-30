@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { perfiles, suscripcionesOneclick } from "@/db/schema";
 import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
 import { conservaTarjetaAlReinscribir, isValidEmail, isValidPatente, MARCA_SOLO_TARJETA, MENSAJE_PAGO_NON_GRATO, normPlate, PLAN_X3, PLANES_ONECLICK, planDeSuscripcion, uid } from "@/lib/helpers";
+import { guardarAtribucionPendiente } from "@/lib/atribucion/guardar";
 import { telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { oneclickInscription } from "@/lib/transbank";
@@ -131,6 +132,7 @@ export async function POST(request: NextRequest) {
     // null para el X5: así queda igual que las suscripciones de siempre.
     const planColumna = planElegido === PLAN_X3 ? PLAN_X3 : null;
 
+    const idSuscripcion = existente?.id ?? uid();
     if (existente) {
       await db
         .update(suscripcionesOneclick)
@@ -154,7 +156,7 @@ export async function POST(request: NextRequest) {
         .where(eq(suscripcionesOneclick.id, existente.id));
     } else {
       await db.insert(suscripcionesOneclick).values({
-        id: uid(),
+        id: idSuscripcion,
         patente,
         username: patente,
         email,
@@ -165,6 +167,10 @@ export async function POST(request: NextRequest) {
         operadorQr,
       });
     }
+
+    // "Mis tarjetas" no es una compra. El cron de renovación tampoco hereda
+    // esta marca: solo se une a la venta del primer cobro, al volver.
+    if (!body.soloGuardar) await guardarAtribucionPendiente(request, { suscripcionId: idSuscripcion });
 
     // La API de Transbank devuelve el campo en snake_case ("url_webpay"), a
     // diferencia de Webpay Plus Transaction.create() que devuelve "url".

@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/admin", "/api", "/cliente", "/pagar", "/carrito", "/b/"],
+      disallow: ["/admin", "/api", "/cliente", "/pagar", "/carrito", "/b/", "/c/"],
     },
     sitemap: "https://zplash.cl/sitemap.xml",
   };
