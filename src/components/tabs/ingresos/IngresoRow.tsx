@@ -23,7 +23,7 @@ export const IngresoRow = memo(function IngresoRow({
   puedeBorrar: boolean;
   onBorrar: (i: Ingreso) => void;
 }) {
-  const tipo = tipoIngreso(i);
+  const tipo = tipoIngreso(i, { sinPrecio: true });
   const d = venta ? desgloseVenta(venta, cuponesPorCodigo) : null;
   return (
     <tr>
@@ -37,8 +37,19 @@ export const IngresoRow = memo(function IngresoRow({
       </td>
       <td>{venta?.tipo || "-"}</td>
       <td>{d ? fmtCLP(d.precioLista) : "-"}</td>
-      <td title={d?.cuponCodigo ? `Código ${d.cuponCodigo}${d.cuponNombre ? ` · ${d.cuponNombre}` : ""}` : undefined}>
-        {!d ? "-" : d.descuento > 0 ? `−${fmtCLP(d.descuento)}` : d.cuponSinMonto ? `Cupón ${d.cuponCodigo}` : "-"}
+      <td title={d?.cuponCodigo ? `Código ${d.cuponCodigo}${d.motivo ? ` · ${d.motivo}` : ""}` : undefined}>
+        {!d ? (
+          "-"
+        ) : d.descuento > 0 ? (
+          <>
+            <div>{`−${fmtCLP(d.descuento)}`}</div>
+            {d.motivo && <div style={{ marginTop: 2, fontSize: 11, lineHeight: 1.3, fontWeight: 400, color: "var(--gray)" }}>{d.motivo}</div>}
+          </>
+        ) : d.cuponSinMonto ? (
+          `Cupón ${d.cuponCodigo}`
+        ) : (
+          "-"
+        )}
       </td>
       <td style={{ fontWeight: 600 }}>{d ? fmtCLP(d.total) : "-"}</td>
       {puedeBorrar && (

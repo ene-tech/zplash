@@ -183,10 +183,15 @@ export function visitasUltimos30Dias(ingresos: Ingreso[], clienteId: string, aho
   return ingresos.filter((i) => i.clienteId === clienteId && new Date(i.fecha) >= inicio).length;
 }
 
-export function tipoIngreso(i: Ingreso): { label: string; cls: "ok" | "warn" | "bad" } {
+export function tipoIngreso(i: Ingreso, opts?: { sinPrecio?: boolean }): { label: string; cls: "ok" | "warn" | "bad" } {
   if (i.glosa) return { label: i.glosa, cls: "ok" };
   if (i.viaCupon) return { label: "Cupón", cls: "warn" };
   if (i.esGarantia) return { label: "Garantía", cls: "warn" };
-  if (i.planEstadoAlIngreso === "bad") return { label: fmtCLP(PRECIO_LAVADO_UNICO), cls: "bad" };
+  if (i.planEstadoAlIngreso === "bad") {
+    // El historial ya tiene columna Pagó: un $9.990 fijo al lado la contradice
+    // cuando el lavado entró con cupón. El cierre y el Excel de caja siguen
+    // con el precio de lista (sinPrecio no viene).
+    return { label: opts?.sinPrecio ? "Sin plan" : fmtCLP(PRECIO_LAVADO_UNICO), cls: "bad" };
+  }
   return { label: "Ingreso por plan", cls: "ok" };
 }
