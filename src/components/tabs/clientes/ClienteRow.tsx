@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { estadoRenovacion, fmtTelefono, fmtVencimiento, planProgreso, planStatus, plateEstadoCls } from "@/lib/helpers";
-import type { Cliente } from "@/types";
+import { ETIQUETA_ORIGEN, type Cliente } from "@/types";
 import { TableRow, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -39,7 +39,7 @@ export const ClienteRow = memo(function ClienteRow({
       <TableCell className="max-w-[140px] truncate" title={c.nombre}>{c.nombre}</TableCell>
       <TableCell>{c.telefono ? fmtTelefono(c.telefono) : "-"}</TableCell>
       <TableCell className="col-mail" title={c.email || ""}>{c.email || "-"}</TableCell>
-      <TableCell>{c.origen || "LOCAL"}</TableCell>
+      <TableCell>{ETIQUETA_ORIGEN[c.origen || "LOCAL"] || c.origen}</TableCell>
       <TableCell>{c.plan || "-"}</TableCell>
       <TableCell>
         <span className={`status-pill ${ra.cls}`}>{ra.label}</span>

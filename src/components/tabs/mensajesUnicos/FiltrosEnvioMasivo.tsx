@@ -1,7 +1,9 @@
+import { ETIQUETA_ORIGEN } from "@/types";
+
 export const FILTROS_ESTADO = ["todos", "Vigente", "Por vencer", "Vencido", "Sin plan"] as const;
 export type FiltroEstado = (typeof FILTROS_ESTADO)[number];
 
-export const FILTROS_ORIGEN = ["todos", "WEB", "LOCAL"] as const;
+export const FILTROS_ORIGEN = ["todos", "WEB", "LOCAL", "META_WHATSAPP"] as const;
 export type FiltroOrigen = (typeof FILTROS_ORIGEN)[number];
 
 // Filtros de selección de clientes para el envío masivo (Web Settings →
@@ -59,7 +61,7 @@ export function FiltrosEnvioMasivo({
           <select value={filtroOrigen} onChange={(e) => setFiltroOrigen(e.target.value as FiltroOrigen)}>
             {FILTROS_ORIGEN.map((o) => (
               <option key={o} value={o}>
-                {o === "todos" ? "Todos" : o === "WEB" ? "Web" : "Local"}
+                {o === "todos" ? "Todos" : ETIQUETA_ORIGEN[o]}
               </option>
             ))}
           </select>

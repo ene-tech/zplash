@@ -336,7 +336,9 @@ export function clienteEnSegmento(c: Cliente, segmento: SegmentoId, patentesAuto
     case "web":
       return (c.origen || "LOCAL") === "WEB";
     case "local":
-      return (c.origen || "LOCAL") === "LOCAL";
+      // Todo lo que no entró por la web: el mesón y los anuncios de WhatsApp
+      // (META_WHATSAPP). Así los dos segmentos siguen sumando el total.
+      return (c.origen || "LOCAL") !== "WEB";
   }
 }
 

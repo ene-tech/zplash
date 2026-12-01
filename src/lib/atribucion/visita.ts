@@ -21,7 +21,11 @@ export const VENTANA_ATRIBUCION_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_EDAD_COOKIE_S = 30 * 24 * 60 * 60;
 const MAX_LARGO = 200;
 
-export const CAMPOS_CAMPANA = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"] as const;
+// ctwa_clid: identificador del clic en un anuncio Click-to-WhatsApp. Llega
+// acá cuando ese anuncio manda a la web en vez de abrir el chat (o cuando el
+// cliente sigue un link que lo arrastra); para el que entra por WhatsApp el
+// mismo dato viene en el referral del webhook, ver @/lib/atribucion/ctwa.
+export const CAMPOS_CAMPANA = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "ctwa_clid"] as const;
 export type CampoCampana = (typeof CAMPOS_CAMPANA)[number];
 
 export type Toque = {
@@ -31,6 +35,7 @@ export type Toque = {
   utm_content?: string;
   utm_term?: string;
   fbclid?: string;
+  ctwa_clid?: string;
   /** Path de la página donde se vio el link (sin query). */
   ruta?: string;
   /** Epoch ms de cuando se vio. */

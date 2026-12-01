@@ -54,6 +54,7 @@ import {
   fmtHora,
   fmtTelefono,
   formatTelefono,
+  telefonoE164,
   cicloPlanDesde,
   finCicloPlan,
   vencimientoPorDefectoISO,
@@ -205,6 +206,29 @@ describe("formatTelefono / isValidTelefono", () => {
     expect(isValidTelefono(null)).toBe(true);
     expect(isValidTelefono("221234567")).toBe(false);
     expect(isValidTelefono("+56912345678")).toBe(true);
+  });
+});
+
+// Lo que usa el enganche de conversaciones de WhatsApp por teléfono (ver
+// vincularConversacionesPorTelefono): un número que no sea un celular chileno
+// reconocible tiene que dar null, no el original, para no buscar basura.
+describe("telefonoE164", () => {
+  it("lleva cualquier variante chilena a +569XXXXXXXX", () => {
+    for (const t of ["+56912345678", "56912345678", "+56 9 1234 5678", "9 1234-5678", "912345678", "0912345678", "12345678"]) {
+      expect(telefonoE164(t)).toBe("+56912345678");
+    }
+  });
+
+  it("null para lo que no es un celular chileno", () => {
+    expect(telefonoE164("")).toBeNull();
+    expect(telefonoE164(null)).toBeNull();
+    expect(telefonoE164(undefined)).toBeNull();
+    // El "+569" que precargan los formularios y nadie completó.
+    expect(telefonoE164("+569")).toBeNull();
+    // Fijo de Temuco, número de otro país, y dígitos de más.
+    expect(telefonoE164("221234567")).toBeNull();
+    expect(telefonoE164("+5491123456789")).toBeNull();
+    expect(telefonoE164("+5691234567890")).toBeNull();
   });
 });
 
@@ -2761,6 +2785,15 @@ describe("patentesQueRecibenTarjeta / tieneTarjetaViva", () => {
     expect(estadoRenovacion({ origen: "WEB" }, "pendiente").label).toBe("Web sin RA");
     // Una tarjeta viva nueva manda sobre la marca de Woo ya cancelada.
     expect(estadoRenovacion({ origen: "WEB", renovacionAutoWooDesde: null }, "cancelada").label).toBe("Cancelada");
+  });
+
+  // El que llegó por un anuncio de WhatsApp no tiene renovación automática
+  // web: en la columna "Suscripción" se lee igual que un cliente del mesón.
+  it("META_WHATSAPP se lee como Local, no como Web", () => {
+    expect(estadoRenovacion({ origen: "META_WHATSAPP" }).label).toBe("Local sin RA");
+    expect(estadoRenovacion({ origen: "META_WHATSAPP" }, "pendiente").label).toBe("Local sin RA");
+    // Lo operativo manda igual: si inscribió tarjeta por la web, cobra sola.
+    expect(estadoRenovacion({ origen: "META_WHATSAPP" }, "activa").label).toBe("Renovación automática");
   });
 
   it("activa, suspendida y pausada por el X5 cuentan como tarjeta guardada", () => {

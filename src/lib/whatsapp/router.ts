@@ -310,7 +310,12 @@ async function manejarPasoRegistroDescuento(
     email,
     plan: "",
     vencimiento: null,
-    origen: "LOCAL",
+    // Nació desde un anuncio Click-to-WhatsApp: queda marcado como tal desde
+    // el primer momento (ver OrigenCliente en @/types/clientes). El anuncio y
+    // el clic en sí los copia vincularClienteConversacion, un par de líneas
+    // más abajo, que es el camino que también cubre a quien pidió el descuento
+    // por el menú después de haber llegado por un anuncio.
+    origen: flowState.origen === "anuncio" ? "META_WHATSAPP" : "LOCAL",
     visitas: 0,
     creadoEn: ahora,
     creadoPor: "whatsapp-bot",

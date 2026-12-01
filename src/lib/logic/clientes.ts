@@ -1,5 +1,5 @@
 import { formatRut, planStatus, precioContratacion, precioLavadoUnico, uid } from "@/lib/helpers";
-import type { AppData, Cliente, Empresa, Ingreso, PagoInfo, Venta } from "@/types";
+import type { AppData, Cliente, Empresa, Ingreso, OrigenCliente, PagoInfo, Venta } from "@/types";
 
 export interface DatosClienteModal {
   clienteExistente: Cliente | null;
@@ -21,7 +21,7 @@ export interface DatosClienteModal {
    * cicloPlanDesde en @/lib/helpers). undefined = no se toca: es una edición
    * de ficha, o un vencimiento tipeado a mano desde el admin. */
   fechaContratacion?: string;
-  origen: "WEB" | "LOCAL";
+  origen: OrigenCliente;
   /** Precio de plan que se le respeta al renovar a tiempo (ver
    * precioConHeredado en @/lib/helpers) — null = paga el precio vigente.
    * Solo lo manda la ficha de admin, que es la única que muestra el campo:

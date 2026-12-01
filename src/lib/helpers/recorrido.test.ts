@@ -259,14 +259,18 @@ describe("contarSegmentos", () => {
       { id: "a", patente: "AAAA11", plan: "Plan X5", origen: "WEB" },
       { id: "b", patente: "BBBB22", plan: "", origen: "LOCAL" },
       { id: "c", patente: "CCCC33", plan: "Plan X5", origen: "LOCAL" },
+      // El que llegó por un anuncio de WhatsApp cuenta como local: no tiene
+      // renovación automática web, y así los dos segmentos siguen sumando el total.
+      { id: "d", patente: "DDDD44", plan: "", origen: "META_WHATSAPP" },
     ] as Cliente[];
     const conteo = contarSegmentos(clientes, new Set(["AAAA11"]));
 
-    expect(conteo.x5 + conteo.ilimitado + conteo.otro_plan + conteo.sin_plan).toBe(3);
-    expect(conteo.autopago + conteo.sin_autopago).toBe(3);
-    expect(conteo.web + conteo.local).toBe(3);
+    expect(conteo.x5 + conteo.ilimitado + conteo.otro_plan + conteo.sin_plan).toBe(4);
+    expect(conteo.autopago + conteo.sin_autopago).toBe(4);
+    expect(conteo.web + conteo.local).toBe(4);
     expect(conteo.autopago).toBe(1);
     expect(conteo.web).toBe(1);
+    expect(conteo.local).toBe(3);
   });
 });
 

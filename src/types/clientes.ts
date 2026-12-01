@@ -12,6 +12,29 @@ export interface DatosFacturacion {
   giro?: string;
 }
 
+/**
+ * Por dónde ENTRÓ el cliente. "LOCAL" es el mesón, "WEB" las superficies
+ * públicas (/pagar, Mi Cuenta, WooCommerce, Instagram) y "META_WHATSAPP"
+ * quien llegó escribiendo desde un anuncio Click-to-WhatsApp de Meta.
+ *
+ * El "enum" vive solo acá: en la base `origen` es text sin check (ver
+ * db/schema/clientes.ts), así que agregar un valor no necesita migración.
+ *
+ * META_WHATSAPP se comporta como LOCAL en TODO lo operativo —no tiene
+ * renovación automática web, el mesón le ofrece lo mismo que a un cliente de
+ * local (ver estadoRenovacion, useOperadorFoundResult, clienteEnSegmento)—.
+ * Se separa únicamente para medir qué trajeron los anuncios: la etiqueta de
+ * la tabla de clientes y los filtros de origen de los envíos masivos.
+ */
+export type OrigenCliente = "WEB" | "LOCAL" | "META_WHATSAPP";
+
+/** Etiqueta de Cliente.origen para pantalla. */
+export const ETIQUETA_ORIGEN: Record<OrigenCliente, string> = {
+  LOCAL: "Local",
+  WEB: "Web",
+  META_WHATSAPP: "Meta / WhatsApp",
+};
+
 export interface Cliente extends DatosFacturacion {
   id: string;
   nombre: string;
@@ -51,7 +74,13 @@ export interface Cliente extends DatosFacturacion {
   nonGrato?: boolean;
   // Ver invitacionVipHasta en db/schema/clientes.ts.
   invitacionVipHasta?: string | null;
-  origen?: "WEB" | "LOCAL";
+  origen?: OrigenCliente;
+  // Ver meta* en db/schema/clientes.ts — el anuncio Click-to-WhatsApp que
+  // trajo a este cliente. metaAtribuidoEn null = sin atribución; una vez
+  // escrito no se pisa (primer toque gana, ver @/lib/atribucion/ctwa).
+  metaSourceId?: string | null;
+  metaCtwaClid?: string | null;
+  metaAtribuidoEn?: string | null;
   visitas?: number;
   ultimaVisita?: string;
   ultimaRenovacion?: string;

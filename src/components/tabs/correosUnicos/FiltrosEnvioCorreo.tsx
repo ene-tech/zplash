@@ -1,7 +1,9 @@
+import { ETIQUETA_ORIGEN } from "@/types";
+
 export const FILTROS_ESTADO_CORREO = ["todos", "Vigente", "Por vencer", "Vencido", "Sin plan"] as const;
 export type FiltroEstadoCorreo = (typeof FILTROS_ESTADO_CORREO)[number];
 
-export const FILTROS_ORIGEN_CORREO = ["todos", "WEB", "LOCAL"] as const;
+export const FILTROS_ORIGEN_CORREO = ["todos", "WEB", "LOCAL", "META_WHATSAPP"] as const;
 export type FiltroOrigenCorreo = (typeof FILTROS_ORIGEN_CORREO)[number];
 
 // Segmentación por cobro automático (Oneclick), sin mirar el origen del
@@ -70,7 +72,7 @@ export function FiltrosEnvioCorreo({
           <select value={filtroOrigen} onChange={(e) => setFiltroOrigen(e.target.value as FiltroOrigenCorreo)}>
             {FILTROS_ORIGEN_CORREO.map((o) => (
               <option key={o} value={o}>
-                {o === "todos" ? "Todos" : o === "WEB" ? "Web" : "Local"}
+                {o === "todos" ? "Todos" : ETIQUETA_ORIGEN[o]}
               </option>
             ))}
           </select>

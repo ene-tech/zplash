@@ -4,7 +4,7 @@ import { useState, type RefObject } from "react";
 import { useApp } from "@/context/AppContext";
 import { PLANES, esAdministracionOGerencia, esExentoFormatoCliente, fmtTelefono, fmtVencimiento, formatRut, isValidRut, precioContratacion, precioLavadoUnico, sigueVigenteHoy, cicloPlanDesde } from "@/lib/helpers";
 import { guardarClienteModal } from "@/lib/logic";
-import type { Cliente, PagoInfo } from "@/types";
+import type { Cliente, OrigenCliente, PagoInfo } from "@/types";
 import { validarClienteModal } from "./validarClienteModal";
 
 type ClientModalRefs = {
@@ -47,7 +47,7 @@ export function useClientModal(
   // representar "sin plan" y cualquier edición le asignaba un vencimiento.
   const [tipoCliente, setTipoCliente] = useState(cli.vencimiento ? "plan" : "unico");
   const [planSeleccionado, setPlanSeleccionado] = useState(cli.plan || PLANES[0]);
-  const [origenSeleccionado, setOrigenSeleccionado] = useState<"LOCAL" | "WEB">(cli.origen === "WEB" ? "WEB" : "LOCAL");
+  const [origenSeleccionado, setOrigenSeleccionado] = useState<OrigenCliente>(cli.origen || "LOCAL");
   const [err, setErr] = useState("");
   // Ver el guard en guardar(): quitarle el plan a alguien que lo tiene
   // vigente y pagado pide un segundo Guardar.
@@ -159,7 +159,10 @@ export function useClientModal(
       return;
     }
 
-    const origen: "WEB" | "LOCAL" = contexto === "operador" ? "LOCAL" : origenSeleccionado;
+    // El mesón no elige origen: todo lo que da de alta ahí es LOCAL. Pero si
+    // la ficha ya venía de un anuncio de WhatsApp (o de la web), guardar desde
+    // el mesón no se lo puede borrar — era lo que pasaba con WEB.
+    const origen: OrigenCliente = contexto === "operador" ? cli.origen || "LOCAL" : origenSeleccionado;
 
     // Sin el campo en pantalla (operador, perfil sin permiso, o cliente sin
     // plan) no se manda: guardarClienteModal deja el que ya tenía.
