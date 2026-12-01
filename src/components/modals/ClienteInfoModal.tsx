@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useAppData, useAppUi } from "@/context/AppContext";
+import { useAppData, useAppUi, useHistorialCliente } from "@/context/AppContext";
 import {
   anularSuscripcion,
   cobrarSuscripcionManual,
@@ -63,7 +63,13 @@ const ENVIOS_CUPON: { canal: CanalEnvioCupon; label: string }[] = [
 ];
 
 export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
-  const { data: appData, commit, aplicarLocal, patchUi, loadingHistorial } = useAppData();
+  const { data: appData, commit, aplicarLocal, patchUi, loadingHistorial: cargaInicial } = useAppData();
+  // Las pasadas del período, las visitas desde que contrató y el historial de
+  // compras de abajo son TODO el historial de este cliente, no la ventana que
+  // trae el login (ver loadHistorial): se pide su ficha completa al abrir, con
+  // una sola consulta por cliente (ver asegurarHistorialCliente).
+  const cargandoCliente = useHistorialCliente(c.id);
+  const loadingHistorial = cargaInicial || cargandoCliente;
   const { inicio: inicioPeriodo, fin } = periodoPlan(c);
   // `fin` es exclusivo (inicio del ciclo siguiente); el período se muestra
   // hasta el día anterior, que es el que el cliente ve como vencimiento.

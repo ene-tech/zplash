@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
-import { useApp } from "@/context/AppContext";
+import { useApp, useHistorialRango } from "@/context/AppContext";
 import { TRAMO_LISTA, useListaPorTramos } from "@/hooks/useListaPorTramos";
 import { eliminarIngreso } from "@/lib/logic";
 import { fmtCLP, fmtFecha, fmtHora, inRange, normPlate, puedeBorrarIngreso, tipoIngreso, ventaLavadoUnicoDeIngreso } from "@/lib/helpers";
@@ -10,12 +10,18 @@ import type { Ingreso, Venta } from "@/types";
 import { IngresoRow } from "./ingresos/IngresoRow";
 
 export default function IngresosTab() {
-  const { data, ui, patchUi, commit, loadingHistorial } = useApp();
+  const { data, ui, patchUi, commit, loadingHistorial, asegurarHistorialCliente } = useApp();
   const desde = ui.ingresosDesde;
   const hasta = ui.ingresosHasta;
   const search = ui.search || "";
   const puedeBorrar = puedeBorrarIngreso(ui.perfilActual?.nombre, ui.perfilActual?.modulos);
   const [err, setErr] = useState("");
+
+  // Sin filtro de fechas esta tabla lista el historial completo, así que se
+  // pide completo; con "Desde" puesto alcanza con esa ventana. El login solo
+  // trae los últimos DIAS_HISTORIAL_INICIAL días (ver loadHistorial), y lo que
+  // se exporta a Excel es exactamente lo que muestra la tabla.
+  const ampliando = useHistorialRango(desde || null);
 
   const borrarIngreso = useCallback(
     (ingreso: Ingreso) => {
@@ -30,13 +36,24 @@ export default function IngresosTab() {
           confirmLabel: "Eliminar",
           danger: true,
           onConfirm: async () => {
-            const ok = await commit(eliminarIngreso(data, ingreso));
+            // eliminarIngreso recalcula `ultimaVisita` del cliente con los
+            // ingresos que le queden: si en memoria solo está la ventana
+            // reciente, le dejaría una fecha más nueva que la real (o
+            // ninguna). Por eso se trae su historial completo antes.
+            let completo;
+            try {
+              completo = await asegurarHistorialCliente(ingreso.clienteId);
+            } catch {
+              setErr("No se pudo leer el historial del cliente (sin conexión). Intenta de nuevo.");
+              return;
+            }
+            const ok = await commit(eliminarIngreso(completo, ingreso));
             setErr(ok ? "" : "No se pudo eliminar el ingreso (sin conexión). Intenta de nuevo.");
           },
         },
       });
     },
-    [data, patchUi, commit]
+    [data, patchUi, commit, asegurarHistorialCliente]
   );
 
   // Sin memo, este filtro corría sobre las 4000+ filas de `data.ingresos` en
@@ -142,7 +159,7 @@ export default function IngresosTab() {
   // data.ingresos llega en la oleada "historial" (ver AppContext) — se
   // gatea acá en vez de dejar la tabla vacía un instante. Ver diagnóstico de
   // performance 2026-08-10.
-  if (loadingHistorial) {
+  if (loadingHistorial || ampliando) {
     return <div className="empty">Cargando historial de ingresos…</div>;
   }
 

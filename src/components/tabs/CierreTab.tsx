@@ -1,6 +1,6 @@
 "use client";
 
-import { useAppData } from "@/context/AppContext";
+import { useAppData, useHistorialRango } from "@/context/AppContext";
 import { useState } from "react";
 import { descargarCierre, descargarFacturables, ventasPosDelPeriodo } from "@/lib/logic";
 import { lineasDeVentas } from "@/lib/serverActions";
@@ -19,6 +19,11 @@ export default function CierreTab() {
   // llegar, ver AppContext) solo calcula puros ceros, no falla.
   const r = useCierreData();
   const { loadingHistorial } = useAppData();
+  // Cerrar un día de hace meses necesita las ventas, ingresos y movimientos de
+  // ESE día: se piden desde la fecha elegida (el login solo trae los últimos
+  // DIAS_HISTORIAL_INICIAL días, ver loadHistorial). Con el cierre puesto en
+  // hoy —el caso normal— no sale ninguna consulta.
+  const ampliando = useHistorialRango(r.desde);
   const [descargando, setDescargando] = useState(false);
 
   // Las líneas de producto del POS no vienen en AppData (venta_items crece con
@@ -35,7 +40,7 @@ export default function CierreTab() {
     }
   };
 
-  if (loadingHistorial) {
+  if (loadingHistorial || ampliando) {
     return <div className="empty">Cargando historial de ventas e ingresos…</div>;
   }
 

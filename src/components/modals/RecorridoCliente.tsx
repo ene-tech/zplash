@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useAppData } from "@/context/AppContext";
+import { useAppData, useHistorialCliente } from "@/context/AppContext";
 import { listarComunicacionesCliente } from "@/lib/serverActions";
 import { ETIQUETA_ETAPA, construirRecorrido, fmtFecha, fmtHora, formatTelefono } from "@/lib/helpers";
 import type { ComunicacionesCliente, EventoRecorrido } from "@/lib/helpers";
@@ -38,11 +38,15 @@ const VACIO: ComunicacionesCliente = { correos: [], whatsapp: [], cobros: [] };
  */
 export function RecorridoCliente({ cliente }: { cliente: Cliente }) {
   const { data, loadingHistorial } = useAppData();
+  // El recorrido arranca en la primera compra, que puede ser de hace años: se
+  // pide el historial completo de ESTE cliente (ver asegurarHistorialCliente),
+  // no la ventana del login.
+  const cargandoCliente = useHistorialCliente(cliente.id);
   // De qué cliente son los datos guardados: así "¿está cargando?" se deriva
   // (lo guardado no es de este cliente) en vez de mantenerse en un flag que
   // el efecto tenga que prender a mano en cada cambio de ficha.
   const [cargado, setCargado] = useState<{ clienteId: string; comunicaciones: ComunicacionesCliente } | null>(null);
-  const cargando = cargado?.clienteId !== cliente.id;
+  const cargando = cargado?.clienteId !== cliente.id || cargandoCliente;
 
   useEffect(() => {
     let cancelado = false;

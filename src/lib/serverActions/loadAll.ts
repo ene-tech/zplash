@@ -35,6 +35,22 @@ export async function loadHistorial(): Promise<dataAccess.AppDataHistorial> {
   return dataAccess.loadHistorial();
 }
 
+/** El historial más atrás de lo que trae el login, para las pantallas que lo
+ * necesitan (ver asegurarHistorial en @/context/AppContext). `desde` es
+ * YYYY-MM-DD; null = todo. No se acepta un `hasta`: las pantallas filtran su
+ * período en memoria y el cache del contexto razona con un solo corte. */
+export async function loadHistorialRango(desde: string | null): Promise<dataAccess.AppDataHistorialRango> {
+  if (!(await tieneSesionValida())) throw new Error("Sin sesión");
+  return dataAccess.loadHistorialRango(typeof desde === "string" && /^\d{4}-\d{2}-\d{2}$/.test(desde) ? desde : null);
+}
+
+/** Ventas, ingresos y cupones completos de un cliente, para la ficha y el
+ * mesón (ver loadHistorialCliente en @/lib/dataAccess/loadAll). */
+export async function loadHistorialCliente(clienteId: string): Promise<dataAccess.AppDataHistorialCliente> {
+  if (!(await tieneSesionValida())) throw new Error("Sin sesión");
+  return dataAccess.loadHistorialCliente(clienteId);
+}
+
 export async function loadAll(): Promise<AppData> {
   if (!(await tieneSesionValida())) throw new Error("Sin sesión");
   return dataAccess.loadAll();

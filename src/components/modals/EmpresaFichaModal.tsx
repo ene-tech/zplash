@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useApp } from "@/context/AppContext";
+import { useAppData, useHistorialRango } from "@/context/AppContext";
 import { fmtCLP, fmtFecha, fmtTelefono } from "@/lib/helpers";
 import { facturasDeEmpresa } from "@/lib/logic";
 import { reenviarFacturaPorCorreo } from "@/lib/serverActions";
@@ -14,7 +14,14 @@ import { Button } from "@/components/ui/button";
 // empresa en vivo del contexto, igual que MaquinariaFichaModal, para reflejar
 // una edición recién guardada.
 export default function EmpresaFichaModal({ data: empresaInicial }: { data: Empresa }) {
-  const { data, patchUi, loadingHistorial } = useApp();
+  // useAppData y no useApp: esta ficha no lee nada de `ui`, y recalcular
+  // facturasDeEmpresa sobre todas las ventas con cada tecla de un buscador de
+  // otra pantalla no tiene sentido.
+  const { data, patchUi, loadingHistorial } = useAppData();
+  // "Facturas emitidas" y el total facturado son históricos: se pide todo el
+  // historial de ventas al abrir la ficha (el login solo trae la ventana
+  // reciente, ver loadHistorial).
+  const ampliando = useHistorialRango(null);
   const empresa = data.empresas.find((x) => x.id === empresaInicial.id) || empresaInicial;
   const contacto = empresa.contactoClienteId ? data.clientes.find((c) => c.id === empresa.contactoClienteId) : undefined;
 
@@ -74,7 +81,7 @@ export default function EmpresaFichaModal({ data: empresaInicial }: { data: Empr
             <span>Facturas emitidas{facturas.length > 0 && ` (${facturas.length})`}</span>
             {facturas.length > 0 && <span>{fmtCLP(totalFacturado)}</span>}
           </h4>
-          {loadingHistorial ? (
+          {loadingHistorial || ampliando ? (
             <p className="text-sm text-muted-foreground">Cargando…</p>
           ) : facturas.length === 0 ? (
             <p className="text-sm text-muted-foreground">Sin facturas emitidas</p>

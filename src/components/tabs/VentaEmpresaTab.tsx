@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { useHistorialRango } from "@/context/AppContext";
 import { useGenerarCupones } from "@/components/tabs/ventaEmpresa/useGenerarCupones";
 import { useCrearDescuento } from "@/components/tabs/ventaEmpresa/useCrearDescuento";
 import { useCuponesList } from "@/components/tabs/ventaEmpresa/useCuponesList";
@@ -9,6 +10,10 @@ import CrearDescuentoForm from "@/components/tabs/ventaEmpresa/CrearDescuentoFor
 import CuponesTable from "@/components/tabs/ventaEmpresa/CuponesTable";
 
 export default function VentaEmpresaTab() {
+  // La tabla de abajo lista TODOS los cupones emitidos, vencidos incluidos, y
+  // el Excel que descarga también: loadCore solo trae los vivos y los usados
+  // hace poco (ver cuponesEnMemoriaWhere), así que acá se piden todos.
+  const ampliando = useHistorialRango(null);
   const nombreRef = useRef<HTMLInputElement>(null);
   const cantidadRef = useRef<HTMLInputElement>(null);
   const caducidadRef = useRef<HTMLInputElement>(null);
@@ -42,12 +47,18 @@ export default function VentaEmpresaTab() {
 
       <div className="toolbar">
         <input placeholder="Buscar por código o nombre..." value={lista.busqueda} onChange={(e) => lista.setBusqueda(e.target.value)} />
-        <button className="btn ghost" onClick={lista.descargar}>
+        {/* Deshabilitado mientras falten los cupones viejos: el Excel saldría
+            con la lista a medias y sin ningún aviso. */}
+        <button className="btn ghost" onClick={lista.descargar} disabled={ampliando}>
           Descargar (Excel)
         </button>
       </div>
 
-      <CuponesTable filtrados={lista.filtrados} eliminar={lista.eliminar} />
+      {ampliando ? (
+        <div className="empty">Cargando cupones…</div>
+      ) : (
+        <CuponesTable filtrados={lista.filtrados} eliminar={lista.eliminar} />
+      )}
     </div>
   );
 }

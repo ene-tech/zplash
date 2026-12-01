@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useApp } from "@/context/AppContext";
+import { useApp, useHistorialRango } from "@/context/AppContext";
 import { fmtCLP, fmtTelefono, todayYMD, ymd } from "@/lib/helpers";
 import type { Cita, Venta } from "@/types";
 
@@ -15,6 +15,11 @@ export const ESTADO_PAGO_TONE = { pagado: "ok", abono50: "warn", pendiente: "bad
 export function useServiciosAdicionalesLog() {
   const { data, ui, commit, patchUi } = useApp();
   const [fechaLog, setFechaLog] = useState(todayYMD());
+
+  // Retroceder días pide a la base las ventas de esa fecha: el login solo trae
+  // los últimos DIAS_HISTORIAL_INICIAL días (ver loadHistorial), así que el log
+  // de un día más viejo saldría vacío sin esto.
+  const cargandoHistorial = useHistorialRango(fechaLog);
 
   const logList = data.ventas.filter((v) => v.esServicioAdicional && ymd(new Date(v.fecha)) === fechaLog);
 
@@ -88,6 +93,7 @@ export function useServiciosAdicionalesLog() {
     data,
     fechaLog,
     setFechaLog,
+    cargandoHistorial,
     logList,
     esGerencia,
     telefonoDe,

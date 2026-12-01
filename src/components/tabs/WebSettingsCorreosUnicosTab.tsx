@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useAppData } from "@/context/AppContext";
+import { useAppData, useHistorialRango } from "@/context/AppContext";
 import { clienteIdsConCorreoDePlantilla, enviarCorreosMasivos, suscripcionesParaFiltroCorreo } from "@/lib/serverActions";
 import { aplicarVariables, fmtVencimiento, normPlate } from "@/lib/helpers";
 import { ClientesSeleccionablesCorreoList } from "./correosUnicos/ClientesSeleccionablesCorreoList";
@@ -44,7 +44,12 @@ function sumarResultados(a: ResultadoEnvioMasivoCorreo, b: ResultadoEnvioMasivoC
 }
 
 export default function WebSettingsCorreosUnicosTab() {
-  const { data, patchUi, loadingHistorial } = useAppData();
+  const { data, patchUi, loadingHistorial: cargaInicial } = useAppData();
+  // El filtro "pasadas desde/hasta" cuenta las visitas históricas de cada
+  // cliente: con la ventana del login (ver loadHistorial) dejaría afuera a
+  // medio padrón, así que acá se pide todo el historial de ingresos.
+  const ampliando = useHistorialRango(null);
+  const loadingHistorial = cargaInicial || ampliando;
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstadoCorreo>("todos");
   const [filtroOrigen, setFiltroOrigen] = useState<FiltroOrigenCorreo>("todos");
   const [vencidoDiasMax, setVencidoDiasMax] = useState("");

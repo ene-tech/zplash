@@ -1,6 +1,6 @@
 "use client";
 
-import { useApp } from "@/context/AppContext";
+import { useApp, useHistorialRango } from "@/context/AppContext";
 import Topbar from "@/components/Topbar";
 import MaquinariasTab from "@/components/tabs/MaquinariasTab";
 import RegistrosMantencionTab from "@/components/tabs/RegistrosMantencionTab";
@@ -15,6 +15,11 @@ const TABS = [
 
 export default function MantencionView() {
   const { ui, patchUi, logout, loadingHistorial } = useApp();
+  // "Vehículos desde la última mantención" cuenta TODOS los ingresos desde la
+  // fecha de ese registro, que puede ser de hace meses: con la ventana del
+  // login (ver loadHistorial) el contador quedaría corto y las máquinas
+  // aparecerían al día cuando no lo están.
+  const ampliando = useHistorialRango(null);
   const tabActual = TABS.find((t) => t.id === ui.mantencionTab) || TABS[0];
 
   return (
@@ -44,7 +49,7 @@ export default function MantencionView() {
                 cruzando contra `data.ingresos` (mantencionStatus /
                 vehiculosDesdeUltimaMantencion) — llega en la oleada "historial"
                 (ver AppContext). Ver diagnóstico de performance 2026-08-10. */}
-            {loadingHistorial ? (
+            {loadingHistorial || ampliando ? (
               <div className="empty">Cargando historial de ingresos…</div>
             ) : (
               <>

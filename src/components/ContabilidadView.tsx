@@ -1,6 +1,6 @@
 "use client";
 
-import { useApp } from "@/context/AppContext";
+import { useApp, useHistorialRango } from "@/context/AppContext";
 import Topbar from "@/components/Topbar";
 import MovimientoContableTab from "@/components/tabs/MovimientoContableTab";
 import GastoEstadoTab from "@/components/tabs/GastoEstadoTab";
@@ -27,6 +27,11 @@ const TABS = [
 
 export default function ContabilidadView() {
   const { ui, patchUi, logout, loadingHistorial } = useApp();
+  // Saldos, EERR, flujo de caja, cuentas por cobrar/pagar y conciliación
+  // razonan sobre TODO el historial contable, no sobre un período: se pide
+  // completo al abrir el módulo (el login solo trae los últimos
+  // DIAS_HISTORIAL_INICIAL días, ver loadHistorial).
+  const ampliando = useHistorialRango(null);
   const tabActual = TABS.find((t) => t.id === ui.contabilidadTab) || TABS[0];
 
   return (
@@ -59,7 +64,7 @@ export default function ContabilidadView() {
                 mantener correcto y Contabilidad no es una vista de uso
                 instantáneo como Clientes u Operador. Ver diagnóstico de
                 performance 2026-08-10. */}
-            {loadingHistorial && tabActual.id !== "config" && tabActual.id !== "proveedores" ? (
+            {(loadingHistorial || ampliando) && tabActual.id !== "config" && tabActual.id !== "proveedores" ? (
               <div className="empty">Cargando historial contable…</div>
             ) : tabActual.id === "config" ? (
               <ContabilidadConfigTab />

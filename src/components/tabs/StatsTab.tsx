@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAppData } from "@/context/AppContext";
+import { useAppData, useHistorialRango } from "@/context/AppContext";
 import { useStatsData } from "@/components/tabs/stats/useStatsData";
 import { RecorridoEtapas } from "@/components/tabs/stats/RecorridoEtapas";
 import { StatsResumenGlobal } from "@/components/tabs/stats/StatsResumenGlobal";
@@ -17,6 +17,12 @@ export default function StatsTab() {
   // todavía no lleguen (oleada "historial", ver AppContext).
   const r = useStatsData();
   const { loadingHistorial } = useAppData();
+  // Este dashboard es histórico por definición: "ingresos históricos", el
+  // programa de referidos, los tickets vencidos por lote y el ciclo Woo
+  // recorren todo `ingresos`/`ventas`/`cupones`, no el período elegido. Se
+  // pide todo al abrir la pestaña, que es exactamente lo que el login dejó de
+  // traer (ver loadHistorial).
+  const ampliando = useHistorialRango(null);
   // Sub-pestaña local y no un módulo propio: el permiso que corresponde es el
   // mismo "stats" que ya habilita este tab, y agregar un Modulo nuevo dejaría
   // la pantalla invisible en producción hasta que Gerencia se lo asigne a
@@ -40,12 +46,12 @@ export default function StatsTab() {
     return (
       <div>
         {pestanas}
-        <RecorridoEtapas />
+        {ampliando ? <div className="empty">Cargando historial de ventas e ingresos…</div> : <RecorridoEtapas />}
       </div>
     );
   }
 
-  if (loadingHistorial) {
+  if (loadingHistorial || ampliando) {
     return (
       <div>
         {pestanas}

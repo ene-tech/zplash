@@ -1,4 +1,5 @@
-import { reglaPatentesVigente } from "@/lib/serverActions";
+import { cuponesUsadosDelLote, reglaPatentesVigente } from "@/lib/serverActions";
+import { cuponDelLoteUsadoPorPatente } from "@/lib/helpers";
 import type { Cupon } from "@/types";
 
 /** El ticket con la regla de patentes que tiene hoy en la base, para validar
@@ -15,4 +16,20 @@ export async function conReglaVigente(cupon: Cupon): Promise<Cupon> {
   } catch {
     return cupon;
   }
+}
+
+/**
+ * El cupón del lote que esta patente ya canjeó, para la regla "un cupón por
+ * patente" (ver cuponDelLoteUsadoPorPatente) — o undefined si puede canjear.
+ *
+ * Los canjes del lote se consultan a la base en vez de buscarlos en la copia
+ * del mesón: loadCore solo trae los cupones usados de los últimos 90 días (ver
+ * cuponesEnMemoriaWhere), así que un canje más viejo que eso dejaría pasar un
+ * segundo cupón del mismo lote al mismo auto. Si la consulta falla se cae a lo
+ * que haya en memoria, que es lo que se miraba antes.
+ */
+export async function loteYaCanjeadoPor(cupon: Cupon, patente: string, enMemoria: Cupon[]): Promise<Cupon | undefined> {
+  if (!cupon.unCuponPorPatente) return undefined;
+  const delLote = await cuponesUsadosDelLote(cupon.nombreLote).catch(() => null);
+  return cuponDelLoteUsadoPorPatente(cupon, patente, delLote?.length ? delLote : enMemoria);
 }

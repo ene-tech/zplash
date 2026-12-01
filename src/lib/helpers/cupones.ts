@@ -29,6 +29,17 @@ const ALFABETO_CUPON = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // El alfabeto tiene 32 caracteres y 256 % 32 === 0, así que `byte % 32` no
 // introduce sesgo (con un largo que no divida a 256 habría que descartar los
 // bytes del último tramo incompleto en vez de tomar el módulo).
+//
+// ponytail: `existentes` es best-effort, no una garantía — son los códigos que
+// quien llama tiene a mano, y desde el 2026-12-01 el mesón carga solo los
+// cupones vivos y los usados hace poco (ver cuponesEnMemoriaWhere en
+// @/lib/dataAccess/loadAll), o sea ~8k de los 21k emitidos. Con 32^6 ≈ 1,07e9
+// combinaciones eso deja el choque en ~1 de cada 82.000 códigos emitidos (antes
+// ~1 de cada 130.000, porque tampoco se consultaban los códigos que no estaban
+// en memoria). La garantía real es el UNIQUE de cupones.codigo: un choque sale
+// como "no se pudo guardar" y el reintento genera otro código. Si algún día
+// molesta, el arreglo es generar el código en el servidor (que sí ve la tabla
+// entera) en vez de traerse 21k códigos al navegador en cada login.
 export function generarCodigoCupon(existentes: Set<string>): string {
   let codigo: string;
   do {
