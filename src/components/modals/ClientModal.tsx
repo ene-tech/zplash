@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useAppUi } from "@/context/AppContext";
 import { PLANES, fmtTelefono, fmtVencimiento, vencimientoPorDefectoISO } from "@/lib/helpers";
-import type { Cliente } from "@/types";
+import { ETIQUETA_ORIGEN, type Cliente, type OrigenCliente } from "@/types";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -164,13 +164,16 @@ export default function ClientModal({
           {contexto !== "operador" && (
             <div className="grid gap-1.5">
               <Label>Origen</Label>
-              <Select value={r.origenSeleccionado} onValueChange={(v) => r.setOrigenSeleccionado(v as "LOCAL" | "WEB")}>
+              <Select value={r.origenSeleccionado} onValueChange={(v) => r.setOrigenSeleccionado(v as OrigenCliente)}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="LOCAL">Local</SelectItem>
-                  <SelectItem value="WEB">Web</SelectItem>
+                  {(Object.keys(ETIQUETA_ORIGEN) as OrigenCliente[]).map((o) => (
+                    <SelectItem key={o} value={o}>
+                      {ETIQUETA_ORIGEN[o]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

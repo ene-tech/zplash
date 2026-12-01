@@ -31,6 +31,8 @@ export interface ReferralAnuncioWhatsapp {
   headline?: string;
   body?: string;
   media_type?: string;
+  thumbnail_url?: string;
+  video_url?: string;
   ctwa_clid?: string;
 }
 

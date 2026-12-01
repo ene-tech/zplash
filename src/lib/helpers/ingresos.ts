@@ -27,13 +27,13 @@ export function ultimoIngresoCliente(ingresos: Ingreso[], clienteId: string): In
     .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0];
 }
 
-const HORAS_VENTANA_GARANTIA = 2;
+export const MINUTOS_VENTANA_GARANTIA = 45;
 
 /**
  * El ingreso pagado (o por plan/ticket) que todavía da derecho a garantía:
- * todo auto que pasó por el túnel puede repasar sin cobro hasta 2 horas
+ * todo auto que pasó por el túnel puede repasar sin cobro hasta 45 minutos
  * después de ese ingreso (regla del dueño, oct-2026; de 1 a 2 horas el
- * 11-nov-2026). El plazo corre desde el
+ * 11-nov-2026; de 2 horas a 45 minutos el 1-dic-2026). El plazo corre desde el
  * ingreso original, no desde una garantía: repasar no alarga la ventana.
  */
 export function ingresoConGarantia(ingresos: Ingreso[], clienteId: string, ahora: Date = new Date()): Ingreso | undefined {
@@ -43,12 +43,12 @@ export function ingresoConGarantia(ingresos: Ingreso[], clienteId: string, ahora
   );
   if (!original) return undefined;
   const ms = ahora.getTime() - new Date(original.fecha).getTime();
-  return ms >= 0 && ms <= HORAS_VENTANA_GARANTIA * 3600 * 1000 ? original : undefined;
+  return ms >= 0 && ms <= MINUTOS_VENTANA_GARANTIA * 60 * 1000 ? original : undefined;
 }
 
 /** Hora hasta la que corre la garantía de ese ingreso. */
 export function finGarantia(ingreso: Ingreso): Date {
-  return new Date(new Date(ingreso.fecha).getTime() + HORAS_VENTANA_GARANTIA * 3600 * 1000);
+  return new Date(new Date(ingreso.fecha).getTime() + MINUTOS_VENTANA_GARANTIA * 60 * 1000);
 }
 
 export type EstadoReingresoPlan = "libre" | "garantia" | "bloqueado" | "sin_pases";
@@ -65,7 +65,7 @@ function fmtHorasBloqueo(horas: number): string {
  * Un vehículo con plan solo puede pasar 1 vez cada `horasBloqueo` horas (ver
  * horasBloqueoReingresoPlan en ConfigGlobal, editable en Configuración). La
  * garantía (repasar el mismo lavado sin cobrar de nuevo) solo se puede hacer
- * efectiva hasta 2 horas después del ingreso anterior; pasado ese plazo y hasta
+ * efectiva hasta 45 minutos después del ingreso anterior; pasado ese plazo y hasta
  * que se cumpla `horasBloqueo`, el reingreso queda bloqueado (ni garantía ni
  * pasada nueva, salvo pagando un lavado único — ver `precioLavadoUnico`).
  */

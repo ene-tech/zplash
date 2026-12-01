@@ -82,6 +82,21 @@ export function isValidTelefono(tel: string | null | undefined): boolean {
   return TELEFONO_REGEX.test(formatTelefono(tel));
 }
 
+/**
+ * Celular en E.164 canónico ("+569XXXXXXXX") o `null` si el dato no es un
+ * celular chileno reconocible. A diferencia de formatTelefono —que devuelve el
+ * original intacto para no perder el dato— acá un número que no calza es
+ * `null`, porque quien llama lo usa para BUSCAR por igualdad exacta: comparar
+ * con "221234567" o con "+569" no encuentra nada y un falso positivo sería
+ * peor (ver vincularConversacionesPorTelefono en @/lib/atribucion/ctwaGuardar,
+ * donde del lado de WhatsApp el número siempre viene en E.164 desde Meta y el
+ * que puede venir sucio es el de la ficha).
+ */
+export function telefonoE164(tel: string | null | undefined): string | null {
+  const formateado = formatTelefono(tel);
+  return TELEFONO_REGEX.test(formateado) ? formateado : null;
+}
+
 export const TELEFONO_FORMATO_MSG =
   "Teléfono inválido. Debe ser un celular chileno: +569 seguido de 8 dígitos (ej. +56912345678).";
 

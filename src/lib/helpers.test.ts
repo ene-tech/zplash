@@ -54,6 +54,7 @@ import {
   fmtHora,
   fmtTelefono,
   formatTelefono,
+  telefonoE164,
   cicloPlanDesde,
   finCicloPlan,
   vencimientoPorDefectoISO,
@@ -205,6 +206,29 @@ describe("formatTelefono / isValidTelefono", () => {
     expect(isValidTelefono(null)).toBe(true);
     expect(isValidTelefono("221234567")).toBe(false);
     expect(isValidTelefono("+56912345678")).toBe(true);
+  });
+});
+
+// Lo que usa el enganche de conversaciones de WhatsApp por teléfono (ver
+// vincularConversacionesPorTelefono): un número que no sea un celular chileno
+// reconocible tiene que dar null, no el original, para no buscar basura.
+describe("telefonoE164", () => {
+  it("lleva cualquier variante chilena a +569XXXXXXXX", () => {
+    for (const t of ["+56912345678", "56912345678", "+56 9 1234 5678", "9 1234-5678", "912345678", "0912345678", "12345678"]) {
+      expect(telefonoE164(t)).toBe("+56912345678");
+    }
+  });
+
+  it("null para lo que no es un celular chileno", () => {
+    expect(telefonoE164("")).toBeNull();
+    expect(telefonoE164(null)).toBeNull();
+    expect(telefonoE164(undefined)).toBeNull();
+    // El "+569" que precargan los formularios y nadie completó.
+    expect(telefonoE164("+569")).toBeNull();
+    // Fijo de Temuco, número de otro país, y dígitos de más.
+    expect(telefonoE164("221234567")).toBeNull();
+    expect(telefonoE164("+5491123456789")).toBeNull();
+    expect(telefonoE164("+5691234567890")).toBeNull();
   });
 });
 
@@ -503,12 +527,12 @@ describe("estadoReingresoPlan", () => {
     expect(estadoReingresoPlan([], "c1", ahora)).toBe("libre");
   });
 
-  it("garantia si el último ingreso fue hace 2 horas o menos", () => {
+  it("garantia si el último ingreso fue hace 45 minutos o menos", () => {
     const haceMediaHora = new Date("2026-01-02T09:30:00Z").toISOString();
     expect(estadoReingresoPlan([ingreso("c1", haceMediaHora)], "c1", ahora)).toBe("garantia");
   });
 
-  it("bloqueado si el último ingreso fue hace más de 2 horas y menos de 24:30", () => {
+  it("bloqueado si el último ingreso fue hace más de 45 minutos y menos de 24:30", () => {
     const haceVeinteHoras = new Date("2026-01-01T14:00:00Z").toISOString();
     expect(estadoReingresoPlan([ingreso("c1", haceVeinteHoras)], "c1", ahora)).toBe("bloqueado");
   });
@@ -548,18 +572,18 @@ describe("ingresoConGarantia", () => {
   });
   const ahora = new Date("2026-10-27T23:00:00Z");
 
-  it("da garantía hasta 2 horas después del ingreso, con o sin plan", () => {
+  it("da garantía hasta 45 minutos después del ingreso, con o sin plan", () => {
     const i = ingreso("2026-10-27T22:31:00Z");
     expect(ingresoConGarantia([i], "c1", ahora)).toBe(i);
-    expect(ingresoConGarantia([i], "c1", new Date("2026-10-28T00:31:00Z"))).toBe(i);
-    expect(ingresoConGarantia([i], "c1", new Date("2026-10-28T00:32:00Z"))).toBeUndefined();
+    expect(ingresoConGarantia([i], "c1", new Date("2026-10-27T23:16:00Z"))).toBe(i);
+    expect(ingresoConGarantia([i], "c1", new Date("2026-10-27T23:17:00Z"))).toBeUndefined();
   });
 
   it("repasar no alarga el plazo: cuenta desde el ingreso original", () => {
-    const original = ingreso("2026-10-27T20:50:00Z");
-    const garantia = ingreso("2026-10-27T22:40:00Z", true);
+    const original = ingreso("2026-10-27T22:00:00Z");
+    const garantia = ingreso("2026-10-27T22:30:00Z", true);
     expect(ingresoConGarantia([garantia, original], "c1", ahora)).toBeUndefined();
-    expect(ingresoConGarantia([garantia, original], "c1", new Date("2026-10-27T22:45:00Z"))).toBe(original);
+    expect(ingresoConGarantia([garantia, original], "c1", new Date("2026-10-27T22:40:00Z"))).toBe(original);
   });
 
   it("sin ingresos no hay garantía", () => {
@@ -2761,6 +2785,15 @@ describe("patentesQueRecibenTarjeta / tieneTarjetaViva", () => {
     expect(estadoRenovacion({ origen: "WEB" }, "pendiente").label).toBe("Web sin RA");
     // Una tarjeta viva nueva manda sobre la marca de Woo ya cancelada.
     expect(estadoRenovacion({ origen: "WEB", renovacionAutoWooDesde: null }, "cancelada").label).toBe("Cancelada");
+  });
+
+  // El que llegó por un anuncio de WhatsApp no tiene renovación automática
+  // web: en la columna "Suscripción" se lee igual que un cliente del mesón.
+  it("META_WHATSAPP se lee como Local, no como Web", () => {
+    expect(estadoRenovacion({ origen: "META_WHATSAPP" }).label).toBe("Local sin RA");
+    expect(estadoRenovacion({ origen: "META_WHATSAPP" }, "pendiente").label).toBe("Local sin RA");
+    // Lo operativo manda igual: si inscribió tarjeta por la web, cobra sola.
+    expect(estadoRenovacion({ origen: "META_WHATSAPP" }, "activa").label).toBe("Renovación automática");
   });
 
   it("activa, suspendida y pausada por el X5 cuentan como tarjeta guardada", () => {

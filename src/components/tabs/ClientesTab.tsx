@@ -24,9 +24,10 @@ const ESTADOS: Record<string, string> = {
 };
 
 const ORIGENES: Record<string, string> = {
-  todos: "Web y Local",
+  todos: "Todos los orígenes",
   WEB: "Solo Web",
   LOCAL: "Solo Local",
+  META_WHATSAPP: "Solo Meta / WhatsApp",
 };
 
 // Los values son las etiquetas que muestra la columna "Suscripción"

@@ -4,6 +4,7 @@ import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db";
 import { cobrosOneclick, pagosWebpay, pagosWebpayItems, ventas } from "@/db/schema";
+import { atribuirVentasCtwa } from "@/lib/atribucion/ctwaGuardar";
 import { MINUTOS_BLOQUEO_PLAN_DUPLICADO, TIPOS_VENTA_PLAN, esVentaAutomatica } from "@/lib/helpers";
 import { emitirFacturasAutomaticas } from "@/lib/facturacion";
 import { evaluarReglasCorreoPorVenta } from "@/lib/mailing/reglas";
@@ -238,6 +239,11 @@ export async function insertVentas(rows: Venta[]): Promise<boolean> {
     // guardó.
     after(() => evaluarReglasPorVenta(rows).catch((error) => console.error("Error evaluando reglas de WhatsApp por venta", error)));
     after(() => evaluarReglasCorreoPorVenta(rows).catch((error) => console.error("Error evaluando reglas de correo por venta", error)));
+    // Misma idea para la atribución de los anuncios Click-to-WhatsApp: le pasa
+    // el anuncio del cliente a su primera venta desde el clic y le avisa a Meta
+    // (ver @/lib/atribucion/ctwaGuardar). Es marketing: no puede retrasar ni
+    // hacer fallar una venta ya guardada.
+    after(() => atribuirVentasCtwa(rows).catch((error) => console.error("Error atribuyendo la venta al anuncio de WhatsApp", error)));
     // Factura automática del mesón: el receptor sale de la ficha, no de la
     // fila (la arma el navegador). Las automáticas (Webpay, Oneclick, Pack
     // Empresa) se facturan desde su propio camino de servidor, con los datos

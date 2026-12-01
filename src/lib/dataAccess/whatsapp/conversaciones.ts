@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { clientes, conversacionesWhatsapp, mensajesWhatsapp } from "@/db/schema";
+import { atribuirAnuncioACliente } from "@/lib/atribucion/ctwaGuardar";
 import { ENVIADO_POR_AGENTE, uid } from "@/lib/helpers";
 import type { ConversacionWhatsapp, DireccionMensajeWhatsapp, EstadoMensajeWhatsapp, FlowStateWhatsapp, MensajeWhatsapp, ReferralAnuncioWhatsapp, TipoMensajeWhatsapp } from "@/types";
 
@@ -77,11 +78,22 @@ export async function buscarOCrearConversacion(telefono: string, nombreContacto?
 // anuncioOrigen en @/db/schema/whatsapp): el where evita pisar el primero.
 // Si era cliente de antes se sabe al consultar, comparando anuncio_origen_en
 // con la primera venta del cliente.
+//
+// Si el hilo ya venía enlazado a una ficha (buscarOCrearConversacion lo
+// engancha por teléfono al crearlo), la atribución se le copia en el acto:
+// sin eso el anuncio se quedaba en la conversación y el cliente seguía con
+// origen LOCAL.
 export async function marcarAnuncioOrigen(conversacionId: string, referral: ReferralAnuncioWhatsapp): Promise<void> {
-  await getDb()
+  const [fila] = await getDb()
     .update(conversacionesWhatsapp)
     .set({ anuncioOrigen: referral, anuncioOrigenEn: new Date().toISOString() })
-    .where(and(eq(conversacionesWhatsapp.id, conversacionId), isNull(conversacionesWhatsapp.anuncioOrigen)));
+    .where(and(eq(conversacionesWhatsapp.id, conversacionId), isNull(conversacionesWhatsapp.anuncioOrigen)))
+    .returning({ clienteId: conversacionesWhatsapp.clienteId });
+  if (fila?.clienteId) {
+    await atribuirAnuncioACliente(conversacionId, fila.clienteId).catch((e) =>
+      console.error("No se pudo copiar el anuncio de origen a la ficha del cliente", fila.clienteId, e)
+    );
+  }
 }
 
 // `null` limpia el flujo (lo completó, lo canceló, o escribió "hola"/"menu"
@@ -95,8 +107,16 @@ export async function actualizarFlowStateConversacion(conversacionId: string, fl
 // que buscarOCrearConversacion enlaza por teléfono al crear la conversación,
 // pero acá se completa después porque el Cliente no existía todavía cuando
 // el número escribió su primer mensaje.
+// Si el hilo trae un anuncio Click-to-WhatsApp, acá es donde el anuncio pasa
+// de la conversación a la ficha (ver atribuirAnuncioACliente): este es el
+// único punto por el que un hilo queda apuntando a un cliente, así que cubre
+// el registro desde el anuncio, la consulta de patente y el enganche por
+// teléfono del mesón. Best-effort: nunca puede cortar la respuesta del bot.
 export async function vincularClienteConversacion(conversacionId: string, clienteId: string): Promise<void> {
   await getDb().update(conversacionesWhatsapp).set({ clienteId }).where(eq(conversacionesWhatsapp.id, conversacionId));
+  await atribuirAnuncioACliente(conversacionId, clienteId).catch((e) =>
+    console.error("No se pudo copiar el anuncio de origen a la ficha del cliente", clienteId, e)
+  );
 }
 
 type NuevoMensaje = {
