@@ -78,7 +78,7 @@ export default function IngresosTab() {
   const exportarExcel = () => {
     import("xlsx").then((XLSX) => {
       const filas = filtered.map((i) => {
-        const tipo = tipoIngreso(i);
+        const tipo = tipoIngreso(i, { sinPrecio: true });
         const venta = ventaDe(i);
         const d = venta ? desgloseVenta(venta, cuponesPorCodigo) : null;
         return {
@@ -91,6 +91,7 @@ export default function IngresosTab() {
           Producto: venta?.tipo || "",
           Precio: d ? d.precioLista : "",
           Descuento: d ? d.descuento : "",
+          "Motivo descuento": d?.motivo || "",
           Pagó: d ? d.total : "",
           "Código descuento": d?.cuponCodigo || "",
           "Estado plan al ingreso": i.planEstadoAlIngreso,
@@ -119,6 +120,7 @@ export default function IngresosTab() {
                   Producto: "",
                   Precio: "",
                   Descuento: "",
+                  "Motivo descuento": "",
                   Pagó: "",
                   "Código descuento": "",
                   "Estado plan al ingreso": "",

@@ -910,13 +910,22 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                         <TableCell className="whitespace-nowrap">{fmtCLP(desglose.precioLista)}</TableCell>
                         <TableCell
                           className="whitespace-nowrap"
-                          title={desglose.cuponCodigo ? `Código ${desglose.cuponCodigo}${desglose.cuponNombre ? ` · ${desglose.cuponNombre}` : ""}` : undefined}
+                          title={desglose.cuponCodigo ? `Código ${desglose.cuponCodigo}${desglose.motivo ? ` · ${desglose.motivo}` : ""}` : undefined}
                         >
-                          {desglose.descuento > 0
-                            ? `−${fmtCLP(desglose.descuento)}`
-                            : desglose.cuponSinMonto
-                              ? `Cupón ${desglose.cuponCodigo}`
-                              : "-"}
+                          {desglose.descuento > 0 ? (
+                            <>
+                              <div>{`−${fmtCLP(desglose.descuento)}`}</div>
+                              {desglose.motivo && (
+                                <div className="mt-0.5 whitespace-normal text-[11px] font-normal leading-snug text-muted-foreground">
+                                  {desglose.motivo}
+                                </div>
+                              )}
+                            </>
+                          ) : desglose.cuponSinMonto ? (
+                            `Cupón ${desglose.cuponCodigo}`
+                          ) : (
+                            "-"
+                          )}
                         </TableCell>
                         <TableCell className="whitespace-nowrap font-medium">{fmtCLP(desglose.total)}</TableCell>
                         <TableCell className="whitespace-nowrap">{v.creadoPor || "-"}</TableCell>
