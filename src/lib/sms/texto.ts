@@ -86,3 +86,16 @@ export function pieBajaSms(codigo: string): string {
 export function textoFinalSms(texto: string, _codigoBaja?: string): string {
   return normalizarSms(texto).replace(/\s*\r?\n\s*/g, " ");
 }
+
+/** Todo SMS que entrega un descuento lleva su código (decisión del 30-nov-2026:
+ * el cliente lo pide en caja y queda registro de cuál se usó). Si el texto ya
+ * lo nombra, queda igual; si no, se agrega al final. */
+export function conCodigoDescuento(texto: string, codigo: string | undefined): string {
+  const c = codigo?.trim();
+  if (!c) return texto;
+  // Como palabra completa: que el código aparezca dentro de otra palabra o de
+  // un monto no cuenta como "ya lo trae".
+  const palabras = texto.toUpperCase().split(/[^A-Z0-9]+/);
+  if (palabras.includes(c.toUpperCase())) return texto;
+  return `${texto.trimEnd()} Tu codigo: ${c}.`;
+}

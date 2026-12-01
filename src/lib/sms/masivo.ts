@@ -5,7 +5,7 @@ import { aplicarVariables } from "@/lib/helpers";
 import { generarCuponesMasivos, variablesEnvioMasivo, type OpcionesOfertaMasivo } from "@/lib/whatsapp/masivo";
 import type { Cupon, ResultadoEnvioMasivoSms } from "@/types";
 import { enviarSms, msisdnChile } from "./enviar";
-import { LARGO_CODIGO_BAJA, segmentosSms, textoFinalSms, urlLinkSms, VARIABLE_LINK_SMS } from "./texto";
+import { conCodigoDescuento, LARGO_CODIGO_BAJA, segmentosSms, textoFinalSms, urlLinkSms, VARIABLE_LINK_SMS } from "./texto";
 
 /**
  * Envío masivo de un SMS de campaña: canal paralelo a WhatsApp, para
@@ -82,7 +82,8 @@ export async function enviarMensajesMasivosSms(
   for (const cliente of destinatarios) {
     // {{link}} pasa intacto: lo llena enviarSms con el código de ESTE mensaje.
     const variables = { ...variablesEnvioMasivo(cliente, cuponPorClienteId.get(cliente.id), opts, descuentoReferido), link: VARIABLE_LINK_SMS };
-    const texto = aplicarVariables(opts.texto, variables);
+    // Con descuento, siempre su código aunque el texto no lo pida (ver conCodigoDescuento).
+    const texto = conCodigoDescuento(aplicarVariables(opts.texto, variables), opts.accion === "cupon_descuento" ? cuponPorClienteId.get(cliente.id)?.codigo : undefined);
     const r = await enviarSms({ telefono: cliente.telefono!, texto, campana, clienteId: cliente.id, enviadoPor }).catch((error) => {
       console.error(`Error en envío masivo de SMS a cliente ${cliente.id}`, error);
       return { ok: false, error: "Error inesperado" };

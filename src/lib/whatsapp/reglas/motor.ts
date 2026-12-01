@@ -40,6 +40,7 @@ import { enviarCorreoTransaccional } from "@/lib/mailing/proveedor";
 import { enviarPush } from "@/lib/push/enviar";
 import { loteReferido } from "@/lib/referidos";
 import { enviarSms } from "@/lib/sms/enviar";
+import { conCodigoDescuento } from "@/lib/sms/texto";
 import { enviarMensajePlantilla } from "../enviar";
 import type { Cliente, Cupon, Ingreso, PlantillaWhatsapp, ReglaWhatsapp } from "@/types";
 
@@ -510,7 +511,11 @@ export async function ejecutarAccionRegla(
   // {{variables}}): no pasan por la aprobación de Meta, así que no necesitan
   // metaNombre ni metaVariables.
   if (regla.canal === "sms" || regla.canal === "correo") {
-    const texto = aplicarVariables(plantilla.mensaje, variables);
+    const textoPlantilla = aplicarVariables(plantilla.mensaje, variables);
+    // SMS con descuento (el que generó esta regla o el aviso de que vence):
+    // siempre con su código, aunque la plantilla no lo pida (ver conCodigoDescuento).
+    const llevaDescuento = regla.accion !== "mensaje_simple" || regla.tipoEvento === "cupon_por_vencer";
+    const texto = regla.canal === "sms" && llevaDescuento ? conCodigoDescuento(textoPlantilla, cupon?.codigo) : textoPlantilla;
     const envio =
       regla.canal === "sms"
         ? await enviarSms({ telefono: cliente.telefono ?? "", texto, campana: `regla:${regla.id}`, clienteId: cliente.id || undefined, enviadoPor: "regla-sms" })

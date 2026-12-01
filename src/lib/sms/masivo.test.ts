@@ -60,7 +60,7 @@ describe("enviarMensajesMasivosSms — reintento con cupón", () => {
       cuponValor: 3000,
     });
     expect(generadosPara).toEqual(["BBBB22"]);
-    expect(textosEnviados).toEqual(["Descuento $2.000", "Descuento $3.000"]);
+    expect(textosEnviados).toEqual(["Descuento $2.000 Tu codigo: PREVIO-A.", "Descuento $3.000 Tu codigo: NUEVO-BBBB22."]);
     expect(r.enviados).toBe(2);
   });
 

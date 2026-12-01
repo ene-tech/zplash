@@ -6,6 +6,7 @@ import { fmtCaducidad, normPlate, todayStr } from "@/lib/helpers";
 import Topbar from "@/components/Topbar";
 import OperadorResult from "@/components/OperadorResult";
 import TodayLog from "@/components/TodayLog";
+import ConsultaCodigo from "@/components/operador/ConsultaCodigo";
 import { useOperadorScanPanel } from "@/components/operador/useOperadorScanPanel";
 
 export default function OperadorView() {
@@ -216,6 +217,8 @@ export default function OperadorView() {
                 <OperadorResult clearPlate={scan.clearPlate} codigoDescuento={scan.codigoDescuento} />
               </>
             )}
+            {/* Fuera del turno también: consultar no registra nada. */}
+            <ConsultaCodigo />
             <div className="today-log">
               <h3>ÚLTIMOS 20 INGRESOS</h3>
               <TodayLog />

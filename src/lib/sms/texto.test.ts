@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizarSms, segmentosSms, textoFinalSms, urlLinkSms } from "./texto";
+import { conCodigoDescuento, normalizarSms, segmentosSms, textoFinalSms, urlLinkSms } from "./texto";
 
 describe("urlLinkSms", () => {
   it("arma el link corto y pasa intacto por la normalización GSM-7", () => {
@@ -44,5 +44,20 @@ describe("textoFinalSms", () => {
 
   it("junta los saltos de línea en una sola línea (no llegan al teléfono)", () => {
     expect(textoFinalSms("Hola Juan\n\nTe esperamos")).toBe("Hola Juan Te esperamos");
+  });
+});
+
+describe("conCodigoDescuento", () => {
+  it("agrega el código si el texto no lo trae", () => {
+    expect(conCodigoDescuento("ZPlash: $3.000 de descuento, valido hasta el 10-12-2026 (incluido).", "6BWKAL")).toBe(
+      "ZPlash: $3.000 de descuento, valido hasta el 10-12-2026 (incluido). Tu codigo: 6BWKAL."
+    );
+  });
+  it("no lo repite si ya está, ni toca el texto sin código", () => {
+    expect(conCodigoDescuento("Vuelve con el codigo QMQFH9 y lava", "qmqfh9")).toBe("Vuelve con el codigo QMQFH9 y lava");
+    expect(conCodigoDescuento("Hola", undefined)).toBe("Hola");
+  });
+  it("el código metido dentro de otra palabra no cuenta", () => {
+    expect(conCodigoDescuento("Patente ABC123X", "ABC123")).toBe("Patente ABC123X Tu codigo: ABC123.");
   });
 });
