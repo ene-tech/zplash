@@ -503,12 +503,12 @@ describe("estadoReingresoPlan", () => {
     expect(estadoReingresoPlan([], "c1", ahora)).toBe("libre");
   });
 
-  it("garantia si el último ingreso fue hace 2 horas o menos", () => {
+  it("garantia si el último ingreso fue hace 45 minutos o menos", () => {
     const haceMediaHora = new Date("2026-01-02T09:30:00Z").toISOString();
     expect(estadoReingresoPlan([ingreso("c1", haceMediaHora)], "c1", ahora)).toBe("garantia");
   });
 
-  it("bloqueado si el último ingreso fue hace más de 2 horas y menos de 24:30", () => {
+  it("bloqueado si el último ingreso fue hace más de 45 minutos y menos de 24:30", () => {
     const haceVeinteHoras = new Date("2026-01-01T14:00:00Z").toISOString();
     expect(estadoReingresoPlan([ingreso("c1", haceVeinteHoras)], "c1", ahora)).toBe("bloqueado");
   });
@@ -548,18 +548,18 @@ describe("ingresoConGarantia", () => {
   });
   const ahora = new Date("2026-10-27T23:00:00Z");
 
-  it("da garantía hasta 2 horas después del ingreso, con o sin plan", () => {
+  it("da garantía hasta 45 minutos después del ingreso, con o sin plan", () => {
     const i = ingreso("2026-10-27T22:31:00Z");
     expect(ingresoConGarantia([i], "c1", ahora)).toBe(i);
-    expect(ingresoConGarantia([i], "c1", new Date("2026-10-28T00:31:00Z"))).toBe(i);
-    expect(ingresoConGarantia([i], "c1", new Date("2026-10-28T00:32:00Z"))).toBeUndefined();
+    expect(ingresoConGarantia([i], "c1", new Date("2026-10-27T23:16:00Z"))).toBe(i);
+    expect(ingresoConGarantia([i], "c1", new Date("2026-10-27T23:17:00Z"))).toBeUndefined();
   });
 
   it("repasar no alarga el plazo: cuenta desde el ingreso original", () => {
-    const original = ingreso("2026-10-27T20:50:00Z");
-    const garantia = ingreso("2026-10-27T22:40:00Z", true);
+    const original = ingreso("2026-10-27T22:00:00Z");
+    const garantia = ingreso("2026-10-27T22:30:00Z", true);
     expect(ingresoConGarantia([garantia, original], "c1", ahora)).toBeUndefined();
-    expect(ingresoConGarantia([garantia, original], "c1", new Date("2026-10-27T22:45:00Z"))).toBe(original);
+    expect(ingresoConGarantia([garantia, original], "c1", new Date("2026-10-27T22:40:00Z"))).toBe(original);
   });
 
   it("sin ingresos no hay garantía", () => {

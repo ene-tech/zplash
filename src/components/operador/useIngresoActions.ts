@@ -98,7 +98,7 @@ export function useIngresoActions(
       patchUi({
         modal: {
           type: "confirm",
-          mensaje: `Vehiculo ingresó hace menos de 2 horas. ¿Desea que pase nuevamente por garantía?`,
+          mensaje: `Vehiculo ingresó hace menos de 45 minutos. ¿Desea que pase nuevamente por garantía?`,
           confirmLabel: "Sí, ingresar por garantía",
           danger: false,
           onConfirm: () => hacerRegistro(true, cliente),
@@ -190,7 +190,7 @@ export function useIngresoActions(
     patchUi({ operResult: null });
   };
 
-  // Repasar sin cobro dentro de la hora de garantía (ver ingresoConGarantia),
+  // Repasar sin cobro dentro del plazo de garantía (ver ingresoConGarantia),
   // desde su propio botón en el mesón.
   const registrarGarantia = (cliente: Cliente = c) => hacerRegistro(true, cliente);
 
@@ -201,7 +201,7 @@ export function useIngresoActions(
       patchUi({
         modal: {
           type: "confirm",
-          mensaje: `Este vehículo pasó hace menos de 2 horas. ¿Desea que pase nuevamente por garantía, sin cobro?`,
+          mensaje: `Este vehículo pasó hace menos de 45 minutos. ¿Desea que pase nuevamente por garantía, sin cobro?`,
           confirmLabel: "Sí, ingresar por garantía",
           danger: false,
           onConfirm: () => hacerRegistro(true, cliente),
