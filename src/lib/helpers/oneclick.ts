@@ -1,3 +1,5 @@
+import type { OrigenCliente } from "@/types/clientes";
+
 /** Estados de `suscripciones_oneclick` en que la patente tiene una tarjeta de
  * verdad guardada: "activa" cobra sola, "suspendida" sigue inscrita en
  * Transbank aunque el cron la saltee, y "pausada_validacion_x5" es una activa
@@ -87,7 +89,9 @@ export interface EstadoRenovacion {
  * quedaría rotulado como cancelado por el cliente.
  */
 export function estadoRenovacion(
-  c: { origen?: "WEB" | "LOCAL"; renovacionAutoWooDesde?: string | null },
+  // META_WHATSAPP (llegó por un anuncio de WhatsApp) cae del lado de "Local":
+  // no tiene renovación automática web, igual que cualquier cliente del mesón.
+  c: { origen?: OrigenCliente; renovacionAutoWooDesde?: string | null },
   estadoOneclick?: string
 ): EstadoRenovacion {
   if (estadoOneclick === "activa") return { label: "Renovación automática", cls: "ok" };

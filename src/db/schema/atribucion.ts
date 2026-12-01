@@ -26,6 +26,10 @@ export const atribucionCampana = pgTable(
     utmContent: text("utm_content"),
     utmTerm: text("utm_term"),
     fbclid: text("fbclid"),
+    // Click-to-WhatsApp: id del clic en el anuncio. Llega por el `referral`
+    // del webhook de WhatsApp (ver @/lib/atribucion/ctwa) o por ?ctwa_clid=
+    // en un link que abre la web.
+    ctwaClid: text("ctwa_clid"),
     // Copias de las cookies del píxel, solo si el visitante aceptó cookies.
     fbc: text("fbc"),
     fbp: text("fbp"),
@@ -38,5 +42,6 @@ export const atribucionCampana = pgTable(
     index("atribucion_campana_buy_order_idx").on(t.buyOrder),
     index("atribucion_campana_suscripcion_id_idx").on(t.suscripcionId),
     index("atribucion_campana_utm_campaign_idx").on(t.utmCampaign),
+    index("atribucion_campana_ctwa_clid_idx").on(t.ctwaClid),
   ]
 );

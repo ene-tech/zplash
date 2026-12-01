@@ -55,6 +55,14 @@ export const ventas = pgTable(
     // en @/lib/logic/ingresos) — null mientras siga pendiente de canjear.
     // Evita que el mismo lavado pagado online se pueda canjear dos veces.
     canjeadaEn: timestamptz("canjeada_en"),
+    // Anuncio Click-to-WhatsApp al que se le cuenta esta venta: copia de
+    // clientes.meta_source_id/meta_ctwa_clid, y solo en la PRIMERA venta del
+    // cliente posterior al clic (ver atribuirVentasCtwa en
+    // @/lib/atribucion/ctwaGuardar). Una venta anterior al clic no se
+    // reescribe nunca. No van en ventaToRow: las escribe solo ese camino, así
+    // que re-guardar la venta desde una pantalla no las puede borrar.
+    metaSourceId: text("meta_source_id"),
+    metaCtwaClid: text("meta_ctwa_clid"),
   },
   (t) => [index("ventas_cliente_id_idx").on(t.clienteId), index("ventas_fecha_idx").on(t.fecha)]
 );

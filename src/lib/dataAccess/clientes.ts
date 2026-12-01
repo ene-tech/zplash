@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { getDb } from "@/db";
 import {
   citas,
@@ -17,6 +18,7 @@ import {
   suscripcionesOneclick,
   ventas,
 } from "@/db/schema";
+import { vincularConversacionesPorTelefono } from "@/lib/atribucion/ctwaGuardar";
 import { POLITICAS_VERSION } from "@/lib/politicas";
 import { ESTADOS_TARJETA_VIVA, mismaPersona, sigueVigenteHoy, uid } from "@/lib/helpers";
 import type { Cliente, ClientePatch } from "@/types";
@@ -176,6 +178,24 @@ export async function upsertClientes(
       ok = false;
       console.error("No se pudo actualizar el cliente", patch.id, error);
     }
+  }
+
+  // Celular nuevo o corregido: puede ser el de alguien que escribió desde un
+  // anuncio Click-to-WhatsApp y cuyo hilo quedó suelto (sin ficha). Se engancha
+  // y se le copia el anuncio a la ficha en segundo plano — ver
+  // vincularConversacionesPorTelefono. Es una sola consulta para todo el lote,
+  // y en after() para no hacerle esperar al operador ni poder tumbar el
+  // guardado de la ficha, que es lo único que importa acá.
+  const conTelefono = [
+    ...nuevos.filter((c) => c.telefono).map((c) => ({ clienteId: c.id, telefono: c.telefono })),
+    ...actualizaciones.filter(({ patch }) => "telefono" in patch).map(({ patch }) => ({ clienteId: patch.id, telefono: patch.telefono })),
+  ];
+  if (conTelefono.length) {
+    after(() =>
+      vincularConversacionesPorTelefono(conTelefono).catch((error) =>
+        console.error("Error enganchando conversaciones de WhatsApp por el teléfono del cliente", error)
+      )
+    );
   }
 
   return ok;

@@ -36,6 +36,7 @@ function fila(
     utmContent: t.utm_content ?? null,
     utmTerm: t.utm_term ?? null,
     fbclid: t.fbclid ?? null,
+    ctwaClid: t.ctwa_clid ?? null,
     fbc: meta.fbc ?? null,
     fbp: meta.fbp ?? null,
     ruta: t.ruta ?? null,

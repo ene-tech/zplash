@@ -9,6 +9,7 @@ import { ingresos } from "@/db/schema";
 // evaluarReglasPorVenta.
 import { evaluarReglasPorIngreso } from "@/lib/whatsapp/reglas";
 import { evaluarReglasCorreoPorTopeIlimitado } from "@/lib/mailing/reglas/disparadores";
+import { vincularConversacionesDeClientes } from "@/lib/atribucion/ctwaGuardar";
 import type { Ingreso } from "@/types";
 
 type IngresoRow = typeof ingresos.$inferSelect;
@@ -68,6 +69,16 @@ export async function insertIngresos(rows: Ingreso[]): Promise<boolean> {
     after(() =>
       evaluarReglasCorreoPorTopeIlimitado(rows).catch((error) =>
         console.error("Error evaluando reglas de correo por tope de ilimitado", error)
+      )
+    );
+    // El cliente que escribió desde un anuncio de Meta y nunca dejó sus datos
+    // por el chat recién se identifica cuando pasa por el túnel: acá se le
+    // engancha ese hilo de WhatsApp por teléfono y se le copia el anuncio a la
+    // ficha (ver @/lib/atribucion/ctwaGuardar). Mismo after() y mismo criterio
+    // best-effort que las reglas de arriba.
+    after(() =>
+      vincularConversacionesDeClientes(rows.map((i) => i.clienteId)).catch((error) =>
+        console.error("Error enganchando conversaciones de WhatsApp por el ingreso", error)
       )
     );
     return true;

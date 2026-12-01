@@ -97,7 +97,24 @@ export const clientes = pgTable("clientes", {
   // último ticket. La primera vez (25-oct-2026) fue para los que terminaron
   // su pack antes de que existiera la VIP. Se graba por SQL.
   invitacionVipHasta: timestamptz("invitacion_vip_hasta"),
+  // "LOCAL" (mesón), "WEB" o "META_WHATSAPP" (llegó por un anuncio
+  // Click-to-WhatsApp). Sin check en la base a propósito: el enum vive en
+  // TypeScript (ver Cliente["origen"] en @/types/clientes). META_WHATSAPP se
+  // trata como LOCAL en todo lo operativo —no tiene renovación automática
+  // web— y solo se separa para medir campañas (ver estadoRenovacion,
+  // clienteEnSegmento y los filtros de origen).
   origen: text("origen").notNull().default("LOCAL"),
+  // Anuncio Click-to-WhatsApp que trajo a este cliente, copiado del
+  // `referral` de su conversación (ver anuncioOrigen en ./whatsapp y
+  // atribuirAnuncioACliente en @/lib/atribucion/ctwaGuardar). Se escribe UNA
+  // sola vez: mientras metaAtribuidoEn sea null se puede llenar, después no
+  // se pisa (primer toque gana). Alta por SQL aparte
+  // (supabase/atribucion-ctwa-2026-12-01.sql), igual que atribucionCampana.
+  metaSourceId: text("meta_source_id"),
+  // Id del clic en ese anuncio: es lo que Meta pide para atribuirle la compra
+  // (ver @/lib/metaCapiMensajeria).
+  metaCtwaClid: text("meta_ctwa_clid"),
+  metaAtribuidoEn: timestamptz("meta_atribuido_en"),
   visitas: integer("visitas").notNull().default(0),
   ultimaVisita: timestamptz("ultima_visita"),
   ultimaRenovacion: timestamptz("ultima_renovacion"),
