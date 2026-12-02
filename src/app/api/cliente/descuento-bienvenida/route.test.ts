@@ -75,6 +75,14 @@ describe("POST /api/cliente/descuento-bienvenida", () => {
     expect(mockEnviar).toHaveBeenCalledWith(expect.objectContaining({ to: "nuevo@ejemplo.cl" }));
   });
 
+  it("saluda por el nombre en el correo, sin dejar pasar links", async () => {
+    await pedir({ nombre: "  María   José ", patente: "AB1234", email: "nuevo@ejemplo.cl" });
+    expect(mockEnviar.mock.calls[0][0].html).toContain("¡Hola <strong>María José</strong>!");
+
+    await pedir({ nombre: "https://malo.com/<b>", patente: "AB1234", email: "nuevo@ejemplo.cl" });
+    expect(mockEnviar.mock.calls[1][0].html).not.toContain("malo.com");
+  });
+
   it("no emite nada si la patente ya es de un cliente y no viene invitada", async () => {
     mockBuscarClientePorPatente.mockResolvedValue({ id: "c1", patente: "AB1234" });
 

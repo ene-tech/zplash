@@ -51,7 +51,11 @@ export default async function LandingPage() {
   return (
     <div id="app">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(NEGOCIO_JSON_LD) }} />
-      <DescuentoBienvenidaModal valor={precios.descuentoBienvenida.valor} dias={precios.descuentoBienvenida.diasValidez} />
+      <DescuentoBienvenidaModal
+        valor={precios.descuentoBienvenida.valor}
+        dias={precios.descuentoBienvenida.diasValidez}
+        precio={precios.lavadoUnico.precio}
+      />
       <AnnounceBar />
       <SiteNav detailing={precios.servicios.length > 0} />
       <HeroZplash />

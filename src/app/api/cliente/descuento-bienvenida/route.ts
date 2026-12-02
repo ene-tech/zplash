@@ -26,12 +26,13 @@ const VENTANA_IP_MS = 10 * 60 * 1000;
 // Settings → Menú Bot WhatsApp) — un solo lugar donde cambiar la promo para
 // los dos canales.
 //
-// A diferencia del flujo de WhatsApp, NO crea un Cliente: acá no se pide el
-// nombre ni hay teléfono verificado, y una ficha a medias es exactamente lo
-// que ensucia la base (ver scripts/auditar-datos-clientes.ts). El cupón queda
-// atado a la patente —que es lo que el operador reconoce al llegar el auto,
-// sin código, ver OperadorFoundResult— y el correo capturado queda en la
-// bandeja de salida (Correo → Salida automática).
+// A diferencia del flujo de WhatsApp, NO crea un Cliente: acá no hay teléfono
+// verificado, y una ficha a medias es exactamente lo que ensucia la base (ver
+// scripts/auditar-datos-clientes.ts). Además, con ficha dejaría de contar como
+// patente nueva antes de su primer lavado. El cupón queda atado a la patente
+// —que es lo que el operador reconoce al llegar el auto, sin código, ver
+// OperadorFoundResult— y el nombre y el correo capturados quedan en la bandeja
+// de salida (Correo → Salida automática).
 export async function POST(request: NextRequest) {
   if (!origenValido(request)) {
     return NextResponse.json({ ok: false, error: "Origen no permitido" }, { status: 403 });
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "Demasiados intentos, espera unos minutos" }, { status: 429 });
   }
 
-  let body: { patente?: unknown; email?: unknown; telefono?: unknown; ref?: unknown };
+  let body: { nombre?: unknown; patente?: unknown; email?: unknown; telefono?: unknown; ref?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -55,6 +56,14 @@ export async function POST(request: NextRequest) {
   if (!isValidEmail(email)) {
     return NextResponse.json({ ok: false, error: "Correo inválido" }, { status: 400 });
   }
+  // El pop-up lo exige, la API no: una pestaña abierta con la versión anterior
+  // todavía no lo manda. Solo letras: va al saludo de un correo que sale a una
+  // dirección que escribió cualquiera, no puede colarse un link.
+  const nombre = (typeof body.nombre === "string" ? body.nombre : "")
+    .replace(/[^\p{L}\p{M}' -]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
   // Celular opcional, solo para mandarle una copia por SMS: "9 1234 5678"
   // (sin el 56) o "09 1234 5678" también valen. Uno que no es celular chileno
   // no frena el descuento: simplemente no sale el SMS (smsEnviado: false).
@@ -103,11 +112,12 @@ export async function POST(request: NextRequest) {
       to: email,
       subject: `Tu descuento de ${fmtCLP(cupon.valor)} en tu ${referidor ? "próximo" : "primer"} lavado`,
       html: envolverCorreoBase(
-        "¡Bienvenido a ZPlash!\n\n" +
+        (nombre ? "¡Hola {{nombre}}! Te damos la bienvenida a ZPlash.\n\n" : "¡Bienvenido a ZPlash!\n\n") +
           "Tu descuento de **{{monto}}** ya quedó guardado en la patente {{patente}}.\n\n" +
           "Ahora solo llegar y pasar: lo aplicamos de forma automática en tu próxima visita, no tienes que mostrar nada.\n\n" +
           "Código de respaldo: **{{codigo}}** — válido hasta el {{fecha}} (incluido).",
         {
+          nombre,
           monto: fmtCLP(cupon.valor),
           patente,
           codigo: cupon.codigo,

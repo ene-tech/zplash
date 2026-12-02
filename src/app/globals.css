@@ -1402,62 +1402,388 @@ tr:hover td {
   margin-top: 18px;
 }
 
-/* Pop-up de captación de la landing (DescuentoBienvenidaModal). La foto del
-   túnel va como fondo decorativo y no como <img>: es ornamento, no contenido,
-   así no pide alt ni entra en el orden de lectura del lector de pantalla. El
-   degradado la funde con el fondo del popup para que no corte en seco, y el
-   cuerpo sube sobre esa zona fundida con margin-top negativo. */
-.promo-popup-foto {
-  height: 190px;
-  background:
-    linear-gradient(to bottom, rgba(38, 35, 32, 0.25) 0%, rgba(48, 44, 38, 0.85) 72%, var(--popover) 100%),
-    url("/tunel-bn.webp") center 40% / cover no-repeat;
-  filter: grayscale(1) contrast(1.08);
+/* Pop-up de captación de la landing (DescuentoBienvenidaModal + ui/coupon-dust).
+   Tarjeta negra fija aunque el sitio esté en tema claro: el polvo dorado se
+   dibuja sumando luz y sobre blanco no se vería. Por eso los colores van acá
+   a mano y no con los tokens, que en .tema-claro se dan vuelta. */
+.promo-popup {
+  --muted: #232326;
+  --foreground: #f4f4f6;
+  display: block;
+  max-width: min(420px, calc(100% - 2rem));
+  padding: 0;
+  border-radius: 28px;
+  background: #0a0a0b;
+  color: #f4f4f6;
+  scrollbar-width: none;
 }
-.promo-popup-cuerpo {
+.promo-popup [data-slot="dialog-close"] {
+  top: 16px;
+  right: 14px;
+  z-index: 3;
+  color: #a6a6ad;
+}
+.promo-cupon {
   position: relative;
-  margin-top: -46px;
-  padding: 0 22px 22px;
+  padding: 22px 20px 14px;
 }
-/* Aire entre el gancho y el formulario: sin esto el label "PATENTE" queda
-   pegado a la última línea de la descripción y se lee como parte de ella. */
-.promo-popup-cuerpo [data-slot="dialog-header"] {
-  margin-bottom: 22px;
-}
-.promo-popup-monto {
-  display: block;
-  font-size: 52px;
-  line-height: 0.95;
-  font-weight: 800;
+.promo-cupon .promo-cupon-titulo {
+  padding-right: 34px;
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--gold);
+  text-transform: none;
+  color: #f4f4f6;
 }
-.promo-popup-subtitulo {
-  display: block;
-  margin-top: 6px;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--white);
+.promo-cupon-slot,
+.promo-cupon-cuerpo {
+  display: grid;
 }
-.promo-popup-codigo {
-  margin: 14px 0 4px;
-  text-align: center;
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  color: var(--gold);
+.promo-cupon-slot > *,
+.promo-cupon-cuerpo > * {
+  grid-area: 1 / 1;
+  min-width: 0;
 }
-.promo-popup-descartar {
-  display: block;
-  margin: 10px auto 0;
-  background: none;
-  border: none;
-  color: var(--gray);
+.promo-cupon-slot {
+  margin-top: 16px;
+  height: 92px;
+}
+.promo-cupon-ticket {
+  --muesca: radial-gradient(circle 8px at 76% 0, #0000 96%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 8px at 76% 100%, #0000 96%, #000) bottom / 100% 51% no-repeat;
+  display: flex;
+  border-radius: 14px;
+  color: #1a1815;
+  -webkit-mask: var(--muesca);
+  mask: var(--muesca);
+}
+.promo-cupon-ticket > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.promo-cupon-ticket-monto {
+  width: 76%;
+  padding: 0 12px 0 16px;
   font-size: 12.5px;
+  line-height: 15px;
+  font-weight: 600;
+}
+.promo-cupon-ticket-monto strong {
+  margin-bottom: 4px;
+  font-size: 38px;
+  line-height: 38px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.promo-cupon-ticket-dias {
+  width: 24%;
+  margin: 14px 0;
+  border-left: 1px dashed rgba(26, 24, 21, 0.35);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.promo-cupon-ticket-dias strong {
+  font-size: 26px;
+  line-height: 28px;
+  font-weight: 800;
+}
+.promo-cupon-guardado {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #19191b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  font-size: 13.5px;
+  line-height: 18px;
+  color: #4ade80;
+}
+.promo-cupon-guardado strong {
+  display: block;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: #f4f4f6;
+}
+.promo-cupon-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #3ccf73;
+  color: #0a0a0b;
+}
+.promo-cupon .promo-cupon-texto {
+  margin: 14px 0;
+  font-size: 14.5px;
+  line-height: 20px;
+  color: #b5b5bb;
+}
+.promo-cupon-fila {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.promo-cupon-campo {
+  margin-bottom: 10px;
+}
+.promo-cupon-campo label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  line-height: 17px;
+  color: #a6a6ad;
+}
+.promo-cupon-campo input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: #19191b;
+  color: #f4f4f6;
+  font-family: inherit;
+  /* 16px: con menos, el iPhone hace zoom al enfocar el campo. */
+  font-size: 16px;
+}
+.promo-cupon-campo input::placeholder {
+  color: #77777e;
+}
+.promo-cupon-campo input:focus {
+  outline: none;
+  border-color: #ffc72c;
+}
+.promo-cupon-error {
+  min-height: 18px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #ff7b7f;
+}
+.promo-cupon-listo {
+  align-self: center;
+  text-align: center;
+}
+.promo-cupon-codigo {
+  margin: 18px 0 6px;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #ffc72c;
+}
+.promo-cupon-nota {
+  font-size: 13px;
+  line-height: 18px;
+  color: #a6a6ad;
+}
+.promo-cupon-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px -20px 0;
+  padding: 12px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.promo-cupon-total-nombre {
+  font-size: 14px;
+  line-height: 18px;
+  color: #b5b5bb;
+}
+.promo-cupon-ahorro {
+  display: block;
+  font-size: 13px;
+  color: #4ade80;
+}
+.promo-cupon-precio {
+  flex: none;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* Precio normal tachado sobre el precio con descuento: apilados para que
+   quepan junto al chip en celulares angostos. */
+.promo-cupon-montos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.promo-cupon-antes {
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: 500;
+  color: #a6a6ad;
+}
+/* 72px = chip de 64 + 8 de aire (CHIP_ANCHO y CHIP_AIRE en el componente). */
+.promo-cupon-chip-slot {
+  width: 0;
+  height: 24px;
+  overflow: hidden;
+  transition: width 0.32s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.promo-cupon-chip {
+  display: block;
+  width: 64px;
+  height: 24px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 24px;
+  font-weight: 800;
+  color: #1a1815;
+}
+.promo-cupon:is([data-fase="2"], [data-fase="3"], [data-fase="4"]) .promo-cupon-chip-slot {
+  width: 72px;
+}
+.promo-cupon-boton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 50px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffc72c;
+  color: #1a1815;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, opacity 0.2s, transform 0.15s;
+}
+.promo-cupon-boton:hover {
+  background: #ffd45c;
+}
+.promo-cupon-boton:active {
+  transform: scale(0.98);
+}
+.promo-cupon-boton:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.promo-cupon-boton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.promo-cupon-descartar {
+  display: block;
+  margin: 4px auto 0;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: #a6a6ad;
+  font-family: inherit;
+  font-size: 13.5px;
   cursor: pointer;
 }
-.promo-popup-descartar:hover {
-  color: var(--white);
+.promo-cupon-descartar:hover {
+  color: #f4f4f6;
+}
+.promo-cupon-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* Cruce formulario → confirmación (fase 4). */
+.promo-cupon-ticket,
+.promo-cupon-form,
+.promo-cupon-guardado,
+.promo-cupon-listo,
+.promo-cupon-ahorro {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.promo-cupon-guardado,
+.promo-cupon-listo,
+.promo-cupon-ahorro {
+  opacity: 0;
+}
+.promo-cupon-guardado,
+.promo-cupon-listo {
+  transform: translateY(8px);
+  pointer-events: none;
+}
+.promo-cupon[data-fase="4"] :is(.promo-cupon-guardado, .promo-cupon-listo) {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 0.14s;
+}
+.promo-cupon[data-fase="4"] :is(.promo-cupon-ticket, .promo-cupon-form) {
+  opacity: 0;
+  pointer-events: none;
+}
+.promo-cupon:is([data-fase="3"], [data-fase="4"]) .promo-cupon-ahorro {
+  opacity: 1;
+}
+/* Centrado con el precio hasta que aparece la línea "Ahorras" debajo. */
+.promo-cupon-total-nombre {
+  transform: translateY(9px);
+  transition: transform 0.3s ease;
+}
+.promo-cupon:is([data-fase="3"], [data-fase="4"]) .promo-cupon-total-nombre {
+  transform: none;
+}
+/* Pantallas bajas (celular con la barra del navegador a la vista): se aprieta
+   para que el botón quede visible sin deslizar. */
+@media (max-height: 680px) {
+  .promo-popup {
+    max-height: calc(100dvh - 1rem);
+  }
+  .promo-cupon {
+    padding-top: 16px;
+    padding-bottom: 6px;
+  }
+  .promo-cupon-slot {
+    margin-top: 10px;
+    height: 80px;
+  }
+  .promo-cupon-ticket-monto strong {
+    margin-bottom: 2px;
+    font-size: 32px;
+    line-height: 32px;
+  }
+  .promo-cupon .promo-cupon-texto {
+    margin: 10px 0 8px;
+  }
+  .promo-cupon-campo {
+    margin-bottom: 6px;
+  }
+  .promo-cupon-campo label {
+    margin-bottom: 2px;
+  }
+  .promo-cupon-campo input {
+    height: 40px;
+  }
+  .promo-cupon-total {
+    margin-top: 0;
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
+  .promo-cupon-boton {
+    height: 46px;
+  }
+  .promo-cupon-descartar {
+    margin-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-cupon * {
+    transition: none;
+  }
 }
 
 @media (max-width: 640px) {
