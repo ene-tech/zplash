@@ -119,7 +119,16 @@ export function ResultadoBusqueda(p: Props) {
 
       <div className="field" style={{ marginTop: 14 }}>
         <label>Email (para confirmar la inscripción de tu tarjeta)</label>
-        <input type="email" value={p.email} onChange={(e) => p.setEmail(e.target.value)} placeholder="tu@email.cl" />
+        <input
+          type="email"
+          name="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          value={p.email}
+          onChange={(e) => p.setEmail(e.target.value)}
+          placeholder="tu@email.cl"
+        />
         <CampoCelular value={p.telefono} onChange={p.setTelefono} />
         {(promoPrimerMes || r.ticketReactivacion) && (
           <div className="hint" style={{ textAlign: "left", color: "var(--green)", fontSize: 13, marginTop: 8 }}>
