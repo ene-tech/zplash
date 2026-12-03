@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ResultadoBusqueda } from "./ResultadoBusqueda";
+import { planDePartida } from "./precioPlan";
 import type { EstadoPlan } from "./usePagarForm";
 
 // El caso real que destapó el bug (patente TYGL84, ago-2026): cliente sin plan
@@ -11,6 +12,8 @@ function render(resultado: EstadoPlan) {
   return renderToStaticMarkup(
     <ResultadoBusqueda
       resultado={resultado}
+      plan={planDePartida("plan", resultado)}
+      setPlan={() => {}}
       email=""
       setEmail={() => {}}
       telefono="+569"

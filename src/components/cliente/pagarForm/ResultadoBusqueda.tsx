@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLAN_X3, PLAN_X5, type PlanOneclick, fmtCLP, fmtVencimiento, precioConHeredado } from "@/lib/helpers";
+import { CheckCircle2, Circle } from "lucide-react";
+import { PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLAN_X3, PLAN_X5, type PlanOneclick, fmtCLP, fmtVencimiento } from "@/lib/helpers";
 import { AvisoPasaAX5 } from "@/components/cliente/AvisoPasaAX5";
+import { BOTON_PLAN } from "@/components/cliente/planEstilo";
 import type { PreciosPublicos } from "@/components/cliente/types";
 import { CampoCelular } from "./CampoCelular";
+import { precioDelPlan } from "./precioPlan";
 import type { usePagarForm } from "./usePagarForm";
 
 type Props = Pick<
@@ -12,8 +15,13 @@ type Props = Pick<
   "resultado" | "email" | "setEmail" | "telefono" | "setTelefono" | "inscribiendo" | "activarAutomatica"
 > & {
   precios: PreciosPublicos;
-  // El plan que pide el link (?item=plan_x3, ver usePagarForm).
-  planInicial?: PlanOneclick;
+  // El plan elegido vive en quien monta esto (ver planDePartida): la tarjeta
+  // del checkout muestra arriba su precio y sus lavados.
+  plan: PlanOneclick;
+  setPlan: (plan: PlanOneclick) => void;
+  // Error de la inscripción, junto al botón. /pagar sin ?item= no lo pasa
+  // porque ya lo muestra bajo el campo de la patente.
+  err?: string;
 };
 
 // Todo lo que aparece después de buscar una patente: el estado del plan (o
@@ -23,36 +31,19 @@ type Props = Pick<
 // único, la zona de aspirado y los servicios de detailing.
 export function ResultadoBusqueda(p: Props) {
   const [aceptaPoliticas, setAceptaPoliticas] = useState(false);
-  // X5 o X3 (nov-2026): el cliente elige qué plan cobra la tarjeta. Parte en
-  // el que ya tiene si es el X3, si no en el X5 de siempre.
-  const [planElegido, setPlanElegido] = useState<PlanOneclick>(p.planInicial ?? (p.resultado?.plan === PLAN_X3 ? PLAN_X3 : PLAN_X5));
   const r = p.resultado;
   if (!r) return null;
+  // X5 o X3 (nov-2026): el cliente elige qué plan cobra la tarjeta.
+  const planElegido = p.plan;
   const esX3 = planElegido === PLAN_X3;
-
-  // Un cliente con precio heredado (ver precioConHeredado) renueva a ese
-  // valor. Sin heredado es el precio público de la renovación automática.
-  // El heredado es del X5: el X3 se cobra siempre a su precio (ver
-  // cobrarSuscripcion).
-  const precioX5Mensual = precioConHeredado(p.precios.planOneclick.precio, r);
-  const precioX3Mensual = p.precios.planX3Oneclick?.precio ?? 0;
-  const precioAutoMensual = esX3 ? precioX3Mensual : precioX5Mensual;
-  // Cuando el primer cobro sale más barato que el mensual —promoción de
-  // reactivación, cupón de descuento de la patente, o las dos— la
-  // inscripción de tarjeta cobra ese precio y no el mensual (ver
-  // precioPrimerCobroAuto): se anuncian los dos, el de ahora y el de después.
-  // El X3 no tiene promoción de reactivación, solo el cupón.
-  const primerCobro = esX3 ? r.precioPrimerCobroX3 : r.precioPrimerCobroAuto;
-  const precioAuto = primerCobro ?? precioAutoMensual;
-  const promoPrimerMes = primerCobro !== undefined;
-  const descuentoCupon = esX3 ? (r.precioPrimerCobroX3 !== undefined ? precioX3Mensual - r.precioPrimerCobroX3 : 0) : r.descuentoCupon;
+  const { mensual: precioAutoMensual, ahora: precioAuto, promoPrimerMes, descuentoCupon } = precioDelPlan(p.precios, r, planElegido);
   const opciones = [
-    { plan: PLAN_X5, pases: PASES_INCLUIDOS_X5, precio: precioX5Mensual },
-    { plan: PLAN_X3, pases: PASES_INCLUIDOS_X3, precio: precioX3Mensual },
+    { plan: PLAN_X5, pases: PASES_INCLUIDOS_X5 },
+    { plan: PLAN_X3, pases: PASES_INCLUIDOS_X3 },
   ] as const;
 
   return (
-    <div className={`result-card ${r.encontrado ? "found" : "notfound"}`}>
+    <div>
       {r.encontrado ? (
         <>
           <div className="result-head">
@@ -84,12 +75,12 @@ export function ResultadoBusqueda(p: Props) {
           )}
         </>
       ) : (
-        <p>No encontramos un cliente con esa patente. Puedes contratar el plan inscribiendo tu tarjeta.</p>
+        <p className="m-0 text-sm text-neutral-600">No encontramos un cliente con esa patente. Puedes contratar el plan inscribiendo tu tarjeta.</p>
       )}
 
       {/* Elección del plan que cobra la tarjeta: mismo producto, distinta
           cantidad de lavados Full Túnel por mes. */}
-      <div role="radiogroup" aria-label="Plan" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>
+      <div role="radiogroup" aria-label="Plan" className="mt-4 grid grid-cols-2 gap-2">
         {opciones.map((o) => {
           const activo = planElegido === o.plan;
           return (
@@ -98,28 +89,30 @@ export function ResultadoBusqueda(p: Props) {
               type="button"
               role="radio"
               aria-checked={activo}
-              onClick={() => setPlanElegido(o.plan)}
-              style={{
-                textAlign: "left",
-                padding: "10px 12px",
-                borderRadius: 10,
-                border: `2px solid ${activo ? "var(--green)" : "var(--line, #d0d5dd)"}`,
-                background: "transparent",
-                color: "inherit",
-                cursor: "pointer",
-              }}
+              onClick={() => p.setPlan(o.plan)}
+              className={`cursor-pointer rounded-xl border-2 p-3 text-left text-neutral-900 transition-colors ${
+                activo ? "border-[#E5AE00] bg-[#FFF8E1]" : "border-neutral-200 bg-white"
+              }`}
             >
-              <strong style={{ display: "block" }}>{o.plan}</strong>
-              <span style={{ display: "block", fontSize: 13 }}>{o.pases} lavados Full Túnel al mes</span>
-              <span style={{ display: "block", fontSize: 13, marginTop: 4 }}>{fmtCLP(o.precio)}/mes</span>
+              <span className="flex items-center justify-between gap-2">
+                <strong>{o.plan}</strong>
+                {activo ? (
+                  <CheckCircle2 className="size-4 shrink-0 text-[#B58500]" aria-hidden="true" />
+                ) : (
+                  <Circle className="size-4 shrink-0 text-neutral-300" aria-hidden="true" />
+                )}
+              </span>
+              <span className="mt-1 block text-[13px] text-neutral-600">{o.pases} lavados Full Túnel al mes</span>
+              <span className="mt-1 block text-sm font-semibold">{fmtCLP(precioDelPlan(p.precios, r, o.plan).mensual)}/mes</span>
             </button>
           );
         })}
       </div>
 
-      <div className="field" style={{ marginTop: 14 }}>
-        <label>Email (para confirmar la inscripción de tu tarjeta)</label>
+      <div className="field" style={{ marginTop: 16 }}>
+        <label htmlFor="email-plan">Email (para confirmar la inscripción de tu tarjeta)</label>
         <input
+          id="email-plan"
           type="email"
           name="email"
           inputMode="email"
@@ -129,54 +122,60 @@ export function ResultadoBusqueda(p: Props) {
           onChange={(e) => p.setEmail(e.target.value)}
           placeholder="tu@email.cl"
         />
-        <CampoCelular value={p.telefono} onChange={p.setTelefono} />
-        {(promoPrimerMes || r.ticketReactivacion) && (
-          <div className="hint" style={{ textAlign: "left", color: "var(--green)", fontSize: 13, marginTop: 8 }}>
-            {promoPrimerMes && (
-              <>
-                Pagas {fmtCLP(precioAuto)} el primer mes; desde el próximo, {fmtCLP(precioAutoMensual)}/mes.{" "}
-              </>
-            )}
-            {r.ticketReactivacion && <>Además te regalamos 1 lavado full túnel gratis por registrar tu tarjeta.</>}
-          </div>
-        )}
-        {/* El botón dice qué se está contratando, y apretarlo ES la aceptación
-            del cliente del ilimitado viejo a pasarse al X5 (ver
-            requiereValidacionX5 y su registro en /api/pagos/oneclick/inscribir).
-            Por eso al cliente legacy no le puede decir "renovación": lo que
-            firma acá es un producto distinto del que tenía. */}
-        {/* La aceptación se registra en /inscripcion/retorno, con la
-            inscripción ya confirmada por Transbank (ver aceptoX5En ahí). */}
-        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 12, fontSize: 13, textAlign: "left" }}>
-          <input
-            type="checkbox"
-            checked={aceptaPoliticas}
-            onChange={(e) => setAceptaPoliticas(e.target.checked)}
-            style={{ marginTop: 3 }}
-          />
-          <span>
-            Acepto las{" "}
-            <a href="/politicas" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>
-              Políticas de Funcionamiento y Garantía
-            </a>{" "}
-            y que el plan se cobre automáticamente cada mes en esta tarjeta hasta que lo cancele.
-          </span>
-        </label>
-        <button
-          className="btn"
-          style={{ marginTop: 10 }}
-          onClick={() => p.activarAutomatica(planElegido)}
-          disabled={p.inscribiendo || !aceptaPoliticas}
-        >
-          {p.inscribiendo
-            ? "Redirigiendo..."
-            : // Contratar el X5 desde el ilimitado viejo, o un plan distinto del
-              // que tiene, es otro producto: el botón lo nombra.
-              r.requiereValidacionX5 || (r.plan || "") !== planElegido
-              ? `Contratar ${planElegido} — ${fmtCLP(precioAuto)}${promoPrimerMes ? " el primer mes" : "/mes"}`
-              : `Activar renovación automática — ${fmtCLP(precioAuto)}${promoPrimerMes ? " el primer mes" : "/mes"}`}
-        </button>
       </div>
+      <CampoCelular value={p.telefono} onChange={p.setTelefono} />
+      {(promoPrimerMes || r.ticketReactivacion) && (
+        <div className="hint" style={{ textAlign: "left", color: "var(--green)", fontSize: 13, marginTop: 8 }}>
+          {promoPrimerMes && (
+            <>
+              Pagas {fmtCLP(precioAuto)} el primer mes; desde el próximo, {fmtCLP(precioAutoMensual)}/mes.{" "}
+            </>
+          )}
+          {r.ticketReactivacion && <>Además te regalamos 1 lavado full túnel gratis por registrar tu tarjeta.</>}
+        </div>
+      )}
+      {/* El botón dice qué se está contratando, y apretarlo ES la aceptación
+          del cliente del ilimitado viejo a pasarse al X5 (ver
+          requiereValidacionX5 y su registro en /api/pagos/oneclick/inscribir).
+          Por eso al cliente legacy no le puede decir "renovación": lo que
+          firma acá es un producto distinto del que tenía. */}
+      {/* La aceptación se registra en /inscripcion/retorno, con la
+          inscripción ya confirmada por Transbank (ver aceptoX5En ahí). */}
+      <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-left text-[13px] leading-snug text-neutral-600">
+        <input
+          type="checkbox"
+          checked={aceptaPoliticas}
+          onChange={(e) => setAceptaPoliticas(e.target.checked)}
+          className="mt-0.5 size-[18px] shrink-0 accent-[#E5AE00]"
+        />
+        <span>
+          Acepto las{" "}
+          <a href="/politicas" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>
+            Políticas de Funcionamiento y Garantía
+          </a>{" "}
+          y que el plan se cobre automáticamente cada mes en esta tarjeta hasta que lo cancele.
+        </span>
+      </label>
+      {p.err && (
+        <div className="err" role="alert">
+          {p.err}
+        </div>
+      )}
+      <button
+        type="button"
+        className={`${BOTON_PLAN} mt-4 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`}
+        onClick={() => p.activarAutomatica(planElegido)}
+        disabled={p.inscribiendo || !aceptaPoliticas}
+      >
+        {p.inscribiendo
+          ? "Redirigiendo..."
+          : // Contratar el X5 desde el ilimitado viejo, o un plan distinto del
+            // que tiene, es otro producto: el botón lo nombra.
+            r.requiereValidacionX5 || (r.plan || "") !== planElegido
+            ? `Contratar ${planElegido} — ${fmtCLP(precioAuto)}${promoPrimerMes ? " el primer mes" : "/mes"}`
+            : `Activar renovación automática — ${fmtCLP(precioAuto)}${promoPrimerMes ? " el primer mes" : "/mes"}`}
+      </button>
+      <p className="m-0 mt-3 text-center text-xs text-neutral-500">En el paso siguiente registras tu tarjeta en Transbank.</p>
     </div>
   );
 }

@@ -1,14 +1,11 @@
 import Link from "next/link";
-import { Russo_One } from "next/font/google";
 import { CheckCircle2, RefreshCw, XCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { fmtCLP } from "@/lib/helpers";
 import * as PricingCard from "@/components/ui/pricing-card";
 import FaqAccordion from "@/components/cliente/FaqAccordion";
 import ClienteHeader from "@/components/cliente/ClienteHeader";
-
-// Número grande de lavados, igual que en las tarjetas de la portada (PreciosLavados)
-const russo = Russo_One({ weight: "400", subsets: ["latin"], display: "swap" });
+import { BOTON_PLAN, incluyePlan } from "@/components/cliente/planEstilo";
+import { FondoPlan, NumeroLavados } from "@/components/cliente/planVisual";
 
 // Landing de un plan mensual (/servicios/plan-mensual = X5, /servicios/plan-x3):
 // una sola tarjeta de ui/pricing-card centrada sobre grilla de puntos y foco
@@ -34,14 +31,7 @@ export default function PlanLanding({ nombre, lavados, precio, descripcion, item
   // Si el otro plan trae más lavados, se muestra como "lo que no incluye" (con ✕), igual que el demo
   const otroEsMayor = !!otro && otro.lavados > lavados;
 
-  const incluye = [
-    `${lavados} lavados Full Túnel al mes`,
-    "Aspirado autoservicio sin límite de tiempo",
-    "Un ingreso al día",
-    ...(lavadoExtra ? ["Lavado extra a $3.990 si te faltan"] : []),
-    "Renovación automática con tu tarjeta",
-    "Cancelas cuando quieras",
-  ];
+  const incluye = incluyePlan(lavados, lavadoExtra);
 
   const preguntas = [
     {
@@ -94,24 +84,7 @@ export default function PlanLanding({ nombre, lavados, precio, descripcion, item
       <ClienteHeader titulo={nombre} volverHref="/#lavados" />
 
       <main className="relative w-full overflow-hidden">
-        {/* Fondo: Jimny embarrado frente al arco ZPlash (generada con Gemini
-            a partir del Jimny real del video "PARA QUE" y la foto del túnel),
-            oscurecida para que la tarjeta se lea. En celular se corre a la
-            derecha para que se vea el auto y no solo el túnel. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-cover bg-[position:85%_center] md:bg-center"
-          style={{ backgroundImage: "url(/planes/banner-auto-sucio.webp)" }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-neutral-950/80 via-neutral-950/55 to-neutral-950/85"
-        />
-        {/* Foco de luz dorado detrás de la tarjeta */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/4 left-1/2 h-[90vmin] w-[90vmin] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,199,44,0.25),transparent_55%)] blur-[30px]"
-        />
+        <FondoPlan />
 
         <div className="relative mx-auto flex max-w-md flex-col items-center px-4 pt-8 pb-10">
           <p className="m-0 text-xs font-semibold tracking-[0.18em] text-[#FFC72C] uppercase">Plan mensual</p>
@@ -121,16 +94,7 @@ export default function PlanLanding({ nombre, lavados, precio, descripcion, item
           <PricingCard.Card className="max-w-sm border-[#E5AE00] ring-2 ring-[#FFC72C]">
             <PricingCard.Header className="bg-[#FFF8E1]">
               <PricingCard.Plan className="mb-6 items-start justify-start gap-3">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    russo.className,
-                    "relative z-10 -mt-16 -ml-1 inline-block shrink-0 -skew-x-12 text-[120px] leading-[0.8] text-neutral-950 select-none",
-                  )}
-                  style={{ textShadow: "-4px 3px 0 #FFC72C" }}
-                >
-                  {lavados}
-                </span>
+                <NumeroLavados lavados={lavados} />
                 <PricingCard.PlanName>
                   <RefreshCw className="text-[#B58500]" aria-hidden="true" />
                   <h2 className="m-0 text-base font-semibold text-neutral-900">{nombre}</h2>
@@ -150,7 +114,7 @@ export default function PlanLanding({ nombre, lavados, precio, descripcion, item
               </p>
               <Link
                 href={`/pagar?item=${itemPagar}`}
-                className="relative mt-4 block w-full rounded-xl border border-[#E5AE00] bg-gradient-to-t from-[#F5B400] to-[#FFC72C] p-3.5 text-center text-lg font-semibold text-neutral-900 no-underline shadow-lg shadow-[#FFC72C]/50 transition-transform active:scale-[0.98]"
+                className={`${BOTON_PLAN} mt-4`}
               >
                 Activar {nombre}
               </Link>
