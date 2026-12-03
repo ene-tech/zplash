@@ -7,7 +7,6 @@ import {
   PATENTE_FORMATO_MSG,
   ahoraEnSantiago,
   patenteYaPasoHoy,
-  cuponDelLoteUsadoPorPatente,
   dentroDeHorarioOperador,
   esExentoHorarioOperador,
   esExentoValidacionRegistroOperador,
@@ -26,10 +25,10 @@ import {
   uid,
 } from "@/lib/helpers";
 import { registrarIngresoCupon } from "@/lib/logic";
-import { obtenerOperadorIngresos } from "@/lib/serverActions";
+import { buscarCuponPorCodigo, obtenerOperadorIngresos } from "@/lib/serverActions";
 import type { Cliente, Cupon } from "@/types";
 import { validarQuickAddCliente } from "./validarQuickAdd";
-import { conReglaVigente } from "./reglaVigente";
+import { conReglaVigente, loteYaCanjeadoPor } from "./reglaVigente";
 
 /** Refresco del reloj del bloqueo horario: no necesita mayor precisión que
  * "dentro del minuto", así que 30s alcanza sin recalcular en cada render. */
@@ -77,7 +76,7 @@ type ScanPanelRefs = {
 // fotoPatenteRef no entra acá: solo se usa en el JSX (ref del <input
 // type="file"> oculto y su botón "Escanear"), nunca dentro de esta lógica.
 export function useOperadorScanPanel(refs: ScanPanelRefs) {
-  const { data, ui, commit, patchUi } = useApp();
+  const { data, ui, commit, patchUi, aplicarLocal, asegurarHistorialCliente } = useApp();
   const { plateInputRef, codigoCuponRef } = refs;
   const [cuponErr, setCuponErr] = useState<{ msg: string; ok: boolean } | null>(null);
   const [plateErr, setPlateErr] = useState("");
@@ -151,6 +150,25 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
   // Nombres de quienes sí registran, para decírselo al que quedó fuera.
   const operadoresEnTurno = (habilitados ?? []).flatMap((id) => data.perfiles.find((p) => p.id === id)?.nombre ?? []);
 
+  // El cupón de un código, buscándolo en la base cuando no está en la copia
+  // del mesón. loadCore trae los cupones vivos y los usados hace poco (ver
+  // cuponesEnMemoriaWhere), así que sin esto un código viejo —o uno emitido
+  // hace un instante en otra máquina— salía como "Código no encontrado" y el
+  // operador no tenía forma de atender al cliente que lo traía en la mano.
+  // Devuelve además la lista con el cupón adentro, porque las validaciones de
+  // abajo (resolverDescuento, descuentos del lote) recorren la lista y `data`
+  // todavía no refleja el aplicarLocal de este mismo tick.
+  const buscarCupon = async (codigo: string): Promise<{ cupon?: Cupon; lista: Cupon[] }> => {
+    const enMemoria = data.cupones.find((c) => c.codigo === codigo);
+    if (enMemoria) return { cupon: enMemoria, lista: data.cupones };
+    const delServidor = await buscarCuponPorCodigo(codigo).catch(() => null);
+    if (!delServidor) return { lista: data.cupones };
+    aplicarLocal((actual) => ({
+      cupones: [delServidor, ...actual.cupones.filter((c) => c.id !== delServidor.id)],
+    }));
+    return { cupon: delServidor, lista: [delServidor, ...data.cupones.filter((c) => c.id !== delServidor.id)] };
+  };
+
   const clearPlate = () => {
     if (plateInputRef.current) plateInputRef.current.value = "";
     if (codigoCuponRef.current) codigoCuponRef.current.value = "";
@@ -170,12 +188,12 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
       setCuponErr({ msg: PATENTE_FORMATO_MSG, ok: false });
       return;
     }
-    const enMemoria = data.cupones.find((c) => c.codigo === codigo);
-    if (!enMemoria) {
+    const { cupon: encontrado, lista: cuponesConEste } = await buscarCupon(codigo);
+    if (!encontrado) {
       setCuponErr({ msg: "Código no encontrado", ok: false });
       return;
     }
-    const cupon = await conReglaVigente(enMemoria);
+    const cupon = await conReglaVigente(encontrado);
     if (cupon.tipo === "descuento") {
       setCuponErr({ msg: "Este código es un descuento: ingrésalo al cobrar el lavado (patente no encontrada), no acá", ok: false });
       return;
@@ -201,7 +219,7 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
       setCuponErr({ msg: MSG_TICKET_YA_PASO_HOY, ok: false });
       return;
     }
-    const yaCanjeadoDelLote = cuponDelLoteUsadoPorPatente(cupon, patente, data.cupones);
+    const yaCanjeadoDelLote = await loteYaCanjeadoPor(cupon, patente, cuponesConEste);
     if (yaCanjeadoDelLote) {
       setCuponErr({
         msg: `Esta patente ya canjeó un cupón de "${cupon.nombreLote}" (código ${yaCanjeadoDelLote.codigo}): este lote es de un cupón por patente`,
@@ -287,9 +305,9 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
   // tipear el código (canjearCupon): se valida contra la regla vigente en la
   // base y queda esperando los datos del cliente. true = se hizo cargo.
   const ticketDeFlotaSinFicha = async (patente: string): Promise<boolean> => {
-    const vivos = ticketsVigentesDePatente(data.cupones, patente).filter(
-      (t) => !cuponDelLoteUsadoPorPatente(t, patente, data.cupones)
-    );
+    const candidatos = ticketsVigentesDePatente(data.cupones, patente);
+    const canjeados = await Promise.all(candidatos.map((t) => loteYaCanjeadoPor(t, patente, data.cupones)));
+    const vivos = candidatos.filter((_, i) => !canjeados[i]);
     // Los que hoy no sirven (todavía no empiezan o no es su día) no se
     // ofrecen: se le dice al operador desde cuándo, para que se lo cuente.
     const tickets = vivos.filter((t) => !restriccionDeUso(t));
@@ -333,7 +351,9 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
     // Un canje esperando datos de otra patente no puede quedar colgado abajo.
     setCuponPendiente(null);
     const codigo = (codigoCuponRef.current?.value.trim() || "").toUpperCase();
-    const cupon = codigo ? data.cupones.find((x) => x.codigo === codigo) : undefined;
+    // Se busca en la base si no está en memoria (ver buscarCupon): la copia del
+    // mesón ya no trae los cupones viejos.
+    const { cupon, lista: cuponesConEste } = codigo ? await buscarCupon(codigo) : { cupon: undefined, lista: data.cupones };
     // Un código de cupón de entrada (o uno inexistente/inválido) se resuelve
     // de inmediato acá, sin buscar el cliente: son caminos excluyentes para
     // la misma patente. Un código de descuento en cambio no se consume
@@ -345,7 +365,7 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
       return;
     }
     if (codigo) {
-      const resultado = resolverDescuento(codigo, normPlate(plate), data.cupones, data.clientes);
+      const resultado = resolverDescuento(codigo, normPlate(plate), cuponesConEste, data.clientes);
       if (!resultado.ok) {
         setCuponErr({ msg: resultado.msg, ok: false });
         setCodigoDescuento("");
@@ -374,6 +394,14 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
     // Con ficha, sus tickets ya salen en el resultado (ver ticketsPatente en
     // useOperadorFoundResult). Sin ficha, se buscan acá.
     if (!c && !codigo && (await ticketDeFlotaSinFicha(normPlate(plate)))) return;
+    // Su historial completo ANTES de mostrar el resultado, no después: lo que
+    // se pinta ahí decide plata (pases que le quedan en el ciclo, bloqueo de
+    // reingreso, precio del lavado, ofertas de plan) y todo eso se calcula
+    // sobre sus ventas e ingresos. Con la ventana del login (ver
+    // loadHistorial) un cliente con los pases agotados a mitad de ciclo
+    // aparecería con pases disponibles. Si falla la consulta se sigue igual:
+    // el servidor vuelve a validar al registrar el ingreso.
+    if (c) await asegurarHistorialCliente(c.id).catch(() => {});
     patchUi({ operResult: c ? { found: true, cliente: c } : { found: false, plate } });
   };
 

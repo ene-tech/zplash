@@ -31,7 +31,7 @@ export default function ServiciosAdicionalesLog() {
       </div>
       <div className="flex flex-col gap-2 md:hidden [&>*]:rounded-lg [&>*]:border [&>*]:border-border [&>*]:bg-card">
         {r.logList.length === 0 ? (
-          <div className="empty">Sin servicios registrados ese día</div>
+          <div className="empty">{r.cargandoHistorial ? "Cargando servicios de ese día…" : "Sin servicios registrados ese día"}</div>
         ) : (
           r.logList.map((v) => (
             <MobileRecordCard
@@ -108,7 +108,7 @@ export default function ServiciosAdicionalesLog() {
             {r.logList.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={r.esGerencia ? 8 : 7}>
-                  <div className="empty">Sin servicios registrados ese día</div>
+                  <div className="empty">{r.cargandoHistorial ? "Cargando servicios de ese día…" : "Sin servicios registrados ese día"}</div>
                 </TableCell>
               </TableRow>
             ) : (

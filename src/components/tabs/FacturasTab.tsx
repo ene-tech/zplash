@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useApp } from "@/context/AppContext";
+import { useApp, useHistorialRango } from "@/context/AppContext";
 import { descargarFacturasEmitidas, facturasEmitidas, MODULOS_NOTA_CREDITO, MOTIVOS_NOTA_CREDITO, type FacturaEmitida, type MotivoNotaCredito } from "@/lib/logic";
 import { fmtCLP, fmtFecha, formatRut } from "@/lib/helpers";
 import { emitirNotaCredito } from "@/lib/serverActions";
@@ -152,6 +152,10 @@ export default function FacturasTab() {
   const [anulando, setAnulando] = useState<FacturaEmitida | null>(null);
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
+  // Esta pestaña lista TODAS las facturas emitidas (el filtro de fechas es
+  // sobre lo ya cargado, no una consulta): se pide el historial completo, que
+  // es lo que el login dejó de traer (ver loadHistorial).
+  const ampliando = useHistorialRango(null);
 
   const puedeAnular = (ui.perfilActual?.modulos || []).some((m) => MODULOS_NOTA_CREDITO.includes(m));
   const empresaPorRut = useMemo(() => new Map(data.empresas.map((e) => [formatRut(e.rut), e])), [data.empresas]);
@@ -175,7 +179,8 @@ export default function FacturasTab() {
     setAnulando(null);
   };
 
-  const vacio = loadingHistorial ? "Cargando…" : facturas.length === 0 ? "Todavía no hay facturas emitidas" : "No hay facturas que coincidan";
+  const vacio =
+    loadingHistorial || ampliando ? "Cargando…" : facturas.length === 0 ? "Todavía no hay facturas emitidas" : "No hay facturas que coincidan";
 
   return (
     <div>

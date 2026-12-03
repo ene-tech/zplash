@@ -1,10 +1,19 @@
 import "server-only";
 
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { clientes, cupones } from "@/db/schema";
-import type { Cupon } from "@/types";
-import { KEYS_PROMOS_LAVADOS, PROMO_VIP_KEY, finDelDiaSantiago, generarCodigoCupon, uid } from "@/lib/helpers";
+import type { Cliente, Cupon } from "@/types";
+import {
+  KEYS_PROMOS_LAVADOS,
+  PROMO_VIP_KEY,
+  finDelDiaSantiago,
+  generarCodigoCupon,
+  limpiarRut,
+  normPlate,
+  uid,
+} from "@/lib/helpers";
+import { loteReferido } from "@/lib/referidos";
 import { upsertRows } from "./shared";
 
 type CuponRow = typeof cupones.$inferSelect;
@@ -199,4 +208,51 @@ export async function cuponesVigentesDeLote(nombreLote: string, patentes: string
 export async function obtenerCuponPorCodigo(codigo: string): Promise<Cupon | null> {
   const [row] = await getDb().select().from(cupones).where(eq(cupones.codigo, codigo)).limit(1);
   return row ? cuponFromRow(row) : null;
+}
+
+/**
+ * Todos los cupones de un cliente, usados y vencidos incluidos: los de su
+ * patente (asignados, canjeados o autorizados en el lote de un pack), los de
+ * su correo o su RUT, y los de su programa de referidos (el lote lleva la
+ * patente de quien invita, ver loteReferido).
+ *
+ * Es la versión en SQL del criterio de cuponEsDeCliente (@/lib/helpers/cupones)
+ * y existe porque la ficha del cliente muestra cosas que loadCore ya no trae:
+ * tickets que vencieron sin usar y cuántos amigos usaron su código.
+ */
+export async function cuponesDeCliente(cliente: Pick<Cliente, "patente" | "email" | "rut">): Promise<Cupon[]> {
+  const patente = normPlate(cliente.patente);
+  const email = (cliente.email || "").trim().toLowerCase();
+  const rut = limpiarRut(cliente.rut);
+  const condiciones = [
+    ...(patente
+      ? [
+          eq(cupones.patenteAsignada, patente),
+          eq(cupones.patenteUso, patente),
+          sql`jsonb_exists_any(${cupones.patentesAutorizadas}, ARRAY[${patente}])`,
+          eq(cupones.nombreLote, loteReferido(patente)),
+        ]
+      : []),
+    ...(email ? [sql`lower(${cupones.email}) = ${email}`] : []),
+    // upper() y el mismo set de caracteres que limpiarRut: en la columna el
+    // RUT está como lo tipeó quien lo cargó (con puntos, guion, k minúscula).
+    ...(rut ? [sql`upper(regexp_replace(coalesce(${cupones.rut}, ''), '[^0-9kK]', '', 'g')) = ${rut}`] : []),
+  ];
+  if (!condiciones.length) return [];
+  const rows = await getDb().select().from(cupones).where(or(...condiciones)).orderBy(desc(cupones.creadoEn));
+  return rows.map(cuponFromRow);
+}
+
+/** Los cupones YA CANJEADOS de un lote con la regla "un cupón por patente"
+ * (ver cuponDelLoteUsadoPorPatente en @/lib/helpers/cupones). Se consultan en
+ * vez de buscarlos en memoria porque loadCore solo trae los canjes recientes
+ * (ver DIAS_CUPONES_USADOS en ./loadAll): un canje más viejo que eso dejaría
+ * pasar un segundo cupón del lote a la misma patente. Acotado al lote y a la
+ * regla, así que son pocas filas. */
+export async function cuponesUsadosDelLote(nombreLote: string): Promise<Cupon[]> {
+  const rows = await getDb()
+    .select()
+    .from(cupones)
+    .where(and(eq(cupones.nombreLote, nombreLote), eq(cupones.usado, true), eq(cupones.unCuponPorPatente, true)));
+  return rows.map(cuponFromRow);
 }

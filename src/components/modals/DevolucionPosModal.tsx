@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useApp } from "@/context/AppContext";
+import { useApp, useHistorialRango } from "@/context/AppContext";
 import { fmtCLP, fmtFecha, TIPO_VENTA_PRODUCTOS } from "@/lib/helpers";
 import { lineasDeVenta, registrarDevolucionPos } from "@/lib/serverActions";
 import { totalDevolucionProrrateado } from "@/lib/logic";
@@ -35,6 +35,11 @@ export default function DevolucionPosModal({ onCerrar }: { onCerrar: () => void 
   const [guardando, setGuardando] = useState(false);
   const [err, setErr] = useState("");
   const [valeEmitido, setValeEmitido] = useState("");
+
+  // "Las últimas 200 ventas de tienda" pueden ser de hace meses si la tienda
+  // vende poco, así que acá no sirve la ventana del login (ver loadHistorial):
+  // se pide el historial completo al abrir el modal.
+  const ampliando = useHistorialRango(null);
 
   // Solo ventas de la tienda: un lavado o un plan no se devuelven por acá.
   const ventasTienda = useMemo(
@@ -161,7 +166,9 @@ export default function DevolucionPosModal({ onCerrar }: { onCerrar: () => void 
               onChange={(e) => setBusqueda(e.target.value)}
             />
             <div className="table-scroll" style={{ maxHeight: 320 }}>
-              {resultados.length === 0 ? (
+              {ampliando ? (
+                <div className="empty">Cargando ventas de la tienda…</div>
+              ) : resultados.length === 0 ? (
                 <div className="empty">No hay ventas de la tienda que coincidan</div>
               ) : (
                 <table>

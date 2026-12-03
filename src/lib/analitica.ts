@@ -1,5 +1,5 @@
-import posthog from "posthog-js";
 import { detenerPixelMeta, iniciarPixelMeta } from "@/lib/metaPixel";
+import { esPanelInterno } from "@/lib/panelInterno";
 
 // Analítica de producto (PostHog: embudos, grabaciones de sesión, mapas de
 // calor) solo para el sitio público, y solo después de que el visitante la
@@ -8,6 +8,10 @@ import { detenerPixelMeta, iniciarPixelMeta } from "@/lib/metaPixel";
 // ni la primera visita. Se eligió no inicializar en vez de
 // opt_out_capturing_by_default porque así no queda ninguna duda de que nada
 // sale antes de aceptar (el init igual pide la configuración remota).
+//
+// Este módulo NO importa posthog-js: la librería vive en @/lib/posthogCliente
+// y se baja con import() dinámico recién al aceptar, para que no entre en el
+// bundle inicial del panel interno (ver el comentario de ese archivo).
 //
 // La clave existe únicamente en el ambiente Production de Vercel: en local,
 // en dev:pruebas y en previews no se carga nada y no se mezclan visitas de
@@ -28,9 +32,7 @@ export const EVENTO_CONSENTIMIENTO = "zplash:consentimiento-cookies";
 
 export type Consentimiento = "aceptado" | "rechazado";
 
-export function esPanelInterno(): boolean {
-  return window.location.hostname.startsWith("admin.") || window.location.pathname.startsWith("/admin");
-}
+export { esPanelInterno };
 
 // Para que el dueño mire la web sin contarse como cliente: entrar una vez a
 // zplash.cl/?no_medir=1 marca ese navegador para siempre (?no_medir=0 lo
@@ -72,45 +74,23 @@ export function guardarConsentimiento(valor: Consentimiento): void {
 }
 
 /** Inicializa PostHog (y el pixel de Meta, ver @/lib/metaPixel) si hay
- * analítica disponible y todavía no está cargado. */
+ * analítica disponible. El pixel arranca al tiro; posthog-js se baja aparte,
+ * con import() dinámico (ver @/lib/posthogCliente). */
 export function iniciarAnalitica(): void {
   if (!KEY || !analiticaDisponible()) return;
   iniciarPixelMeta();
-  try {
-    if (posthog.__loaded) {
-      // Había rechazado después de aceptar en esta misma visita.
-      posthog.opt_in_capturing();
-      return;
-    }
-    posthog.init(KEY, {
-      api_host: "https://eu.i.posthog.com",
-      defaults: "2026-08-30",
-      person_profiles: "identified_only",
-      // Si alguna vez rechazó después de aceptar, PostHog guardó su propio
-      // opt-out; ahora que volvió a aceptar hay que levantarlo o no capturaría.
-      loaded: (ph) => {
-        if (ph.has_opted_out_capturing()) ph.opt_in_capturing();
-      },
-      session_recording: {
-        // Los inputs ya van enmascarados por defecto (patente, correo,
-        // teléfono). En Mi Cuenta además se ve el correo/teléfono como texto
-        // plano, así que bajo /cliente se enmascara todo el texto.
-        maskAllInputs: true,
-        maskTextSelector: "*",
-        maskTextFn: (text) => (window.location.pathname.startsWith("/cliente") ? text.replace(/\S/g, "*") : text),
-      },
-    });
-  } catch (error) {
-    console.error("No se pudo iniciar PostHog", error);
-  }
+  import("@/lib/posthogCliente")
+    .then((m) => m.prenderPosthog(KEY))
+    .catch((error) => console.error("No se pudo iniciar PostHog", error));
 }
 
 /** Rechazó (o cambió de opinión): deja de capturar y de grabar. */
 export function detenerAnalitica(): void {
   detenerPixelMeta();
-  try {
-    if (posthog.__loaded) posthog.opt_out_capturing();
-  } catch (error) {
-    console.error("No se pudo detener PostHog", error);
-  }
+  // Sin KEY nunca se cargó PostHog: no hay nada que apagar ni para qué bajar
+  // la librería.
+  if (!KEY) return;
+  import("@/lib/posthogCliente")
+    .then((m) => m.apagarPosthog())
+    .catch((error) => console.error("No se pudo detener PostHog", error));
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useMemo } from "react";
 import { useApp } from "@/context/AppContext";
 import { esAdministracionOGerencia, fmtCLP, inRange, MODULOS_ADMIN, todayYMD } from "@/lib/helpers";
 
@@ -15,19 +16,27 @@ export default function HubView() {
   // muestra en detalle.
   const esGerencia = ui.perfilActual?.nombre === "Gerencia";
   const hoy = todayYMD();
+  // Memoizados porque este menú se re-renderiza con cualquier patchUi (y con
+  // cada commit): sin esto, indexar los ~5.000 clientes y recorrer todas las
+  // ventas se repetía en cada render, justo en los celulares de gama baja del
+  // mesón. Mismo motivo que el memo de useStatsData.
+  //
   // Clientes creados hoy (desde las 00:00 hora local), mismo corte de día
-  // que "Vendido hoy".
-  const nuevosHoy = esGerencia ? data.clientes.filter((c) => inRange(c.creadoEn, hoy, hoy)).length : 0;
-  // Mismo criterio de "plata real" que el Total de "Detalle de venta" en
-  // Cierre de Caja (ver useCierreData): las modificaciones de plan hechas
-  // desde un perfil de administrador no mueven caja y no suman acá.
-  const clientesPorId = new Map(data.clientes.map((c) => [c.id, c]));
-  const vendidoHoy = esGerencia
-    ? data.ventas
+  // que "Vendido hoy". Y mismo criterio de "plata real" que el Total de
+  // "Detalle de venta" en Cierre de Caja (ver useCierreData): las
+  // modificaciones de plan hechas desde un perfil de administrador no mueven
+  // caja y no suman acá.
+  const { nuevosHoy, vendidoHoy } = useMemo(() => {
+    if (!esGerencia) return { nuevosHoy: 0, vendidoHoy: 0 };
+    const clientesPorId = new Map(data.clientes.map((c) => [c.id, c]));
+    return {
+      nuevosHoy: data.clientes.filter((c) => inRange(c.creadoEn, hoy, hoy)).length,
+      vendidoHoy: data.ventas
         .filter((v) => inRange(v.fecha, hoy, hoy))
         .filter((v) => !(v.tipo === "Plan nuevo" && clientesPorId.get(v.clienteId)?.creadoPor === "Administrador"))
-        .reduce((s, v) => s + (v.precio || 0), 0)
-    : 0;
+        .reduce((s, v) => s + (v.precio || 0), 0),
+    };
+  }, [esGerencia, data.clientes, data.ventas, hoy]);
 
   return (
     <div className="login-screen">

@@ -6,6 +6,8 @@ import {
   CATEGORIAS_GASTO_DEFAULT,
   CATEGORIAS_INGRESO_DEFAULT,
   CONFIG_DEFAULT,
+  desdeHaceDias,
+  DIAS_HISTORIAL_INICIAL,
   PERFILES_DEFAULT,
   PLANTILLAS_CORREO_DEFAULT,
   PLANTILLAS_WHATSAPP_DEFAULT,
@@ -20,10 +22,18 @@ import {
   insertAuditoria,
   loadCore,
   loadHistorial,
+  loadHistorialCliente,
+  loadHistorialRango,
   loadPerfilesLogin,
   puedoRegistrarIngresosAhora,
 } from "@/lib/serverActions";
 import { diffPorId } from "./commit/shared";
+import {
+  historialClienteCubierto,
+  historialCubre,
+  patchHistorial,
+  type HistorialDesde,
+} from "./historial";
 import {
   commitAlertasMantencion,
   commitBloqueosAgenda,
@@ -162,6 +172,13 @@ interface AppDataContextValue {
   // estado de carga en vez de operar con arreglos todavía vacíos — ver
   // diagnóstico de performance 2026-08-10.
   loadingHistorial: boolean;
+  /** Hasta dónde atrás llega el historial que hay en memoria (ver
+   * HistorialDesde). La oleada inicial solo trae DIAS_HISTORIAL_INICIAL días:
+   * las pantallas que miran más atrás lo piden con useHistorialRango. */
+  historialDesde: HistorialDesde;
+  /** Ids de clientes cuyo historial COMPLETO (todas sus ventas e ingresos) ya
+   * está en memoria — ver useHistorialCliente / asegurarHistorialCliente. */
+  clientesConHistorial: ReadonlySet<string>;
 }
 
 interface AppUiContextValue {
@@ -183,6 +200,18 @@ interface AppAccionesContextValue {
   aplicarLocal: (patch: Partial<AppData> | ((actual: AppData) => Partial<AppData>)) => void;
   patchUi: (patch: Partial<UIState>) => void;
   logout: (extra?: Partial<UIState>) => Promise<void>;
+  /** Deja en memoria el historial desde `desde` (null = todo), trayendo de la
+   * base solo lo que falte. Resuelve cuando ya está; llamarlo de más es
+   * gratis. Las pantallas normalmente usan useHistorialRango, que además
+   * devuelve si todavía está cargando — esto se llama directo cuando hay que
+   * esperarlo antes de seguir (ver doValidate en useOperadorScanPanel). */
+  asegurarHistorial: (desde: string | null) => Promise<void>;
+  /** Lo mismo para TODAS las ventas e ingresos de un cliente puntual: lo que
+   * necesitan su ficha y el mesón (pases del ciclo, ofertas de plan, visitas
+   * desde que contrató), que no se puede resolver con la ventana inicial.
+   * Devuelve el snapshot ya fundido, para quien tiene que armar un patch con
+   * ese historial sin esperar el re-render (ver borrarIngreso en IngresosTab). */
+  asegurarHistorialCliente: (clienteId: string) => Promise<AppData>;
 }
 
 type AppContextValue = AppDataContextValue & AppUiContextValue & AppAccionesContextValue;
@@ -220,6 +249,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cargandoPerfiles, setCargandoPerfiles] = useState(true);
   const [loadingHistorial, setLoadingHistorial] = useState(true);
   const [guardando, setGuardando] = useState(false);
+  // Hasta dónde llega el historial en memoria y de qué clientes se trajo la
+  // ficha completa. En estado (y no solo en un ref) porque las pantallas
+  // derivan de esto su "cargando" — ver useHistorialRango más abajo.
+  const [historialDesde, setHistorialDesde] = useState<HistorialDesde>(undefined);
+  const historialDesdeRef = useRef<HistorialDesde>(undefined);
+  const [clientesConHistorial, setClientesConHistorial] = useState<ReadonlySet<string>>(() => new Set());
+  const clientesConHistorialRef = useRef<ReadonlySet<string>>(clientesConHistorial);
+  // Las ampliaciones de historial se encolan una detrás de otra: dos pantallas
+  // pidiendo rangos distintos a la vez (abrir Estadísticas mientras Cierre de
+  // Caja sigue cargando) se pisaban el corte y la segunda daba por cubierto un
+  // rango que la primera nunca trajo.
+  const ampliacionEnVuelo = useRef<Promise<void>>(Promise.resolve());
+  // Fichas de cliente pedidas y todavía sin volver, por id: la ficha del
+  // cliente y su Recorrido (que vive adentro) piden la misma al abrirse, y sin
+  // esto salían dos consultas idénticas.
+  const fichasEnVuelo = useRef(new Map<string, Promise<AppData>>());
+
+  // Funde en el snapshot lo que trajo una carga de historial sin pisar filas
+  // que ya estaban (ver patchHistorial en ./historial). Lo usan las dos vías:
+  // la oleada inicial y las ampliaciones.
+  const fundirHistorial = useCallback((traido: Parameters<typeof patchHistorial>[1]) => {
+    const actual = dataRef.current;
+    const next = { ...actual, ...patchHistorial(actual, traido) };
+    dataRef.current = next;
+    setData(next);
+  }, []);
   // Id del perfil cuyos datos ya están cargados en `data`. Se compara contra
   // el perfil logueado para derivar `loading` en el MISMO render en que el
   // login setea perfilActual: con un booleano puesto desde el efecto, entre
@@ -286,6 +341,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     (async () => {
       setLoadingHistorial(true);
+      // Turno nuevo: lo que se amplió en el anterior ya no cuenta (el snapshot
+      // se vuelve a pedir entero), así que el corte vuelve a "nada cargado" y
+      // las tres tablas del historial se vacían — si no, una fila borrada
+      // entre dos turnos se quedaba en pantalla, porque esta carga funde en vez
+      // de reemplazar (ver más abajo).
+      historialDesdeRef.current = undefined;
+      setHistorialDesde(undefined);
+      clientesConHistorialRef.current = new Set();
+      setClientesConHistorial(clientesConHistorialRef.current);
+      const vaciado = { ...dataRef.current, ventas: [], ingresos: [], movimientosContables: [] };
+      dataRef.current = vaciado;
+      setData(vaciado);
       try {
         // Las dos oleadas se piden en paralelo (loadHistorial() se dispara
         // acá, antes de esperar loadCore()) — lo único que cambia es que la
@@ -307,16 +374,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         const historial = await historialPromise;
         if (cancelled) return;
-        const conHistorial = {
-          ...dataRef.current,
-          ...historial,
-          // clientes ya se pintó con visitas/ultimaVisita "tal cual la
-          // columna" (ver loadCore) — recién acá, con `ingresos` disponible,
-          // se corrige contra el historial real (ver recalcularVisitasClientes).
-          clientes: recalcularVisitasClientes(dataRef.current.clientes, historial.ingresos),
-        };
-        dataRef.current = conHistorial;
-        setData(conHistorial);
+        // Se FUNDE y no se reemplaza: apenas loadCore() resuelve la app ya es
+        // usable, así que una pantalla pudo pedir un rango más ancho (Contabilidad
+        // pide todo al abrir) y ese pedido puede volver antes que esta oleada.
+        // Reemplazando, el rango ancho se perdía y la pantalla quedaba mostrando
+        // 30 días como si fueran todos.
+        fundirHistorial(historial);
+        // Desde el 2026-12-01 esta oleada trae solo los últimos
+        // DIAS_HISTORIAL_INICIAL días, así que acá NO se corre
+        // recalcularVisitasClientes: con una ventana parcial contaría solo las
+        // pasadas de ese mes y dejaría a toda la base en "1 visita" (lo que se
+        // ve en la lista de clientes y en sus filtros por pasadas). Se deja el
+        // valor de la columna, que es el que mantiene cada ingreso, y la
+        // corrección se aplica recién cuando hay historial completo (ver
+        // asegurarHistorial).
+        //
+        // El corte solo se mueve si esta oleada aporta algo que no estuviera ya
+        // cubierto, por lo mismo de arriba: nunca se estrecha.
+        const desdeInicial = desdeHaceDias(DIAS_HISTORIAL_INICIAL);
+        if (!historialCubre(historialDesdeRef.current, desdeInicial)) {
+          historialDesdeRef.current = desdeInicial;
+          setHistorialDesde(desdeInicial);
+        }
       } catch (error) {
         // Sesión vencida/inválida: loadCore() tira "Sin sesión". No hay nada
         // que mostrar, así que se avisa igual que una caída de almacenamiento
@@ -331,7 +410,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [perfilId]);
+  }, [perfilId, fundirHistorial]);
 
   // Cubre las dos etapas con el mismo flag que ya consume admin/page.tsx: la
   // carga de perfiles antes del login, y la de AppData justo después.
@@ -550,6 +629,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUi((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const asegurarHistorial = useCallback(
+    (desde: string | null): Promise<void> => {
+      // Se encola detrás de la ampliación anterior y se vuelve a chequear la
+      // cobertura recién ahí: dos pantallas pidiendo a la vez terminan en una
+      // sola consulta cuando la primera ya cubre a la segunda.
+      const tarea = ampliacionEnVuelo.current.then(async () => {
+        if (historialCubre(historialDesdeRef.current, desde)) return;
+        const historial = await loadHistorialRango(desde);
+        fundirHistorial(historial);
+        if (desde === null) {
+          // Con el historial completo sí se puede corregir el contador de
+          // visitas contra la fuente de verdad (ver recalcularVisitasClientes);
+          // con una ventana parcial daría un número menor al real.
+          const actual = dataRef.current;
+          const next = { ...actual, clientes: recalcularVisitasClientes(actual.clientes, actual.ingresos) };
+          dataRef.current = next;
+          setData(next);
+        }
+        historialDesdeRef.current = desde;
+        setHistorialDesde(desde);
+      });
+      // El catch va en la cadena interna, no en lo que se devuelve: si una
+      // ampliación falla (sin señal), la siguiente igual tiene que correr, y
+      // quien llamó se tiene que enterar del error.
+      ampliacionEnVuelo.current = tarea.catch(() => {});
+      return tarea;
+    },
+    [fundirHistorial]
+  );
+
+  const asegurarHistorialCliente = useCallback(
+    (clienteId: string): Promise<AppData> => {
+      if (historialClienteCubierto(historialDesdeRef.current, clientesConHistorialRef.current, clienteId)) {
+        return Promise.resolve(dataRef.current);
+      }
+      const yaPedida = fichasEnVuelo.current.get(clienteId);
+      if (yaPedida) return yaPedida;
+      const tarea = loadHistorialCliente(clienteId)
+        .then((historial) => {
+          fundirHistorial(historial);
+          const conEste = new Set(clientesConHistorialRef.current).add(clienteId);
+          clientesConHistorialRef.current = conEste;
+          setClientesConHistorial(conEste);
+          return dataRef.current;
+        })
+        .finally(() => fichasEnVuelo.current.delete(clienteId));
+      fichasEnVuelo.current.set(clienteId, tarea);
+      return tarea;
+    },
+    [fundirHistorial]
+  );
+
   // Limpia la cookie de sesión en el servidor además de resetear el estado
   // local — sin esto, el login seguía "activo" del lado del servidor (ver
   // @/lib/session) aunque la UI ya mostrara la pantalla de login.
@@ -581,13 +712,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // van aparte porque son estables salvo cambio de perfil: así useAppData()
   // puede tomar `commit`/`patchUi` sin quedar suscrito a `ui`.
   const valorData = useMemo<AppDataContextValue>(
-    () => ({ data, guardando, storageReady, storageChecked, loading, loadingHistorial }),
-    [data, guardando, storageReady, storageChecked, loading, loadingHistorial]
+    () => ({ data, guardando, storageReady, storageChecked, loading, loadingHistorial, historialDesde, clientesConHistorial }),
+    [data, guardando, storageReady, storageChecked, loading, loadingHistorial, historialDesde, clientesConHistorial]
   );
   const valorUi = useMemo<AppUiContextValue>(() => ({ ui }), [ui]);
   const valorAcciones = useMemo<AppAccionesContextValue>(
-    () => ({ commit, aplicarLocal, patchUi, logout }),
-    [commit, aplicarLocal, patchUi, logout]
+    () => ({ commit, aplicarLocal, patchUi, logout, asegurarHistorial, asegurarHistorialCliente }),
+    [commit, aplicarLocal, patchUi, logout, asegurarHistorial, asegurarHistorialCliente]
   );
 
   return (
@@ -636,4 +767,38 @@ export function useApp(): AppContextValue {
   const ui = useContext(AppUiContext);
   if (!datos || !ui) throw new Error("useApp must be used within AppProvider");
   return { ...datos, ...ui, ...useAppAcciones() };
+}
+
+/**
+ * Para una pantalla que mira el historial más atrás de lo que trae el login
+ * (ver DIAS_HISTORIAL_INICIAL): pide el rango al montar —y cada vez que
+ * cambia— y devuelve true mientras `data.ventas`/`ingresos`/
+ * `movimientosContables`/`cupones` todavía no lo cubren.
+ *
+ * `desde` es YYYY-MM-DD, o null para "todo el historial". Devolver el booleano
+ * en vez de manejarlo adentro es a propósito: cada pantalla ya sabe cómo
+ * mostrar que está cargando, y varias no pueden pintar números a medias (un
+ * EERR con medio mes de egresos se lee como un mes bueno).
+ */
+export function useHistorialRango(desde: string | null): boolean {
+  const { historialDesde, asegurarHistorial } = useAppData();
+  useEffect(() => {
+    // Un fallo acá no se propaga: la pantalla se queda en "cargando" y el
+    // aviso de conexión lo da el commit siguiente, igual que hoy.
+    asegurarHistorial(desde).catch((error) => console.error("No se pudo ampliar el historial", error));
+  }, [desde, asegurarHistorial]);
+  return !historialCubre(historialDesde, desde);
+}
+
+/** Lo mismo para la ficha de UN cliente: todas sus ventas e ingresos, sin
+ * recorte de fecha (ver asegurarHistorialCliente). */
+export function useHistorialCliente(clienteId: string | undefined): boolean {
+  const { historialDesde, clientesConHistorial, asegurarHistorialCliente } = useAppData();
+  useEffect(() => {
+    if (!clienteId) return;
+    asegurarHistorialCliente(clienteId).catch((error) =>
+      console.error("No se pudo traer el historial del cliente", error)
+    );
+  }, [clienteId, asegurarHistorialCliente]);
+  return !!clienteId && !historialClienteCubierto(historialDesde, clientesConHistorial, clienteId);
 }

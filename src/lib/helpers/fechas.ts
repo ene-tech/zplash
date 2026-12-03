@@ -119,6 +119,28 @@ export function diaCaja(iso: string): string {
   return ymd(fechaEnSantiago(new Date(iso)));
 }
 
+/**
+ * Días de `ventas`/`ingresos`/`movimientosContables` que trae el login (ver
+ * loadHistorial en @/lib/dataAccess/loadAll). Cubre lo que se usa sin abrir
+ * ningún rango: el día en curso (mesón, "Vendido hoy" del hub, Cierre de Caja
+ * de hoy) y el mes corriente.
+ */
+export const DIAS_HISTORIAL_INICIAL = 30;
+
+/**
+ * Primer día (YYYY-MM-DD, calendario chileno) de una ventana de `dias` hacia
+ * atrás contando hoy.
+ *
+ * Vive acá, y no en el módulo de carga, porque el corte lo tienen que calcular
+ * los dos lados: el server para armar el WHERE, y el navegador para saber
+ * —sin preguntar— hasta dónde llega el historial que recibió (ver
+ * historialDesde en @/context/AppContext). Pasa por diaCaja justamente para
+ * que den el mismo string en Vercel (UTC) y en el celular del mesón.
+ */
+export function desdeHaceDias(dias: number): string {
+  return sumarDias(diaCaja(new Date().toISOString()), -dias);
+}
+
 /** Día de calendario chileno de una fecha ISO, como Date a medianoche local
  * del proceso — la versión "Date" de diaCaja, para comparar/avanzar días sin
  * arrastrar la hora guardada ni la zona del server. `clientes.vencimiento` y

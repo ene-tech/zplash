@@ -18,7 +18,7 @@ import { enviarCorreoTransaccional } from "@/lib/mailing/proveedor";
 import { sesionActual, tieneAlgunModulo, tieneSesionValida } from "@/lib/session";
 import { enviarSms } from "@/lib/sms/enviar";
 import { enviarMensajeTexto } from "@/lib/whatsapp/enviar";
-import type { Cupon } from "@/types";
+import type { Cupon, Ingreso, Venta } from "@/types";
 
 // No hay un módulo "cupones" en la UI: el permiso sale de las pantallas que
 // los emiten y canjean (ver MODULOS_CREAN_CUPONES). Antes bastaba una sesión
@@ -42,6 +42,34 @@ export async function reglaPatentesVigente(codigo: string): Promise<string[] | n
     .where(eq(cupones.codigo, codigo))
     .limit(1);
   return fila ? fila.patentes || [] : null;
+}
+
+/** El cupón de un código, buscado en la base. El mesón solo tiene en memoria
+ * los cupones vivos y los canjeados hace poco (ver loadCore): sin esta
+ * consulta, un código viejo —o uno emitido hace un instante en otra máquina—
+ * se le mostraba al operador como "Código no encontrado". Mismo permiso que
+ * reglaPatentesVigente: son las pantallas que canjean. */
+export async function buscarCuponPorCodigo(codigo: string): Promise<Cupon | null> {
+  if (!(await tieneAlgunModulo(MODULOS_CREAN_CUPONES))) return null;
+  return dataAccess.obtenerCuponPorCodigo(codigo.trim().toUpperCase());
+}
+
+/** Canjes previos del lote para la regla "un cupón por patente" (ver
+ * cuponesUsadosDelLote en @/lib/dataAccess/cupones). */
+export async function cuponesUsadosDelLote(nombreLote: string): Promise<Cupon[]> {
+  if (!(await tieneAlgunModulo(MODULOS_CREAN_CUPONES))) return [];
+  return dataAccess.cuponesUsadosDelLote(nombreLote);
+}
+
+/** Lo que "Consultar código" del mesón necesita de un código: el cupón y
+ * dónde se usó (ver usosDeCodigo en @/lib/dataAccess/loadAll). */
+export async function consultarCodigo(
+  codigo: string
+): Promise<{ cupon: Cupon | null; ventas: Venta[]; ingresos: Ingreso[] }> {
+  if (!(await tieneAlgunModulo(MODULOS_CREAN_CUPONES))) return { cupon: null, ventas: [], ingresos: [] };
+  const limpio = codigo.trim().toUpperCase();
+  const [cupon, usos] = await Promise.all([dataAccess.obtenerCuponPorCodigo(limpio), dataAccess.usosDeCodigo(limpio)]);
+  return { cupon, ...usos };
 }
 
 export async function deleteCupones(ids: string[]): Promise<boolean> {

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, desc, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   alertasMantencion,
@@ -49,7 +49,8 @@ import {
   CATEGORIAS_GASTO_DEFAULT,
   CATEGORIAS_INGRESO_DEFAULT,
   CONFIG_DEFAULT,
-  diaCaja,
+  desdeHaceDias,
+  DIAS_HISTORIAL_INICIAL,
   PERFILES_DEFAULT,
   PLANTILLAS_CORREO_DEFAULT,
   PLANTILLAS_WHATSAPP_DEFAULT,
@@ -57,15 +58,14 @@ import {
   PRECIOS_TAMANO_DEFAULT,
   recalcularVisitasClientes,
   SERVICIOS_DEFAULT,
-  sumarDias,
 } from "@/lib/helpers";
 import type { AppData } from "@/types";
 import { bloqueoAgendaFromRow, citaFromRow, horarioAgendaFromRow } from "./agenda";
 import { cartolaMovimientoFromRow, categoriaGastoFromRow, categoriaIngresoFromRow, movimientoFromRow, reglaConciliacionFromRow } from "./contabilidad";
 import { cierreCajaFromRow } from "./cierre";
-import { clienteFromRow } from "./clientes";
+import { clienteFromRow, getClientesByIds } from "./clientes";
 import { configFromRow } from "./config";
-import { cuponFromRow } from "./cupones";
+import { cuponesDeCliente, cuponFromRow } from "./cupones";
 import { empresaFromRow } from "./empresas";
 import {
   contratoFuncionarioFromRow,
@@ -98,24 +98,53 @@ export type AppDataCore = Omit<AppData, "ventas" | "ingresos" | "movimientosCont
  * pasa, todos los días) y ya pesan varios MB en producción — separadas del
  * resto para que AppContext pueda pintar la primera pantalla sin esperarlas.
  * Ver loadCore/loadHistorial y el diagnóstico de performance 2026-08-10.
+ *
+ * Desde el 2026-12-01 la oleada inicial trae solo DIAS_HISTORIAL_INICIAL días
+ * (ver loadHistorial): las pantallas que necesitan más atrás piden su rango
+ * con loadHistorialRango, y la ficha de un cliente puntual con
+ * loadHistorialCliente. Por eso `cupones` también viaja acá: un rango viejo
+ * de ventas necesita los cupones de esas fechas para el desglose
+ * precio/descuento (ver desgloseVenta), y loadCore solo trae los vivos.
  */
 export type AppDataHistorial = Pick<AppData, "ventas" | "ingresos" | "movimientosContables">;
+
+/** Lo que devuelve loadHistorialRango: el historial del rango pedido más los
+ * cupones de esas fechas (ver AppDataHistorial). */
+export type AppDataHistorialRango = AppDataHistorial & Pick<AppData, "cupones">;
+
+/** Días hacia atrás de cupones YA USADOS que trae loadCore. Un cupón usado
+ * solo se sigue necesitando en memoria para explicar el descuento de un
+ * ingreso/venta reciente (ver desgloseVenta/motivoDescuento), así que alcanza
+ * con que cubra DIAS_HISTORIAL_INICIAL con holgura. El 63% de la tabla son
+ * cupones vencidos sin usar: nadie los mira desde el panel. */
+const DIAS_CUPONES_USADOS = 90;
+
+/** Los cupones que el panel necesita tener en memoria: los que todavía se
+ * pueden canjear/aplicar (vivos sin usar) y los usados hace poco, que son los
+ * que explican el descuento de un ingreso o venta del historial inicial. */
+function cuponesEnMemoriaWhere() {
+  return or(
+    and(eq(cupones.usado, false), sql`${cupones.fechaCaducidad} > now()`),
+    gte(cupones.fechaUso, desdeHaceDias(DIAS_CUPONES_USADOS))
+  );
+}
 
 /**
  * Todo lo que una pantalla necesita para pintar, salvo el historial pesado
  * (ver AppDataHistorial): clientes, catálogos, config, inventario, agenda,
- * etc. Es la oleada "rápida" — hoy ronda ~800kB contra los ~4-5MB de traer
- * todo junto (ver loadAll más abajo, que sigue existiendo por si algún
- * caller server-to-server futuro necesita todo de una vez).
+ * etc. Es la oleada "rápida".
  *
- * `clientes` sale acá con visitas/ultimaVisita "tal cual están en la
- * columna", sin corregir contra `ingresos` (que todavía no se cargó) — ver
- * recalcularVisitasClientes en @/lib/helpers/clientes, que AppContext vuelve
- * a aplicar apenas loadHistorial() resuelve.
+ * `clientes` sale acá con visitas/ultimaVisita tal cual están en la columna,
+ * que es el valor que mantiene cada ingreso al registrarse. NO se corrigen
+ * contra `ingresos`: desde que la oleada pesada trae solo
+ * DIAS_HISTORIAL_INICIAL días, recalcularlos contra esa ventana daría un
+ * número menor al real (ver recalcularVisitasClientes en
+ * @/lib/helpers/clientes). AppContext sí los corrige cuando una pantalla pide
+ * el historial completo, que es el único momento en que se puede.
  */
 export async function loadCore(): Promise<AppDataCore> {
   const db = getDb();
-  const desdeFuncionario = sumarDias(diaCaja(new Date().toISOString()), -90);
+  const desdeFuncionario = desdeHaceDias(90);
   const [
     clientesRows,
     perfilesRows,
@@ -168,7 +197,12 @@ export async function loadCore(): Promise<AppDataCore> {
     safe(db.select({ id: perfiles.id, nombre: perfiles.nombre, modulos: perfiles.modulos, icono: perfiles.icono }).from(perfiles)),
     safe(db.select().from(precios)),
     safe(db.select().from(preciosTamano)),
-    safe(db.select().from(cupones).orderBy(desc(cupones.creadoEn))),
+    // Solo los que se pueden usar hoy + los usados hace poco (ver
+    // cuponesEnMemoriaWhere): la tabla entera son 21k filas / 14,4 MB, de las
+    // que el 63% son cupones vencidos sin usar que ninguna pantalla mira.
+    // Quien necesita los viejos (Estadísticas, un rango de Ingresos) los pide
+    // con loadHistorialRango.
+    safe(db.select().from(cupones).where(cuponesEnMemoriaWhere()).orderBy(desc(cupones.creadoEn))),
     safe(db.select().from(categoriasGasto).orderBy(asc(categoriasGasto.nombre))),
     safe(db.select().from(categoriasIngreso).orderBy(asc(categoriasIngreso.nombre))),
     safe(db.select().from(categoriasProducto).orderBy(asc(categoriasProducto.nombre))),
@@ -272,13 +306,29 @@ export async function loadCore(): Promise<AppDataCore> {
   });
 }
 
-/** La oleada "pesada" — ver AppDataHistorial. Se dispara en paralelo con loadCore(), no después. */
+/**
+ * La oleada "pesada" — ver AppDataHistorial. Se dispara en paralelo con
+ * loadCore(), no después, y trae solo los últimos DIAS_HISTORIAL_INICIAL días:
+ * enteras pesaban 23,4 MB (ventas 10,1 + movimientos 7,6 + ingresos 5,7) y lo
+ * único que necesita el panel recién abierto es el día/mes en curso.
+ */
 export async function loadHistorial(): Promise<AppDataHistorial> {
+  return loadHistorialDesde(desdeHaceDias(DIAS_HISTORIAL_INICIAL));
+}
+
+/** `desde` = null trae todo el historial. */
+async function loadHistorialDesde(desde: string | null): Promise<AppDataHistorial> {
   const db = getDb();
   const [ingresosRows, ventasRows, movimientosRows] = await Promise.all([
-    safe(db.select().from(ingresos).orderBy(desc(ingresos.fecha))),
-    safe(db.select().from(ventas).orderBy(desc(ventas.fecha))),
-    safe(db.select().from(movimientosContables).orderBy(desc(movimientosContables.fecha))),
+    safe(db.select().from(ingresos).where(desde ? gte(ingresos.fecha, desde) : undefined).orderBy(desc(ingresos.fecha))),
+    safe(db.select().from(ventas).where(desde ? gte(ventas.fecha, desde) : undefined).orderBy(desc(ventas.fecha))),
+    safe(
+      db
+        .select()
+        .from(movimientosContables)
+        .where(desde ? gte(movimientosContables.fecha, desde) : undefined)
+        .orderBy(desc(movimientosContables.fecha))
+    ),
   ]);
 
   return sinClavesVacias({
@@ -289,13 +339,92 @@ export async function loadHistorial(): Promise<AppDataHistorial> {
 }
 
 /**
+ * El historial desde `desde` (null = desde siempre) para las pantallas que
+ * miran más atrás que el login: Contabilidad, EERR, Estadísticas, el filtro de
+ * fechas del historial de Ingresos, el Cierre de Caja de un día pasado.
+ *
+ * Trae además los cupones de esa ventana, que el historial inicial no tiene:
+ * sin ellos una venta vieja con descuento se pinta sin el precio de lista ni
+ * el motivo (ver desgloseVenta / motivoDescuento), y Estadísticas no podría
+ * contar tickets ni referidos del período. Se consideran "de la ventana" los
+ * emitidos, usados o vigentes dentro de ella — cualquier cupón que una venta o
+ * un ingreso de esas fechas pueda nombrar.
+ */
+export async function loadHistorialRango(desde: string | null): Promise<AppDataHistorialRango> {
+  const db = getDb();
+  const [historial, cuponesRows] = await Promise.all([
+    loadHistorialDesde(desde),
+    safe(
+      db
+        .select()
+        .from(cupones)
+        .where(
+          desde
+            ? or(gte(cupones.creadoEn, desde), gte(cupones.fechaUso, desde), gte(cupones.fechaCaducidad, desde))
+            : undefined
+        )
+        .orderBy(desc(cupones.creadoEn))
+    ),
+  ]);
+  return sinClavesVacias({ ...historial, cupones: cuponesRows.map(cuponFromRow) });
+}
+
+/** Lo que devuelve loadHistorialCliente. */
+export type AppDataHistorialCliente = Pick<AppData, "ventas" | "ingresos" | "cupones">;
+
+/**
+ * Todas las ventas, ingresos y cupones de UN cliente, sin recorte de fecha.
+ * Las decisiones que el mesón y la ficha toman sobre un cliente miran su
+ * historial completo —pases gastados en el ciclo, ofertas de plan, visitas
+ * desde que contrató, tickets que se le vencieron, amigos que usaron su código—
+ * y equivocarse ahí regala o cobra un lavado, así que no se resuelven con la
+ * ventana de DIAS_HISTORIAL_INICIAL. Mismo criterio y mismo tamaño de consulta
+ * que calcularOfertasPlanDeCliente (ver ./ofertasPlan).
+ */
+export async function loadHistorialCliente(clienteId: string): Promise<AppDataHistorialCliente> {
+  const db = getDb();
+  const [cliente] = await getClientesByIds([clienteId]);
+  const [ventasRows, ingresosRows, cuponesCliente] = await Promise.all([
+    safe(db.select().from(ventas).where(inArray(ventas.clienteId, [clienteId])).orderBy(desc(ventas.fecha))),
+    safe(db.select().from(ingresos).where(inArray(ingresos.clienteId, [clienteId])).orderBy(desc(ingresos.fecha))),
+    cliente ? cuponesDeCliente(cliente).catch(() => []) : Promise.resolve([]),
+  ]);
+  return sinClavesVacias({
+    ventas: ventasRows.map(ventaFromRow),
+    ingresos: ingresosRows.map(ingresoFromRow),
+    cupones: cuponesCliente,
+  });
+}
+
+/**
+ * Dónde se usó un código: las ventas y los ingresos que lo llevan anotado, sin
+ * recorte de fecha. Lo pide "Consultar código" del mesón, que atiende al
+ * cliente que llega diciendo "me llegó un descuento" y necesita saber si
+ * sigue disponible o cuándo y con qué patente se usó.
+ *
+ * Es una consulta por código y no un filtro en memoria justamente porque el
+ * mesón corre en celulares con señal mala: traerle el historial completo para
+ * buscar dos filas era el peor intercambio de toda la app.
+ */
+export async function usosDeCodigo(codigo: string): Promise<Pick<AppData, "ventas" | "ingresos">> {
+  const db = getDb();
+  const [ventasRows, ingresosRows] = await Promise.all([
+    safe(db.select().from(ventas).where(eq(ventas.cuponCodigo, codigo)).orderBy(desc(ventas.fecha))),
+    safe(db.select().from(ingresos).where(eq(ingresos.cuponCodigo, codigo)).orderBy(desc(ingresos.fecha))),
+  ]);
+  return sinClavesVacias({ ventas: ventasRows.map(ventaFromRow), ingresos: ingresosRows.map(ingresoFromRow) });
+}
+
+/**
  * Todo AppData de una sola vez, con `clientes.visitas/ultimaVisita` ya
  * corregidos (ver recalcularVisitasClientes). AppContext ya no la usa (carga
  * loadCore()/loadHistorial() por separado, ver ese archivo) — queda para
  * algún caller server-to-server que sí necesite el snapshot completo de una.
  */
 export async function loadAll(): Promise<AppData> {
-  const [core, historial] = await Promise.all([loadCore(), loadHistorial()]);
+  // loadHistorialRango(null) y no loadHistorial(): acá sí se promete el
+  // snapshot completo, y loadHistorial() recorta a DIAS_HISTORIAL_INICIAL.
+  const [core, historial] = await Promise.all([loadCore(), loadHistorialRango(null)]);
   return {
     ...core,
     ...historial,
