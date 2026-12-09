@@ -12,12 +12,13 @@ import ContabilidadConfigTab from "@/components/tabs/ContabilidadConfigTab";
 import ConciliacionBancariaTab from "@/components/tabs/ConciliacionBancariaTab";
 import ProveedoresTab from "@/components/tabs/ProveedoresTab";
 import type { Modulo } from "@/types";
-import { ArrowDownCircle, Receipt, ArrowUpCircle, Banknote, HandCoins, Wallet, Landmark, FileBarChart, Settings, Truck, FileText, Building2, FileInput, type LucideIcon } from "lucide-react";
+import { ArrowDownCircle, Receipt, ArrowUpCircle, Banknote, HandCoins, Wallet, Landmark, FileBarChart, Settings, Truck, FileText, Building2, FileInput, BookOpen, type LucideIcon } from "lucide-react";
 
 // Accesos a las mismas pestañas de Admin, para no salir de Contabilidad.
 const FacturasTab = dynamic(() => import("@/components/tabs/FacturasTab"));
 const EmpresasTab = dynamic(() => import("@/components/tabs/EmpresasTab"));
 const FacturasCompraTab = dynamic(() => import("@/components/tabs/FacturasCompraTab"));
+const LibroDiarioTab = dynamic(() => import("@/components/tabs/LibroDiarioTab"));
 
 // modulo: si la pestaña pide un módulo aparte de "contabilidad" (Facturas y
 // Empresas van con el de Empresas, igual que en AdminView).
@@ -29,6 +30,7 @@ const TABS: { id: string; label: string; icon: LucideIcon; modulo?: Modulo }[] =
   { id: "cuenta_por_pagar", label: "Cuentas por Pagar", icon: Wallet },
   { id: "conciliacion", label: "Conciliación Bancaria", icon: Landmark },
   { id: "proveedores", label: "Proveedores", icon: Truck },
+  { id: "libro_diario", label: "Libro Diario", icon: BookOpen },
   { id: "eerr", label: "EERR", icon: FileBarChart },
   { id: "flujo_caja", label: "Flujo de Caja", icon: Banknote },
   { id: "facturas", label: "Facturas", icon: FileText, modulo: "empresas_facturacion" },
@@ -88,6 +90,8 @@ export default function ContabilidadView() {
               <ContabilidadConfigTab />
             ) : tabActual.id === "proveedores" ? (
               <ProveedoresTab />
+            ) : tabActual.id === "libro_diario" ? (
+              <LibroDiarioTab />
             ) : tabActual.id === "eerr" ? (
               <EERRTab />
             ) : tabActual.id === "flujo_caja" ? (
