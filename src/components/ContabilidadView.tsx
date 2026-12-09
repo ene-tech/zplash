@@ -12,19 +12,21 @@ import ContabilidadConfigTab from "@/components/tabs/ContabilidadConfigTab";
 import ConciliacionBancariaTab from "@/components/tabs/ConciliacionBancariaTab";
 import ProveedoresTab from "@/components/tabs/ProveedoresTab";
 import type { Modulo } from "@/types";
-import { ArrowDownCircle, Receipt, ArrowUpCircle, Banknote, HandCoins, Wallet, Landmark, FileBarChart, Settings, Truck, FileText, Building2, FileInput, BookOpen, type LucideIcon } from "lucide-react";
+import { ArrowDownCircle, Receipt, ArrowUpCircle, Banknote, HandCoins, Wallet, Landmark, FileBarChart, Settings, Truck, FileText, Building2, FileInput, BookOpen, PiggyBank, type LucideIcon } from "lucide-react";
 
 // Accesos a las mismas pestañas de Admin, para no salir de Contabilidad.
 const FacturasTab = dynamic(() => import("@/components/tabs/FacturasTab"));
 const EmpresasTab = dynamic(() => import("@/components/tabs/EmpresasTab"));
 const FacturasCompraTab = dynamic(() => import("@/components/tabs/FacturasCompraTab"));
 const LibroDiarioTab = dynamic(() => import("@/components/tabs/LibroDiarioTab"));
+const CajaChicaTab = dynamic(() => import("@/components/tabs/CajaChicaTab"));
 
 // modulo: si la pestaña pide un módulo aparte de "contabilidad" (Facturas y
 // Empresas van con el de Empresas, igual que en AdminView).
 const TABS: { id: string; label: string; icon: LucideIcon; modulo?: Modulo }[] = [
   { id: "egreso", label: "Egresos / Gastos", icon: ArrowDownCircle },
   { id: "rendiciones", label: "Rendiciones", icon: Receipt },
+  { id: "caja_chica", label: "Caja chica", icon: PiggyBank },
   { id: "ingreso", label: "Ingresos fuera de la operación", icon: ArrowUpCircle },
   { id: "cuenta_por_cobrar", label: "Cuentas por Cobrar", icon: HandCoins },
   { id: "cuenta_por_pagar", label: "Cuentas por Pagar", icon: Wallet },
@@ -90,6 +92,8 @@ export default function ContabilidadView() {
               <ContabilidadConfigTab />
             ) : tabActual.id === "proveedores" ? (
               <ProveedoresTab />
+            ) : tabActual.id === "caja_chica" ? (
+              <CajaChicaTab />
             ) : tabActual.id === "libro_diario" ? (
               <LibroDiarioTab />
             ) : tabActual.id === "eerr" ? (

@@ -14,6 +14,8 @@ import type { useMovimientosContablesList } from "./useMovimientosContablesList"
 const ESTADO_EGRESO_LABEL: Record<string, string> = {
   pagado_cc: "Pagado desde CC",
   pagado_efectivo: "Pagado en Efectivo",
+  pagado_fondo_rendir: "Pagado con fondo por rendir",
+  pagado_caja_chica: "Pagado con caja chica",
   x_rendir: "X Rendir",
   pendiente_pago: "Pendiente de Pago",
 };
@@ -21,6 +23,8 @@ const ESTADO_EGRESO_LABEL: Record<string, string> = {
 const ESTADO_EGRESO_CLASE: Record<string, "ok" | "warn" | "bad"> = {
   pagado_cc: "ok",
   pagado_efectivo: "ok",
+  pagado_fondo_rendir: "ok",
+  pagado_caja_chica: "ok",
   x_rendir: "warn",
   pendiente_pago: "bad",
 };
@@ -38,6 +42,11 @@ function SelectorEstadoEgreso({ m, onChange, className }: { m: MovimientoContabl
       <SelectContent>
         <SelectItem value="pagado_cc">Pagado desde CC</SelectItem>
         <SelectItem value="pagado_efectivo">Pagado en Efectivo</SelectItem>
+        {/* Solo se asignan desde Facturas de compra (la caja chica lleva su
+            caja ligada a la factura): acá aparecen solo para mostrarlos. */}
+        {(m.estado === "pagado_fondo_rendir" || m.estado === "pagado_caja_chica") && (
+          <SelectItem value={m.estado}>{ESTADO_EGRESO_LABEL[m.estado]}</SelectItem>
+        )}
         <SelectItem value="x_rendir">X Rendir</SelectItem>
         <SelectItem value="pendiente_pago">Pendiente de Pago</SelectItem>
       </SelectContent>

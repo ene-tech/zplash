@@ -201,9 +201,15 @@ export function parsearDtes(xml: string): DteParseado[] {
  * de crédito va en negativo. Queda "pendiente_pago" hasta que se pague. */
 /** Cómo se pagó una factura al contabilizarla: queda como estado del egreso.
  * "Por pagar a JNF" es una rendición (la pagó él y se le devuelve), así que
- * aparece en Cuentas por Pagar → X Rendir. */
+ * aparece en Cuentas por Pagar → X Rendir. "Fondo por rendir" y "Caja
+ * chica" se pagaron con plata que ya había salido de la empresa (el fondo
+ * entregado), así que cuentan como pagados; la caja chica además pide elegir
+ * cuál (queda en documentos_compra.caja_chica_id). */
 export const FORMAS_PAGO_COMPRA = [
   { value: "pagado_cc", label: "Cuenta corriente Santander" },
+  { value: "pagado_efectivo", label: "Caja (efectivo)" },
+  { value: "pagado_fondo_rendir", label: "Fondo por rendir" },
+  { value: "pagado_caja_chica", label: "Caja chica" },
   { value: "x_rendir", label: "Por pagar a JNF" },
 ] as const;
 export type FormaPagoCompra =

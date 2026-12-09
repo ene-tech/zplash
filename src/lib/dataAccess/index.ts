@@ -20,6 +20,7 @@ import "server-only";
 
 export * from "./agenda";
 export * from "./auditoria";
+export * from "./cajaChica";
 export * from "./buzon";
 export * from "./cierre";
 export * from "./clientes";

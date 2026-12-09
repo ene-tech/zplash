@@ -55,6 +55,8 @@ export async function clasificarFacturaCompra(
   clasificacion: "gasto" | "activo",
   categoria: string,
   movimientoContableId: string | null,
+  /** Solo si el egreso se pagó con una caja chica. */
+  cajaChicaId: string | null = null,
 ): Promise<{ ok: boolean; error?: string }> {
   const sesion = await sesionActual();
   if (!sesion || !sesion.modulos.includes("contabilidad"))
@@ -70,14 +72,25 @@ export async function clasificarFacturaCompra(
     return { ok: false, error: "Falta el egreso" };
   if (clasificacion !== "gasto" && clasificacion !== "activo")
     return { ok: false, error: "Clasificación inválida" };
+  const cajaId =
+    clasificacion === "gasto" && cajaChicaId ? String(cajaChicaId) : null;
   const doc = await dataAccess.obtenerDocumentoCompra(String(id));
   if (!doc) return { ok: false, error: "No existe el documento" };
+  if (cajaId) {
+    const caja = await dataAccess.obtenerCajaChica(cajaId);
+    if (!caja) return { ok: false, error: "No existe esa caja chica" };
+    // Una caja cerrada no recibe gastos nuevos; sí conserva los que ya tenía
+    // si se reclasifica la misma factura.
+    if (!caja.activa && caja.id !== doc.cajaChicaId)
+      return { ok: false, error: "Esa caja chica está cerrada" };
+  }
   const ok = await dataAccess.actualizarClasificacionCompra(doc.id, {
     estado: "contabilizado",
     clasificacion,
     categoria: cat,
     movimientoContableId:
       clasificacion === "gasto" ? movimientoContableId : null,
+    cajaChicaId: cajaId,
     clasificadoPor: sesion.nombre,
   });
   return ok ? { ok } : { ok, error: "No se pudo guardar" };
@@ -108,6 +121,7 @@ export async function marcarFacturaCompra(
     clasificacion: null,
     categoria: null,
     movimientoContableId: null,
+    cajaChicaId: null,
     clasificadoPor: null,
   });
   return ok ? { ok } : { ok, error: "No se pudo guardar" };

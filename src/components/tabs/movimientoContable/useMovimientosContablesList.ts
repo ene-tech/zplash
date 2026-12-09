@@ -27,7 +27,7 @@ export function useMovimientosContablesList(tipo: MovimientoContable["tipo"]) {
 
   const total = items.reduce((s, m) => s + m.monto, 0);
   const totalPagado = items
-    .filter((m) => (tipo === "egreso" ? m.estado === "pagado_cc" || m.estado === "pagado_efectivo" : m.estado === "pagado"))
+    .filter((m) => (tipo === "egreso" ? esEstadoPagadoEgreso(m.estado) : m.estado === "pagado"))
     .reduce((s, m) => s + m.monto, 0);
   const totalXRendir = items.filter((m) => m.estado === "x_rendir").reduce((s, m) => s + m.monto, 0);
   const totalPendiente = items

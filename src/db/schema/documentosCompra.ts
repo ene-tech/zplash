@@ -1,6 +1,7 @@
 import { index, jsonb, numeric, pgTable, text } from "drizzle-orm/pg-core";
 import { timestamptz } from "./shared";
 import { movimientosContables } from "./contabilidad";
+import { cajasChicas } from "./cajaChica";
 
 // Documento tributario electrónico que un proveedor le emitió a Zplash y que
 // llegó como XML a facturascompra@zplash.cl (correo de intercambio del SII).
@@ -45,6 +46,10 @@ export const documentosCompra = pgTable(
       () => movimientosContables.id,
       { onDelete: "set null" },
     ),
+    // Solo cuando se pagó con una caja chica (egreso "pagado_caja_chica").
+    cajaChicaId: text("caja_chica_id").references(() => cajasChicas.id, {
+      onDelete: "set null",
+    }),
     clasificadoEn: timestamptz("clasificado_en"),
     clasificadoPor: text("clasificado_por"),
   },

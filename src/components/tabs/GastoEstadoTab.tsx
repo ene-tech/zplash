@@ -14,6 +14,8 @@ import { Trash2, Receipt } from "lucide-react";
 const ESTADO_LABEL: Record<string, string> = {
   pagado_cc: "Pagado desde CC",
   pagado_efectivo: "Pagado en Efectivo",
+  pagado_fondo_rendir: "Pagado con fondo por rendir",
+  pagado_caja_chica: "Pagado con caja chica",
   x_rendir: "X Rendir",
   pendiente_pago: "Pendiente de Pago",
 };

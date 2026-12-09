@@ -22,7 +22,17 @@ export interface MovimientoContable {
   // propósito de Venta.estadoPago: no se unifican porque describen cosas
   // distintas (aquí no existe un equivalente a "abono50", allá no existe
   // "x_rendir"/"pagado_cc"). Ver evaluación en supabase/schema.sql.
-  estado: "pagado" | "pendiente" | "pagado_cc" | "pagado_efectivo" | "x_rendir" | "pendiente_pago";
+  // "pagado_fondo_rendir" y "pagado_caja_chica" salen de Facturas de compra
+  // (la plata ya había salido al entregar el fondo): cuentan como pagados.
+  estado:
+    | "pagado"
+    | "pendiente"
+    | "pagado_cc"
+    | "pagado_efectivo"
+    | "pagado_fondo_rendir"
+    | "pagado_caja_chica"
+    | "x_rendir"
+    | "pendiente_pago";
   // Solo aplica a tipo "ingreso" con estado "pagado": Cuentas por Cobrar
   // (ver CuentasPorCobrarTab) se deriva de los ingresos con estado
   // "pendiente", así que ahí siempre queda undefined hasta que se cobran.
@@ -124,6 +134,19 @@ export interface DocumentoCompra {
   clasificacion?: "gasto" | "activo";
   categoria?: string;
   movimientoContableId?: string;
+  cajaChicaId?: string;
   clasificadoEn?: string;
   clasificadoPor?: string;
+}
+
+// Fondo fijo en efectivo asignado a una persona (ver cajas_chicas en
+// @/db/schema y Contabilidad → Caja chica).
+export interface CajaChica {
+  id: string;
+  nombre: string;
+  responsable: string;
+  montoFondo: number;
+  activa: boolean;
+  creadoEn: string;
+  creadoPor?: string;
 }

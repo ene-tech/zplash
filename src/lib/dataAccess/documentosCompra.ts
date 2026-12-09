@@ -38,6 +38,7 @@ function documentoCompraFromRow(r: Omit<Fila, "xml">): DocumentoCompra {
       undefined) as DocumentoCompra["clasificacion"],
     categoria: r.categoria ?? undefined,
     movimientoContableId: r.movimientoContableId ?? undefined,
+    cajaChicaId: r.cajaChicaId ?? undefined,
     clasificadoEn: r.clasificadoEn ?? undefined,
     clasificadoPor: r.clasificadoPor ?? undefined,
   };
@@ -105,6 +106,7 @@ export async function actualizarClasificacionCompra(
     clasificacion: DocumentoCompra["clasificacion"] | null;
     categoria: string | null;
     movimientoContableId: string | null;
+    cajaChicaId: string | null;
     clasificadoPor: string | null;
   },
 ): Promise<boolean> {

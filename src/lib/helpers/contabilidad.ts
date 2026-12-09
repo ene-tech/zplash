@@ -206,7 +206,12 @@ export function movimientoContableDeReembolso(
 }
 
 export function esEstadoPagadoEgreso(estado: string): boolean {
-  return estado === "pagado_cc" || estado === "pagado_efectivo";
+  return (
+    estado === "pagado_cc" ||
+    estado === "pagado_efectivo" ||
+    estado === "pagado_fondo_rendir" ||
+    estado === "pagado_caja_chica"
+  );
 }
 
 /** Variación porcentual del primer al último periodo de una serie del EERR,

@@ -17,10 +17,12 @@ const ESTADO_LABEL: Record<string, string> = {
   pendiente: "Pendiente",
   pagado_cc: "Pagado desde CC",
   pagado_efectivo: "Pagado en Efectivo",
+  pagado_fondo_rendir: "Pagado con fondo por rendir",
+  pagado_caja_chica: "Pagado con caja chica",
   x_rendir: "X Rendir",
   pendiente_pago: "Pendiente de Pago",
 };
-const ESTADO_OK = new Set(["pagado", "pagado_cc", "pagado_efectivo"]);
+const ESTADO_OK = new Set(["pagado", "pagado_cc", "pagado_efectivo", "pagado_fondo_rendir", "pagado_caja_chica"]);
 
 // Cuántas filas se pintan de una vez: un mes trae una fila por venta.
 const PAGINA = 300;

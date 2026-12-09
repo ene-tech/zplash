@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import {
   clasificarFacturaCompra,
+  listarCajasChicas,
   listarFacturasCompra,
   marcarFacturaCompra,
   pdfFacturaCompra,
@@ -43,7 +44,7 @@ import {
 import { Button } from "@/components/ui/button";
 import SelectFab, { type OpcionSelect } from "@/components/tabs/fabricacion/SelectFab";
 import { FileDown, Inbox, RefreshCw } from "lucide-react";
-import type { DocumentoCompra } from "@/types";
+import type { CajaChica, DocumentoCompra } from "@/types";
 
 // Documentos tributarios que los proveedores mandan a facturascompra@zplash.cl
 // (ver @/lib/comprasRecepcion). Cada uno se clasifica como gasto —crea el
@@ -120,6 +121,8 @@ export default function FacturasCompraTab() {
   const [filtro, setFiltro] = useState<Filtro>("pendiente");
   const [eleccion, setEleccion] = useState<Record<string, string>>({});
   const [pagoElegido, setPagoElegido] = useState<Record<string, string>>({});
+  const [cajaElegida, setCajaElegida] = useState<Record<string, string>>({});
+  const [cajas, setCajas] = useState<CajaChica[]>([]);
   const [editando, setEditando] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -137,6 +140,9 @@ export default function FacturasCompraTab() {
       if (!vigente) return;
       setErrorCarga(!lista);
       setDocs(lista || []);
+    });
+    listarCajasChicas().then((lista) => {
+      if (vigente) setCajas(lista || []);
     });
     return () => {
       vigente = false;
@@ -249,11 +255,24 @@ export default function FacturasCompraTab() {
       ? data.movimientosContables.find((m) => m.id === d.movimientoContableId)
       : egresoExistente(d, data.movimientosContables);
 
+  const nombreCaja = (id: string | undefined) => {
+    const c = cajas.find((x) => x.id === id);
+    return c ? `${c.nombre} (${c.responsable})` : undefined;
+  };
+  // Se ofrecen las activas, más la que ya tiene la factura aunque se haya
+  // cerrado después (para que se vea y se pueda conservar al reclasificar).
+  const opcionesCaja = (d: DocumentoCompra): OpcionSelect[] =>
+    cajas
+      .filter((c) => c.activa || c.id === d.cajaChicaId)
+      .map((c) => ({ value: c.id, label: `${c.nombre} (${c.responsable})` }));
+
   const contabilizar = async (
     d: DocumentoCompra,
     valor: string,
     /** null = el usuario no eligió: el egreso existente conserva su estado. */
     pago: FormaPagoCompra | null,
+    /** Caja chica con que se pagó (solo con estado "pagado_caja_chica"). */
+    cajaChicaId: string | null,
   ) => {
     const [tipo, ...resto] = valor.split(":");
     const categoria = resto.join(":");
@@ -331,6 +350,7 @@ export default function FacturasCompraTab() {
         clasificacion,
         categoria,
         movimientoId,
+        clasificacion === "gasto" ? cajaChicaId : null,
       );
       if (!r.ok) {
         // El egreso recién creado queda sin documento que lo respalde: se
@@ -348,6 +368,8 @@ export default function FacturasCompraTab() {
         clasificacion,
         categoria,
         movimientoContableId: movimientoId ?? undefined,
+        cajaChicaId:
+          (clasificacion === "gasto" && cajaChicaId) || undefined,
         clasificadoEn: ahora,
         clasificadoPor: usuario,
       });
@@ -370,6 +392,7 @@ export default function FacturasCompraTab() {
         clasificacion: undefined,
         categoria: undefined,
         movimientoContableId: undefined,
+        cajaChicaId: undefined,
         clasificadoEn: undefined,
         clasificadoPor: undefined,
       });
@@ -397,6 +420,12 @@ export default function FacturasCompraTab() {
       esGasto &&
       !pagoElegidoValido &&
       (!previo || previo.estado === "pendiente_pago");
+    // Pagada con caja chica: hay que decir cuál. Por defecto, la que ya tenía.
+    const conCajaChica = esGasto && pago === "pagado_caja_chica";
+    const cajaPropuesta = cajaElegida[d.id] ?? d.cajaChicaId ?? "";
+    const caja = opcionesCaja(d).some((o) => o.value === cajaPropuesta)
+      ? cajaPropuesta
+      : "";
     const bloqueado = ocupado === d.id || guardando;
     return (
       <span
@@ -425,11 +454,32 @@ export default function FacturasCompraTab() {
             className="w-[220px]"
           />
         )}
+        {conCajaChica && (
+          <SelectFab
+            value={caja}
+            onChange={(v) => setCajaElegida((p) => ({ ...p, [d.id]: v }))}
+            opciones={opcionesCaja(d)}
+            placeholder={
+              opcionesCaja(d).length
+                ? "¿Qué caja chica?"
+                : "No hay cajas chicas: créala en Caja chica"
+            }
+            disabled={bloqueado}
+            className="w-[220px]"
+          />
+        )}
         <Button
           size="sm"
-          disabled={!valor || pagoPendiente || bloqueado}
+          disabled={
+            !valor || pagoPendiente || (conCajaChica && !caja) || bloqueado
+          }
           onClick={() =>
-            contabilizar(d, valor, esGasto ? pagoElegidoValido : null)
+            contabilizar(
+              d,
+              valor,
+              esGasto ? pagoElegidoValido : null,
+              conCajaChica ? caja : null,
+            )
           }
         >
           {ocupado === d.id ? "Guardando…" : "Contabilizar"}
@@ -490,6 +540,9 @@ export default function FacturasCompraTab() {
             <span className="text-xs text-muted-foreground">
               {" · "}
               {etiquetaPago(egresoDe(d)?.estado)}
+              {egresoDe(d)?.estado === "pagado_caja_chica" &&
+                nombreCaja(d.cajaChicaId) &&
+                ` · ${nombreCaja(d.cajaChicaId)}`}
             </span>
           )}
         </span>
