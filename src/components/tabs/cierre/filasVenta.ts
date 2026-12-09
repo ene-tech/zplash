@@ -65,17 +65,29 @@ export function calcularFilasVentaCierre(
   );
   const ventasPeriodoBase = ventasPeriodo.filter((v) => !esVentaNuevaWeb(v.creadoPor));
 
-  const ventasPorTipo = PRODUCTOS_CIERRE.map((p) => {
+  const fila = (p: { tipo: string; label: string; grupo: GrupoCierre }, items: Venta[]) => ({
+    ...p,
+    // Un ticket del POS puede llevar varias unidades del mismo producto:
+    // se cuentan unidades, igual que en servicios adicionales y venta web.
+    // Las demás filas tienen cantidadItems = 1 y no cambian.
+    cantidad: items.reduce((s, v) => s + (v.cantidadItems ?? 1), 0),
+    monto: items.reduce((s, v) => s + (v.precio || 0), 0),
+    items,
+  });
+  const ventasPorTipo = PRODUCTOS_CIERRE.flatMap((p) => {
     const items = ventasPeriodoBase.filter((v) => v.tipo === p.tipo && !esNuevoClienteAdmin(v));
-    return {
-      ...p,
-      // Un ticket del POS puede llevar varias unidades del mismo producto:
-      // se cuentan unidades, igual que en servicios adicionales y venta web.
-      // Las demás filas tienen cantidadItems = 1 y no cambian.
-      cantidad: items.reduce((s, v) => s + (v.cantidadItems ?? 1), 0),
-      monto: items.reduce((s, v) => s + (v.precio || 0), 0),
-      items,
-    };
+    if (p.tipo !== "Lavado único") return [fila(p, items)];
+    // El Lavado Tunel del mesón se abre según lo cobrado: precio completo,
+    // con el descuento de $2.000 ($7.990) y el resto (Vuelve $6.990, lluvia,
+    // precio editado, etc.). Las tres suman lo mismo que la fila única de antes.
+    const completo = items.filter((v) => v.precio === 9990);
+    const conDescuento2000 = items.filter((v) => v.precio === 7990);
+    const otro = items.filter((v) => v.precio !== 9990 && v.precio !== 7990);
+    return [
+      fila({ ...p, tipo: "lavado-unico-completo", label: `${p.label} — completo $9.990` }, completo),
+      fila({ ...p, tipo: "lavado-unico-dscto-2000", label: `${p.label} — con descuento $2.000 ($7.990)` }, conDescuento2000),
+      fila({ ...p, tipo: "lavado-unico-otro", label: `${p.label} — otro precio` }, otro),
+    ];
   });
 
   // La fila de servicios adicionales dentro de "Detalle de venta" usa la base
