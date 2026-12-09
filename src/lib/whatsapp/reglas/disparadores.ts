@@ -214,7 +214,7 @@ export async function evaluarReglasPorIngreso(ingresosNuevos: Ingreso[]): Promis
     const pasadasDelCiclo = async () => {
       if (pasadasCiclo === undefined) {
         const filas = await getDb()
-          .select({ id: ingresosTabla.id, clienteId: ingresosTabla.clienteId, fecha: ingresosTabla.fecha })
+          .select({ id: ingresosTabla.id, clienteId: ingresosTabla.clienteId, fecha: ingresosTabla.fecha, esGarantia: ingresosTabla.esGarantia })
           .from(ingresosTabla)
           .where(eq(ingresosTabla.clienteId, cliente.id));
         pasadasCiclo = visitasPeriodoPlan(filas as Ingreso[], cliente);

@@ -142,7 +142,9 @@ export function visitasPeriodoPlan(
   ahora: Date = ahoraEnSantiago()
 ): number {
   const { inicio, fin } = periodoPlan(cliente, ahora);
-  return ingresos.filter((i) => i.clienteId === cliente.id && new Date(i.fecha) >= inicio && new Date(i.fecha) < fin).length;
+  // La pasada de garantía (repaso gratis del lavado anterior) no consume una
+  // pasada del plan.
+  return ingresos.filter((i) => i.clienteId === cliente.id && !i.esGarantia && new Date(i.fecha) >= inicio && new Date(i.fecha) < fin).length;
 }
 
 /**
@@ -157,7 +159,7 @@ export function visitasUltimoPeriodoVencido(ingresos: Ingreso[], cliente: Pick<C
   if (!cliente.vencimiento) return 0;
   const fin = new Date(cliente.vencimiento);
   const inicio = sumarMesesFecha(fin, -1);
-  return ingresos.filter((i) => i.clienteId === cliente.id && new Date(i.fecha) >= inicio && new Date(i.fecha) < fin).length;
+  return ingresos.filter((i) => i.clienteId === cliente.id && !i.esGarantia && new Date(i.fecha) >= inicio && new Date(i.fecha) < fin).length;
 }
 
 /**

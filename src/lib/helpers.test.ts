@@ -2711,6 +2711,13 @@ describe("pasesRestantes", () => {
     expect(pasesRestantes(pasadas(7), { ...base, plan: PLAN_X5 }, ahora)).toBe(0);
   });
 
+  // RHYK81 (dic-2026): el repaso por garantía 10 min después del lavado le
+  // restaba una pasada del X5.
+  it("la pasada de garantía no descuenta del plan", () => {
+    const garantia = { ...ingreso("c1", "2026-06-13T09:10:00Z"), esGarantia: true };
+    expect(pasesRestantes([...pasadas(1), garantia], { ...base, plan: PLAN_X5 }, ahora)).toBe(4);
+  });
+
   // CSTT90/VKDK74 (ago-2026): plan X5 vigente, fechaContratacion en null y 5
   // pasadas en el mes corrido anterior, todas del período ya vencido. Antes
   // del ancla al vencimiento daban 0 pases y el Operador solo ofrecía
