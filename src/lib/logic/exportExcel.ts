@@ -37,6 +37,23 @@ function metodoPagoLabel(v: Venta): string {
   return "-";
 }
 
+/** Boleta o Factura de una venta: lo que se eligió al cobrar y, si no se eligió
+ * (ventas viejas), lo de la ficha del cliente; sin ficha, Boleta. El
+ * contra-asiento de un reembolso no copia el documento: hereda el de la venta
+ * que anula (su id es "reembolso-" + el id original). */
+export function documentoDeVenta(
+  v: Venta,
+  ventasPorId: Map<string, Venta>,
+  clientesPorId: Map<string, Cliente>
+): "Boleta" | "Factura" {
+  if (v.tipoDocumento) return v.tipoDocumento;
+  if (v.id.startsWith(PREFIJO_VENTA_REEMBOLSO)) {
+    const original = ventasPorId.get(v.id.slice(PREFIJO_VENTA_REEMBOLSO.length));
+    if (original) return documentoDeVenta(original, ventasPorId, clientesPorId);
+  }
+  return (v.clienteId && clientesPorId.get(v.clienteId)?.tipoDocumento) || "Boleta";
+}
+
 /** Ventas del período que pueden tener líneas de producto (POS): las ventas
  * de productos y los reembolsos, porque una devolución del POS es un
  * reembolso con sus líneas en negativo (ver armarDevolucionPos). Las líneas
@@ -47,9 +64,56 @@ export function ventasPosDelPeriodo(ventas: Venta[], desde: string, hasta: strin
   );
 }
 
+/** Si la venta va en el cierre de la tienda (POS) y no en el del túnel: las
+ * ventas de productos y las devoluciones del POS (reembolsos con líneas de
+ * producto, ver armarDevolucionPos). Es el mismo criterio que arma la hoja
+ * "Ventas POS", así cada venta cae en uno solo de los dos cierres. */
+export function esVentaDeTienda(v: Venta, idsConLineas: Set<string>): boolean {
+  return v.tipo === TIPO_VENTA_PRODUCTOS || (v.tipo === TIPO_VENTA_REEMBOLSO && idsConLineas.has(v.id));
+}
+
+/** Hoja "Resumen" del cierre de la tienda: totales del período, por método de
+ * pago y cuánto vendió cada vendedor (neto de las devoluciones que registró). */
+export function filasResumenPos(ventasPos: Venta[], items: VentaItem[], rango: string): (string | number)[][] {
+  const ventaPorId = new Map(ventasPos.map((v) => [v.id, v]));
+  const tickets = new Set<string>();
+  const devoluciones = new Set<string>();
+  const porMetodo = new Map<string, number>();
+  const porVendedor = new Map<string, number>();
+  let total = 0;
+  for (const it of items) {
+    const venta = ventaPorId.get(it.ventaId);
+    if (!venta) continue;
+    (venta.tipo === TIPO_VENTA_REEMBOLSO ? devoluciones : tickets).add(venta.id);
+    const monto = it.cantidad * it.precioUnitario;
+    const metodo = metodoPagoLabel(venta);
+    const vendedor = venta.creadoPor || "Sin registrar";
+    porMetodo.set(metodo, (porMetodo.get(metodo) || 0) + monto);
+    porVendedor.set(vendedor, (porVendedor.get(vendedor) || 0) + monto);
+    total += monto;
+  }
+  return [
+    ["Concepto", "Valor"],
+    ["Período", rango],
+    ["Tickets", tickets.size],
+    ["Devoluciones", devoluciones.size],
+    ["Total vendido (neto de devoluciones)", total],
+    [],
+    ["Por método de pago", ""],
+    ...[...porMetodo].sort((a, b) => b[1] - a[1]).map(([m, n]) => [m, n]),
+    [],
+    ["Vendido por cada vendedor", ""],
+    ...[...porVendedor].sort((a, b) => b[1] - a[1]).map(([f, n]) => [f, n]),
+  ];
+}
+
 /** Hoja "Ventas POS": arriba lo vendido por producto (neto de devoluciones),
  * abajo cada línea de cada ticket con quién la cobró y cómo se pagó. */
-export function filasVentasPos(ventasPos: Venta[], items: VentaItem[]): (string | number)[][] {
+export function filasVentasPos(
+  ventasPos: Venta[],
+  items: VentaItem[],
+  documento: (v: Venta) => string = (v) => v.tipoDocumento || "Boleta"
+): (string | number)[][] {
   const ventaPorId = new Map(ventasPos.map((v) => [v.id, v]));
   const lineas = items
     .filter((it) => ventaPorId.has(it.ventaId))
@@ -117,11 +181,12 @@ export function filasVentasPos(ventasPos: Venta[], items: VentaItem[]): (string 
     ],
     [],
     [`Detalle de ventas POS (${tickets.size} ${tickets.size === 1 ? "ticket" : "tickets"})`],
-    ["Fecha", "N° venta", "Tipo", "Funcionario", "Cliente", "Método de pago", "SKU", "Producto", "Cantidad", "Precio unitario", "Subtotal"],
+    ["Fecha", "N° venta", "Tipo", "Documento", "Funcionario", "Cliente", "Método de pago", "SKU", "Producto", "Cantidad", "Precio unitario", "Subtotal"],
     ...lineas.map(({ it, venta }) => [
       fmtDateLocal(venta.fecha),
       venta.id,
       venta.tipo === TIPO_VENTA_REEMBOLSO ? "Devolución" : "Venta",
+      documento(venta),
       venta.creadoPor || "",
       venta.nombre,
       metodoPagoLabel(venta),
@@ -134,12 +199,36 @@ export function filasVentasPos(ventasPos: Venta[], items: VentaItem[]): (string 
   ];
 }
 
+/** Cierre de la tienda (POS), en su propio archivo: resumen con lo que vendió
+ * cada vendedor y la hoja de detalle por producto y por ticket. */
+export function descargarCierrePos(data: AppData, desde: string, hasta: string, itemsPos: VentaItem[]) {
+  const ventasPos = ventasPosDelPeriodo(data.ventas, desde, hasta);
+  const rango = desde === hasta ? desde : `${desde} a ${hasta}`;
+  const resumen = filasResumenPos(ventasPos, itemsPos, rango);
+  const ventasPorId = new Map(data.ventas.map((v) => [v.id, v]));
+  const clientesPorId = new Map(data.clientes.map((c) => [c.id, c]));
+  const detalle = filasVentasPos(ventasPos, itemsPos, (v) => documentoDeVenta(v, ventasPorId, clientesPorId));
+  import("xlsx").then((XLSX) => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumen), "Resumen");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detalle), "Ventas POS");
+    XLSX.writeFile(wb, `cierre-caja-tienda-${desde}_a_${hasta}.xlsx`);
+  });
+}
+
+/** Cierre del túnel: todo menos las ventas de la tienda, que van en
+ * descargarCierrePos. `itemsPos` son las líneas de las ventas POS del período:
+ * sirven para reconocer las devoluciones del POS y dejarlas fuera. */
 export function descargarCierre(data: AppData, desde: string, hasta: string, itemsPos: VentaItem[] = []) {
   const { ingresos, clientes, ventas } = data;
   const ingresosPeriodo = ingresos.filter((i) => inRangeLocal(i.fecha, desde, hasta));
   const nuevosPeriodo = clientes.filter((c) => inRangeLocal(c.creadoEn, desde, hasta));
-  const ventasPeriodo = ventas.filter((v) => inRangeLocal(v.fecha, desde, hasta));
+  const idsConLineas = new Set(itemsPos.map((it) => it.ventaId));
+  const ventasPeriodo = ventas.filter((v) => inRangeLocal(v.fecha, desde, hasta) && !esVentaDeTienda(v, idsConLineas));
   const autosConPlan = ingresosPeriodo.filter((i) => i.planEstadoAlIngreso !== "bad").length;
+  const ventasPorId = new Map(ventas.map((v) => [v.id, v]));
+  const clientesPorId = new Map(clientes.map((c) => [c.id, c]));
+  const documento = (v: Venta) => documentoDeVenta(v, ventasPorId, clientesPorId);
 
   const serviciosAdicionalesPeriodo = ventasPeriodo.filter((v) => v.esServicioAdicional).map((v) => ({
     Fecha: fmtDateLocal(v.fecha),
@@ -148,6 +237,7 @@ export function descargarCierre(data: AppData, desde: string, hasta: string, ite
     Servicios: v.tipo,
     Cantidad: v.cantidadItems ?? 1,
     Monto: v.precio,
+    Documento: documento(v),
   }));
 
   // Lavados con ticket: todo canje de un cupón "vale" en el túnel (Pack de
@@ -190,7 +280,6 @@ export function descargarCierre(data: AppData, desde: string, hasta: string, ite
   // Mismo criterio que la tabla "Detalle de ingresos" de CierreTab: el
   // contacto no está en el Ingreso, se busca en la ficha del cliente por id y,
   // si el ingreso no tiene clienteId (canje de cupón), por patente.
-  const clientesPorId = new Map(clientes.map((c) => [c.id, c]));
   const clientesPorPatente = new Map(clientes.filter((c) => normPlate(c.patente)).map((c) => [normPlate(c.patente), c]));
   const detalle = ingresosPeriodo.map((i) => {
     const cliente = clientesPorId.get(i.clienteId) || clientesPorPatente.get(normPlate(i.patente));
@@ -212,8 +301,8 @@ export function descargarCierre(data: AppData, desde: string, hasta: string, ite
     Tipo: v.tipo,
     Precio: v.precio,
     "Método de pago": metodoPagoLabel(v),
+    Documento: documento(v),
   }));
-  const ventasPos = filasVentasPos(ventasPosDelPeriodo(ventas, desde, hasta), itemsPos);
   // Facturas pedidas en el checkout web (ver facturasEmpresaPeriodo en
   // useCierreData): acá van también las ya emitidas, marcadas en su columna.
   const facturasWeb = ventasPeriodo
@@ -238,7 +327,7 @@ export function descargarCierre(data: AppData, desde: string, hasta: string, ite
       XLSX.utils.json_to_sheet(
         serviciosAdicionalesPeriodo.length
           ? serviciosAdicionalesPeriodo
-          : [{ Fecha: "", Patente: "", Cliente: "", Servicios: "", Cantidad: "", Monto: "" }]
+          : [{ Fecha: "", Patente: "", Cliente: "", Servicios: "", Cantidad: "", Monto: "", Documento: "" }]
       ),
       "Servicios adicionales"
     );
@@ -261,11 +350,10 @@ export function descargarCierre(data: AppData, desde: string, hasta: string, ite
     XLSX.utils.book_append_sheet(
       wb,
       XLSX.utils.json_to_sheet(
-        planesVendidos.length ? planesVendidos : [{ Fecha: "", Patente: "", Cliente: "", Tipo: "", Precio: "", "Método de pago": "" }]
+        planesVendidos.length ? planesVendidos : [{ Fecha: "", Patente: "", Cliente: "", Tipo: "", Precio: "", "Método de pago": "", Documento: "" }]
       ),
       "Detalle de Venta"
     );
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ventasPos), "Ventas POS");
     XLSX.utils.book_append_sheet(
       wb,
       XLSX.utils.json_to_sheet(
@@ -275,7 +363,7 @@ export function descargarCierre(data: AppData, desde: string, hasta: string, ite
       ),
       "Facturas web"
     );
-    XLSX.writeFile(wb, `cierre-caja-${desde}_a_${hasta}.xlsx`);
+    XLSX.writeFile(wb, `cierre-caja-tunel-${desde}_a_${hasta}.xlsx`);
   });
 }
 

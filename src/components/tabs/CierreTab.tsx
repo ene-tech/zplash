@@ -2,7 +2,7 @@
 
 import { useAppData } from "@/context/AppContext";
 import { useState } from "react";
-import { descargarCierre, descargarFacturables, ventasPosDelPeriodo } from "@/lib/logic";
+import { descargarCierre, descargarCierrePos, descargarFacturables, ventasPosDelPeriodo } from "@/lib/logic";
 import { lineasDeVentas } from "@/lib/serverActions";
 import { todayYMD } from "@/lib/helpers";
 import { useCierreData } from "@/components/tabs/cierre/useCierreData";
@@ -19,19 +19,23 @@ export default function CierreTab() {
   // llegar, ver AppContext) solo calcula puros ceros, no falla.
   const r = useCierreData();
   const { loadingHistorial } = useAppData();
-  const [descargando, setDescargando] = useState(false);
+  const [descargando, setDescargando] = useState<"tunel" | "tienda" | null>(null);
 
-  // Las líneas de producto del POS no vienen en AppData (venta_items crece con
-  // cada venta): se piden recién al descargar, solo las del período.
-  const descargar = async () => {
-    setDescargando(true);
+  // Túnel y tienda (POS) se descargan en archivos separados. Las líneas de
+  // producto del POS no vienen en AppData (venta_items crece con cada venta):
+  // se piden recién al descargar, solo las del período. El cierre del túnel
+  // también las necesita, para dejar fuera las devoluciones del POS.
+  const descargar = async (cual: "tunel" | "tienda") => {
+    setDescargando(cual);
     try {
       const ids = ventasPosDelPeriodo(r.data.ventas, r.desde, r.hasta).map((v) => v.id);
-      descargarCierre(r.data, r.desde, r.hasta, await lineasDeVentas(ids));
+      const items = await lineasDeVentas(ids);
+      if (cual === "tunel") descargarCierre(r.data, r.desde, r.hasta, items);
+      else descargarCierrePos(r.data, r.desde, r.hasta, items);
     } catch {
       window.alert("No se pudo traer el detalle del POS. Revisa la conexión e inténtalo de nuevo.");
     } finally {
-      setDescargando(false);
+      setDescargando(null);
     }
   };
 
@@ -67,8 +71,11 @@ export default function CierreTab() {
         >
           Hoy
         </button>
-        <button className="btn" style={{ alignSelf: "flex-end" }} disabled={descargando} onClick={descargar}>
-          {descargando ? "Preparando…" : "Descargar cierre (Excel)"}
+        <button className="btn" style={{ alignSelf: "flex-end" }} disabled={!!descargando} onClick={() => descargar("tunel")}>
+          {descargando === "tunel" ? "Preparando…" : "Descargar cierre Túnel (Excel)"}
+        </button>
+        <button className="btn" style={{ alignSelf: "flex-end" }} disabled={!!descargando} onClick={() => descargar("tienda")}>
+          {descargando === "tienda" ? "Preparando…" : "Descargar cierre Tienda (Excel)"}
         </button>
       </div>
       <div className="stat-grid">
