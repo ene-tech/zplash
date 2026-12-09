@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useApp } from "@/context/AppContext";
 import Topbar from "@/components/Topbar";
 import MovimientoContableTab from "@/components/tabs/MovimientoContableTab";
@@ -10,9 +11,17 @@ import EERRTab from "@/components/tabs/EERRTab";
 import ContabilidadConfigTab from "@/components/tabs/ContabilidadConfigTab";
 import ConciliacionBancariaTab from "@/components/tabs/ConciliacionBancariaTab";
 import ProveedoresTab from "@/components/tabs/ProveedoresTab";
-import { ArrowDownCircle, Receipt, ArrowUpCircle, Banknote, HandCoins, Wallet, Landmark, FileBarChart, Settings, Truck } from "lucide-react";
+import type { Modulo } from "@/types";
+import { ArrowDownCircle, Receipt, ArrowUpCircle, Banknote, HandCoins, Wallet, Landmark, FileBarChart, Settings, Truck, FileText, Building2, FileInput, type LucideIcon } from "lucide-react";
 
-const TABS = [
+// Accesos a las mismas pestañas de Admin, para no salir de Contabilidad.
+const FacturasTab = dynamic(() => import("@/components/tabs/FacturasTab"));
+const EmpresasTab = dynamic(() => import("@/components/tabs/EmpresasTab"));
+const FacturasCompraTab = dynamic(() => import("@/components/tabs/FacturasCompraTab"));
+
+// modulo: si la pestaña pide un módulo aparte de "contabilidad" (Facturas y
+// Empresas van con el de Empresas, igual que en AdminView).
+const TABS: { id: string; label: string; icon: LucideIcon; modulo?: Modulo }[] = [
   { id: "egreso", label: "Egresos / Gastos", icon: ArrowDownCircle },
   { id: "rendiciones", label: "Rendiciones", icon: Receipt },
   { id: "ingreso", label: "Ingresos fuera de la operación", icon: ArrowUpCircle },
@@ -22,12 +31,20 @@ const TABS = [
   { id: "proveedores", label: "Proveedores", icon: Truck },
   { id: "eerr", label: "EERR", icon: FileBarChart },
   { id: "flujo_caja", label: "Flujo de Caja", icon: Banknote },
+  { id: "facturas", label: "Facturas", icon: FileText, modulo: "empresas_facturacion" },
+  { id: "empresas_facturacion", label: "Empresas", icon: Building2, modulo: "empresas_facturacion" },
+  { id: "facturas_compra", label: "Facturas de compra", icon: FileInput },
   { id: "config", label: "Configuración", icon: Settings },
-] as const;
+];
+
+// Pestañas que no leen data.movimientosContables: no esperan el historial.
+const SIN_HISTORIAL = new Set(["config", "proveedores", "facturas", "empresas_facturacion", "facturas_compra"]);
 
 export default function ContabilidadView() {
   const { ui, patchUi, logout, loadingHistorial } = useApp();
-  const tabActual = TABS.find((t) => t.id === ui.contabilidadTab) || TABS[0];
+  const modulos = ui.perfilActual?.modulos || [];
+  const tabs = TABS.filter((t) => !t.modulo || modulos.includes(t.modulo));
+  const tabActual = tabs.find((t) => t.id === ui.contabilidadTab) || tabs[0];
 
   return (
     <>
@@ -39,7 +56,7 @@ export default function ContabilidadView() {
       <div className="content">
         <div className="sidebar-layout">
           <div className="tabs-sidebar">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <div
                 key={t.id}
                 className={`tab ${ui.contabilidadTab === t.id ? "active" : ""}`}
@@ -59,8 +76,14 @@ export default function ContabilidadView() {
                 mantener correcto y Contabilidad no es una vista de uso
                 instantáneo como Clientes u Operador. Ver diagnóstico de
                 performance 2026-08-10. */}
-            {loadingHistorial && tabActual.id !== "config" && tabActual.id !== "proveedores" ? (
+            {loadingHistorial && !SIN_HISTORIAL.has(tabActual.id) ? (
               <div className="empty">Cargando historial contable…</div>
+            ) : tabActual.id === "facturas" ? (
+              <FacturasTab />
+            ) : tabActual.id === "empresas_facturacion" ? (
+              <EmpresasTab />
+            ) : tabActual.id === "facturas_compra" ? (
+              <FacturasCompraTab />
             ) : tabActual.id === "config" ? (
               <ContabilidadConfigTab />
             ) : tabActual.id === "proveedores" ? (
@@ -79,7 +102,7 @@ export default function ContabilidadView() {
             ) : tabActual.id === "conciliacion" ? (
               <ConciliacionBancariaTab />
             ) : (
-              <MovimientoContableTab tipo={tabActual.id} titulo={tabActual.label} />
+              <MovimientoContableTab tipo={tabActual.id === "ingreso" ? "ingreso" : "egreso"} titulo={tabActual.label} />
             )}
           </div>
         </div>
