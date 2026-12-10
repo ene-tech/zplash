@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 
-// /timbre/[zona]: un toque y suena el timbre en el mesón. Patente y comentario
-// son opcionales, para no frenar a quien está apurado.
+// /timbre/[zona]: el cliente pone su patente y suena el timbre en el mesón.
+// El servidor solo acepta patentes que pasaron por el mesón en la última hora
+// (ver /api/timbre); el comentario es opcional.
 export default function BotonTimbre({ zona, nombreZona }: { zona: string; nombreZona: string }) {
   const [patente, setPatente] = useState("");
   const [mensaje, setMensaje] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [listo, setListo] = useState(false);
   const [err, setErr] = useState("");
+  const patenteLimpia = patente.replace(/[^A-Z0-9]/g, "");
 
   async function llamar() {
     setErr("");
@@ -18,7 +20,7 @@ export default function BotonTimbre({ zona, nombreZona }: { zona: string; nombre
       const res = await fetch("/api/timbre", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ zona, patente, mensaje }),
+        body: JSON.stringify({ zona, patente: patenteLimpia, mensaje }),
       });
       const data: { ok: boolean; error?: string } = await res.json();
       if (data.ok) setListo(true);
@@ -41,19 +43,10 @@ export default function BotonTimbre({ zona, nombreZona }: { zona: string; nombre
   return (
     <>
       <h2>¿Tuviste un problema?</h2>
-      <p className="hint">Aprieta el botón y un operador irá a {nombreZona} a ayudarte.</p>
+      <p className="hint">Escribe tu patente y un operador irá a {nombreZona} a ayudarte.</p>
       <div className="card" style={{ width: "100%" }}>
-        <button
-          type="button"
-          className="btn"
-          style={{ fontSize: 20, padding: "18px 16px", width: "100%" }}
-          disabled={enviando}
-          onClick={llamar}
-        >
-          {enviando ? "Avisando..." : "🔔 Llamar a un operador"}
-        </button>
         <div className="field">
-          <label htmlFor="timbre-patente">Patente (opcional)</label>
+          <label htmlFor="timbre-patente">Patente</label>
           <input
             id="timbre-patente"
             value={patente}
@@ -75,6 +68,15 @@ export default function BotonTimbre({ zona, nombreZona }: { zona: string; nombre
             disabled={enviando}
           />
         </div>
+        <button
+          type="button"
+          className="btn"
+          style={{ fontSize: 20, padding: "18px 16px", width: "100%" }}
+          disabled={enviando || patenteLimpia.length < 5}
+          onClick={llamar}
+        >
+          {enviando ? "Avisando..." : "🔔 Llamar a un operador"}
+        </button>
         <div className="err" role="alert">
           {err}
         </div>

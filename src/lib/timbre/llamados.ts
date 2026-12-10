@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
-import { llamadosTimbre } from "@/db/schema";
+import { ingresos, llamadosTimbre } from "@/db/schema";
 import { uid } from "@/lib/helpers";
 import { enviarPushAStaff } from "@/lib/push/enviar";
 import { nombreZonaTimbre } from "./zonas";
@@ -14,15 +14,15 @@ export type LlamadoTimbre = {
   creadoEn: string;
 };
 
-// Si la misma persona (misma patente, o ninguna de las dos la puso) aprieta de
-// nuevo en la misma zona antes de esto, no suena un segundo timbre. Otra
-// patente en la misma zona es otro cliente: llamado aparte.
+// Si la misma patente aprieta de nuevo en la misma zona antes de esto, no
+// suena un segundo timbre. Otra patente en la misma zona es otro cliente:
+// llamado aparte.
 const VENTANA_REPETIDO_MS = 3 * 60 * 1000;
 
 /** Graba el llamado y devuelve el aviso push a mandar, o null si era un toque repetido. */
 export async function crearLlamadoTimbre(datos: {
   zona: string;
-  patente: string | null;
+  patente: string;
   mensaje: string | null;
 }): Promise<(() => Promise<void>) | null> {
   const db = getDb();
@@ -32,7 +32,7 @@ export async function crearLlamadoTimbre(datos: {
     .from(llamadosTimbre)
     .where(and(eq(llamadosTimbre.zona, datos.zona), isNull(llamadosTimbre.atendidoEn), gte(llamadosTimbre.creadoEn, desde)))
     .orderBy(desc(llamadosTimbre.creadoEn));
-  const repetido = abiertos.find((a) => (a.patente ?? null) === datos.patente);
+  const repetido = abiertos.find((a) => a.patente === datos.patente);
 
   if (repetido) {
     // Solo completa lo que faltaba; nunca pisa lo que ya escribió.
@@ -58,6 +58,20 @@ export async function crearLlamadoTimbre(datos: {
       console.error("Error mandando push del timbre", error);
     }
   };
+}
+
+// Solo puede llamar quien pasó por el mesón hace poco: sin esto, cualquiera
+// con el link (o una foto del QR) podría hacer sonar el local desde su casa.
+const VENTANA_INGRESO_MS = 60 * 60 * 1000;
+
+export async function pasoPorElMesonReciente(patente: string): Promise<boolean> {
+  const desde = new Date(Date.now() - VENTANA_INGRESO_MS).toISOString();
+  const [fila] = await getDb()
+    .select({ id: ingresos.id })
+    .from(ingresos)
+    .where(and(eq(ingresos.patente, patente), gte(ingresos.fecha, desde)))
+    .limit(1);
+  return !!fila;
 }
 
 // Postgres devuelve "2026-12-10 15:04:05.123+00", que Safari no sabe leer.
