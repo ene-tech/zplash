@@ -2,7 +2,7 @@
 // de referencia (estilo). Lo usamos para letreros del local (dic-2026).
 //
 //   npx tsx --env-file=.env.local scripts/generar-imagen-gemini.mts \
-//     --prompt prompt.txt --ref public/letreros/aspirado-reglas.png \
+//     --prompt prompt.txt --ref public/logo-oscuro.png \
 //     --salida salida.png [--aspecto 2:3] [--modelo gemini-3-pro-image]
 //
 // Solo manda a Google el prompt y las imágenes de referencia: nada de la base.
@@ -22,7 +22,7 @@ if (!clave) throw new Error("Falta GEMINI_API_KEY en .env.local");
 
 const modelo = arg("modelo", "gemini-3-pro-image");
 const prompt = readFileSync(arg("prompt"), "utf8");
-const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".pdf": "application/pdf" };
 
 const partes = [
   ...refs.map((r) => ({ inlineData: { mimeType: MIME[extname(r).toLowerCase()] ?? "image/png", data: readFileSync(r).toString("base64") } })),
