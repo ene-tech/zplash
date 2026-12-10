@@ -54,21 +54,7 @@ function Letrero({ clave, nombre }: { clave: string; nombre: string }) {
           textAlign: "center",
         }}
       >
-        <div style={{ display: "grid", justifyItems: "center", gap: "6mm" }}>
-          <div
-            style={{
-              background: AMARILLO,
-              color: "#000",
-              borderRadius: "5mm",
-              padding: "0 14mm",
-              fontSize: "48mm",
-              whiteSpace: "nowrap",
-              fontWeight: 900,
-              lineHeight: 1.05,
-            }}
-          >
-            {numero}
-          </div>
+        <div style={{ display: "grid", justifyItems: "center", gap: "4mm" }}>
           <div style={{ lineHeight: 1.02 }}>
             <div style={{ fontSize: "19mm", fontWeight: 900, color: AMARILLO }}>
               ASPIRADO
@@ -83,6 +69,32 @@ function Letrero({ clave, nombre }: { clave: string; nombre: string }) {
               AUTOSERVICIO
             </div>
           </div>
+          <div
+            style={{
+              background: AMARILLO,
+              color: "#000",
+              borderRadius: "4mm",
+              padding: "0 10mm",
+              fontSize: "24mm",
+              whiteSpace: "nowrap",
+              fontWeight: 900,
+              lineHeight: 1.1,
+            }}
+          >
+            {numero}
+          </div>
+        </div>
+        <div
+          style={{
+            fontSize: "6.5mm",
+            fontWeight: 900,
+            color: AMARILLO,
+            lineHeight: 1.25,
+          }}
+        >
+          <div>¿Tienes un problema?</div>
+          <div>¿No quedaste conforme?</div>
+          <div>¿Necesitas asistencia?</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "6mm" }}>
           <div
@@ -100,17 +112,6 @@ function Letrero({ clave, nombre }: { clave: string; nombre: string }) {
             />
           </div>
           <div style={{ textAlign: "left", maxWidth: "66mm" }}>
-            <div
-              style={{
-                fontSize: "7mm",
-                fontWeight: 900,
-                color: AMARILLO,
-                lineHeight: 1.1,
-                marginBottom: "2.5mm",
-              }}
-            >
-              ¿Tienes un problema?
-            </div>
             <div
               style={{
                 display: "grid",
