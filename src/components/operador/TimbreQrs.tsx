@@ -60,9 +60,8 @@ export default function TimbreQrs() {
               <div style={{ fontSize: 22, fontWeight: 800 }}>¿Necesitas ayuda?</div>
               <QRCodeSVG value={url} size={200} />
               <div style={{ fontSize: 16 }}>Escanea y te atendemos</div>
-              <div style={{ fontSize: 13, color: "#555" }}>
-                Zona: {nombre} · {url.replace("https://", "")}
-              </div>
+              <div style={{ fontSize: 26, fontWeight: 800 }}>{nombre}</div>
+              <div style={{ fontSize: 12, color: "#555" }}>{url.replace("https://", "")}</div>
             </div>
           );
         })}
