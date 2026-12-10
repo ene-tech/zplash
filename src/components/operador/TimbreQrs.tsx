@@ -36,6 +36,9 @@ export default function TimbreQrs() {
           <button type="button" className="btn secondary" style={{ width: "auto" }} onClick={() => window.print()}>
             Imprimir QR
           </button>
+          <a href="/admin/timbre/letreros" className="btn secondary" style={{ width: "auto" }}>
+            Letreros de aspirado
+          </a>
         </div>
       </div>
 
