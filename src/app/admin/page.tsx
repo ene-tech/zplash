@@ -26,6 +26,7 @@ const LibroView = dynamic(() => import("@/components/LibroView"));
 const ServiciosAdicionalesView = dynamic(() => import("@/components/ServiciosAdicionalesView"));
 const WebSettingsView = dynamic(() => import("@/components/WebSettingsView"));
 const ModalRoot = dynamic(() => import("@/components/modals/ModalRoot"));
+const TimbreAlerta = dynamic(() => import("@/components/operador/TimbreAlerta"));
 
 // ZplashApp lee data y ui (por `loading` y `ui.view`), así que se re-renderiza
 // con cada commit y cada patchUi. Las vistas no reciben props: con memo, ese
@@ -55,6 +56,7 @@ const Vista = memo(function Vista({ view }: { view: string }) {
       {view === "correo" && <CorreoView />}
       {view === "libro" && <LibroView />}
       <ModalRoot />
+      {view !== "login" && <TimbreAlerta />}
     </>
   );
 });

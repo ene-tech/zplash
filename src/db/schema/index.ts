@@ -52,3 +52,5 @@ export * from "./documentosCompra";
 export * from "./clienteAdjuntos";
 // Después de ./clientes: cupones_instagram tiene FK a clientes.id.
 export * from "./instagram";
+// Timbre por QR (llamados de clientes desde el local).
+export * from "./timbre";

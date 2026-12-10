@@ -129,3 +129,18 @@ export async function diagnosticoPushGerencia(payload: PayloadPush): Promise<Dia
 export async function enviarPushAGerencia(payload: PayloadPush): Promise<boolean> {
   return (await diagnosticoPushGerencia(payload)).entregadoAlMenosUna;
 }
+
+// Avisa a todo dispositivo de staff con notificaciones activas, de cualquier
+// perfil (hoy lo usa el timbre por QR, ver @/lib/timbre/llamados). Cada
+// operador lo activa en su celular desde /admin/timbre.
+export async function enviarPushAStaff(payload: PayloadPush): Promise<boolean> {
+  const db = getDb();
+  const suscripciones = await db.select().from(pushSubscripcionesPerfil);
+  if (!suscripciones.length) return false;
+  return despacharPush(
+    suscripciones,
+    payload,
+    (id) => db.update(pushSubscripcionesPerfil).set({ ultimoEnvioEn: new Date().toISOString() }).where(eq(pushSubscripcionesPerfil.id, id)),
+    (id) => db.delete(pushSubscripcionesPerfil).where(eq(pushSubscripcionesPerfil.id, id))
+  );
+}

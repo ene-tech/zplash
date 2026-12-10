@@ -4164,3 +4164,10 @@ body:has(.aviso-cookies) #app {
     padding: 12px 14px;
   }
 }
+
+/* /admin/timbre: al imprimir los QR solo salen las tarjetas. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
