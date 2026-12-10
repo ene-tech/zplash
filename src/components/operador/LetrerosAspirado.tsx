@@ -4,7 +4,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { ZONAS_TIMBRE } from "@/lib/timbre/zonas";
 
-// Letrero de cada puesto de aspirado: izquierda número de puesto + "Aspirado
+// Letrero de cada puesto de aspirado: izquierda el número del puesto + "Aspirado
 // autoservicio" + QR del timbre con sus instrucciones; derecha el afiche de reglas
 // (public/letreros/aspirado-reglas.png). Una hoja A4 horizontal por puesto.
 const AMARILLO = "#f7b500";
@@ -60,14 +60,14 @@ function Letrero({ clave, nombre }: { clave: string; nombre: string }) {
               background: AMARILLO,
               color: "#000",
               borderRadius: "5mm",
-              padding: "2mm 8mm",
-              fontSize: "19mm",
+              padding: "0 14mm",
+              fontSize: "48mm",
               whiteSpace: "nowrap",
               fontWeight: 900,
               lineHeight: 1.05,
             }}
           >
-            PUESTO {numero}
+            {numero}
           </div>
           <div style={{ lineHeight: 1.02 }}>
             <div style={{ fontSize: "19mm", fontWeight: 900, color: AMARILLO }}>
