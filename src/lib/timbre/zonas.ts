@@ -4,7 +4,7 @@
 export const ZONAS_TIMBRE: Record<string, string> = {
   aspiradoras: "Aspiradoras",
   // Un QR por puesto de aspirado (dic-2026): el operador sabe a cuál ir.
-  ...Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`aspirado-${i + 1}`, `Aspirado ${i + 1}`])),
+  ...Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`aspirado-${i + 1}`, `Zona Aspirado ${i + 1}`])),
   tunel: "Túnel",
   tienda: "Tienda",
   local: "Local",
