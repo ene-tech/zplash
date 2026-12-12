@@ -1,0 +1,85 @@
+-- Supabase Security Advisor marca ERROR "rls_disabled_in_public" (proyecto
+-- iyadotbrcvxgmmmzcwam) en las últimas 3 tablas de public que quedaron sin RLS:
+-- politicas_aceptadas, cierres_caja y _backup_reinscripciones_sept2026. Las
+-- otras ~80 tablas del esquema ya la tienen habilitada (ver
+-- rls-tablas-faltantes-2026-08-11.sql y drizzle/0098_compras_oneclick.sql);
+-- estas 3 se crearon después de ese barrido y quedaron afuera.
+--
+-- Con NEXT_PUBLIC_SUPABASE_ANON_KEY pública en el bundle del navegador (ver
+-- src/lib/supabase.ts) y RLS deshabilitada, la API REST auto-generada de
+-- PostgREST sirve la tabla completa -- lectura Y escritura -- a cualquiera que
+-- copie esa key: los correos de clientes que aceptaron las políticas
+-- (politicas_aceptadas), los resúmenes financieros de cada cierre de caja
+-- (cierres_caja.resumen jsonb, notas, quién cerró y quién pidió reapertura) y
+-- las patentes/estados/próximo cobro del respaldo de reinscripciones
+-- (_backup_reinscripciones_sept2026, que creó
+-- scripts/diag-reinscripciones-rotas-sept2026.sql y no usa ningún código).
+--
+-- SIN POLÍTICAS, a propósito, igual que el resto del esquema (pg_policies está
+-- vacío en todo public). Esta app no usa Supabase Auth: el login de operador y
+-- de cliente es propio, y toda la lectura/escritura de datos pasa server-side
+-- por Drizzle con DATABASE_URL (rol `postgres`, dueño de las tablas y con
+-- BYPASSRLS), así que RLS no lo afecta. Lo mismo service_role (también
+-- BYPASSRLS), que la app usa solo para Storage (src/lib/supabaseAdmin.ts).
+-- RLS habilitada + cero políticas = denegado por defecto para anon y
+-- authenticated. Tampoco se usa FORCE ROW LEVEL SECURITY: eso también
+-- aplicaría RLS al dueño de la tabla y rompería a Drizzle.
+--
+-- Quién toca estas tablas (todo Drizzle server-side, no se rompe nada):
+--   politicas_aceptadas -> src/lib/dataAccess/clientes.ts,
+--     src/lib/cliente/cambiarContacto.ts, src/app/api/cliente/mi-cuenta/route.ts
+--   cierres_caja        -> src/lib/dataAccess/cierre.ts,
+--     src/lib/dataAccess/loadAll.ts (UI por Server Actions: ArqueoDia, PagoModal)
+--   _backup_...sept2026 -> nadie; solo el .sql de diagnóstico manual
+--
+-- supabase/pruebas/01-esquema.sql (base de pruebas) ya trae ENABLE ROW LEVEL
+-- SECURITY para politicas_aceptadas y cierres_caja, así que ahí no hay nada que
+-- hacer. supabase/schema.sql es documentación histórica y no incluye estas
+-- tablas; no se edita.
+--
+-- Se aplica A MANO en el SQL Editor de Supabase (nunca npm run db:migrate).
+-- ALTER TABLE ... ENABLE ROW LEVEL SECURITY es idempotente: en una tabla que ya
+-- la tiene no hace nada. Es un cambio de catálogo, instantáneo, sin reescribir
+-- datos (toma un lock breve sobre cada tabla).
+
+alter table public.politicas_aceptadas enable row level security;
+alter table public.cierres_caja enable row level security;
+alter table public._backup_reinscripciones_sept2026 enable row level security;
+
+
+-- ---------------------------------------------------------------------------
+-- OPCIONAL -- defensa en profundidad. NO es necesario para cerrar el ERROR del
+-- Advisor (lo de arriba alcanza) y queda COMENTADO a propósito, porque el resto
+-- de las ~80 tablas conserva el GRANT ALL por defecto de Supabase a anon y
+-- authenticated: aplicarlo solo acá dejaría estas 3 tablas distintas al patrón
+-- del repo. Si se quiere, descomentar: revocar el grant no afecta a `postgres`
+-- (dueño) ni a service_role, así que la app sigue funcionando igual. Se puede
+-- omitir este bloque completo sin romper nada.
+--
+-- revoke all on table public.politicas_aceptadas from anon, authenticated;
+-- revoke all on table public.cierres_caja from anon, authenticated;
+-- revoke all on table public._backup_reinscripciones_sept2026 from anon, authenticated;
+-- ---------------------------------------------------------------------------
+
+
+-- ---------------------------------------------------------------------------
+-- VERIFICACIÓN (solo lectura, correr después de aplicar). Descomentar y pegar.
+--
+-- Las 3 tablas deben salir con rls = true:
+-- select relname, relrowsecurity as rls, relforcerowsecurity as forzada
+--   from pg_class
+--  where relnamespace = 'public'::regnamespace
+--    and relname in ('politicas_aceptadas', 'cierres_caja',
+--                    '_backup_reinscripciones_sept2026')
+--  order by relname;
+--
+-- No debe quedar ninguna tabla de public sin RLS (0 filas):
+-- select relname from pg_class
+--  where relnamespace = 'public'::regnamespace and relkind = 'r'
+--    and not relrowsecurity
+--  order by relname;
+--
+-- pg_policies debe seguir vacío en public (0 filas):
+-- select schemaname, tablename, policyname from pg_policies
+--  where schemaname = 'public';
+-- ---------------------------------------------------------------------------
