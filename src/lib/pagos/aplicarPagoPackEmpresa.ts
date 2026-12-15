@@ -6,6 +6,7 @@ import { clientes, config, cupones, empresas, movimientosContables, pagosWebpayI
 import { movimientoToRow } from "@/lib/dataAccess";
 import { emitirFacturasAutomaticas } from "@/lib/facturacion";
 import { finDelDiaSantiago, generarCodigoCupon, movimientoContableDesdeVenta, uid } from "@/lib/helpers";
+import { enviarCorreoCompraTickets } from "./correoCompraTickets";
 
 type PagoWebpayItemRow = typeof pagosWebpayItems.$inferSelect;
 
@@ -80,6 +81,21 @@ export async function aplicarPagoPackEmpresa(
     };
   });
   await db.insert(cupones).values(nuevosCupones);
+
+  // Confirmación con el código y el detalle de cada ticket al correo del
+  // checkout (Boleta o Factura: la factura, si va, llega en otro correo).
+  // after(): corre cuando la transacción del retorno ya resolvió, y
+  // enviarCorreoCompraTickets relee los cupones — si se revirtió, no manda nada.
+  after(() =>
+    enviarCorreoCompraTickets({
+      email: item.email,
+      cuponIds: nuevosCupones.map((c) => c.id),
+      total: item.monto,
+      tipoDocumento: item.tipoDocumento || "Boleta",
+      razonSocial: item.tipoDocumento === "Factura" ? item.razonSocial : null,
+      clienteId,
+    }).catch((error) => console.error("Error enviando la confirmación del Pack de Tickets", item.id, error))
+  );
 
   const nombreVenta = `Venta Empresa Web · ${item.nombreLote || item.razonSocial || "Cliente"}`;
   const tipoVenta = `${item.nombre} (Web)`;
