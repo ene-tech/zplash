@@ -136,8 +136,9 @@ export const recepcionesFabrica = pgTable("recepciones_fabrica", {
   totalMateriasFabrica: numeric("total_materias_fabrica", { mode: "number" }).notNull().default(0),
   // Costo FIFO de lo nuestro que se consumió (ya pagado al comprarlo).
   totalPropias: numeric("total_propias", { mode: "number" }).notNull().default(0),
-  // true = la fabricamos nosotros (pestaña Fabricación): todo sale de lo
-  // nuestro, sin fábrica, maquila ni egreso.
+  // true = registrada en la pestaña Fabricación. Desde 2026-12 sigue el mismo
+  // camino que una recepción (la química completa faltantes y cobra maquila);
+  // las anteriores salieron todo de lo nuestro, sin maquila ni egreso.
   propia: boolean("propia").notNull().default(false),
   // Sin FK, igual que movimientos_contables.venta_id.
   movimientoContableId: text("movimiento_contable_id"),

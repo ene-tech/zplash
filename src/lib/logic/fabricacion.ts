@@ -283,8 +283,8 @@ export function fabricaLaPone(mp: Pick<MateriaPrima, "tipo" | "precioFabrica">):
 /** Arma una recepción. Por cada materia prima se consume primero lo nuestro,
  * del lote más antiguo (FIFO); lo que falta lo pone la fábrica a su precio.
  * Si la fábrica no la pone (ver fabricaLaPone), queda en `faltantes` y no se debe guardar.
- * Con `propia` (la fabricamos nosotros) no hay fábrica: sin maquila y todo lo
- * que no alcance con lo nuestro es faltante.
+ * Igual para Recepciones y Fabricación: en las dos la química completa lo que
+ * falta y cobra la maquila de cada presentación.
  * `lotes` deben venir del más antiguo al más nuevo. */
 export function calcularRecepcion(
   input: LineaRecepcionInput[],
@@ -292,8 +292,7 @@ export function calcularRecepcion(
   formulas: Formula[],
   materias: MateriaPrima[],
   lotes: LoteMateriaPrima[],
-  destinos: { productos: { id: string; detalle: string }[]; insumos: { id: string; nombre: string }[] },
-  propia = false
+  destinos: { productos: { id: string; detalle: string }[]; insumos: { id: string; nombre: string }[] }
 ): RecepcionCalculada | { error: string } {
   const presPorId = new Map(presentaciones.map((p) => [p.id, p]));
   const formulaPorId = new Map(formulas.map((f) => [f.id, f]));
@@ -345,7 +344,7 @@ export function calcularRecepcion(
         consumos.set(lote.id, c);
       }
       if (pendiente > 0) {
-        if (propia || !fabricaLaPone(mp)) faltan.set(mpId, redondearCantidad((faltan.get(mpId) ?? 0) + pendiente));
+        if (!fabricaLaPone(mp)) faltan.set(mpId, redondearCantidad((faltan.get(mpId) ?? 0) + pendiente));
         else {
           materiasFabrica += pendiente * mp.precioFabrica!;
           uso.fabrica = redondearCantidad(uso.fabrica + pendiente);
@@ -359,7 +358,7 @@ export function calcularRecepcion(
       insumoId: p.insumoId,
       nombre,
       unidades: l.unidades,
-      maquila: propia ? 0 : Math.round(l.unidades * p.maquilaPorUnidad),
+      maquila: Math.round(l.unidades * p.maquilaPorUnidad),
       materiasFabrica: Math.round(materiasFabrica),
       propias: Math.round(propias),
     });
@@ -422,12 +421,20 @@ export interface ResumenCuentaQuimica {
   total: number;
 }
 
+/** Entra en la cuenta con la química: toda recepción, y las fabricaciones con
+ * algo que cobrar. Las fabricaciones anteriores a que la química completara
+ * faltantes (`propia` sin maquila ni insumos de la química) no le deben nada. */
+export function conCargoQuimica(r: RecepcionFabrica): boolean {
+  return !r.propia || r.totalMaquila + r.totalMateriasFabrica > 0;
+}
+
 /** Resumen de lo que se le debe a la química (la fábrica) por un conjunto de
  * recepciones: insumos que puso cuando no alcanzó lo nuestro, por materia
  * prima, y maquila, por producto. Lo nuestro (incluidos frascos y envases) no
- * entra. Las que fabricamos nosotros (`propia`) se ignoran. */
+ * entra. Cuentan las de Recepciones y las de Fabricación con cargo de la
+ * química (ver conCargoQuimica). */
 export function resumenCuentaQuimica(recepciones: RecepcionFabrica[]): ResumenCuentaQuimica {
-  const deLaFabrica = recepciones.filter((r) => !r.propia);
+  const deLaFabrica = recepciones.filter(conCargoQuimica);
   const materias = new Map<string, FilaCuentaQuimicaMateria>();
   const productos = new Map<string, FilaCuentaQuimicaProducto>();
   let sinDetalle = 0;

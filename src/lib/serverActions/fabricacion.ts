@@ -490,8 +490,8 @@ export async function eliminarPresentacion(id: string): Promise<Resultado> {
 }
 
 export interface RecepcionFabricaInput {
-  /** La fabricamos nosotros (pestaña Fabricación): sin fábrica, maquila ni
-   * egreso, y todo tiene que alcanzar con lo nuestro. */
+  /** Registrada desde la pestaña Fabricación (solo cambia dónde se lista):
+   * igual que una recepción, la química completa lo que falta y cobra maquila. */
   propia?: boolean;
   proveedorId?: string;
   numeroDocumento?: string;
@@ -534,8 +534,7 @@ async function leerParaRecepcion(tx: Tx, presentacionIds: string[]) {
  * sube el stock de cada producto/insumo, consume lo nuestro FIFO de los
  * lotes, cobra a precio de fábrica lo que faltó (bloquea si la fábrica no lo
  * pone), y crea un egreso por pagar con maquila + materias de la fábrica + IVA.
- * Con `propia` es lo que fabricamos nosotros: mismo camino, sin fábrica, así
- * que no hay maquila ni egreso y bloquea si no alcanza con lo nuestro. */
+ * `propia` (pestaña Fabricación) sigue el mismo camino: solo cambia dónde se lista. */
 export async function registrarRecepcionFabrica(
   input: RecepcionFabricaInput
 ): Promise<Resultado<{ recepcion: RecepcionFabrica; productos: Producto[]; insumos: Insumo[]; movimiento: MovimientoContable | null }>> {
@@ -543,7 +542,6 @@ export async function registrarRecepcionFabrica(
   if (!sesion?.modulos.includes("fabricacion")) return SIN_ACCESO;
   if (!input.lineas.length) return { ok: false, error: "Agrega al menos una presentación" };
   const propia = !!input.propia;
-  if (propia) input = { propia, notas: input.notas, lineas: input.lineas };
 
   const db = getDb();
   const fecha = new Date().toISOString();
@@ -553,11 +551,11 @@ export async function registrarRecepcionFabrica(
   try {
     const resultado = await db.transaction(async (tx) => {
       const datos = await leerParaRecepcion(tx, presentacionIds);
-      const calc = calcularRecepcion(input.lineas, datos.presentaciones, datos.formulas, datos.materias, datos.lotes, datos.destinos, propia);
+      const calc = calcularRecepcion(input.lineas, datos.presentaciones, datos.formulas, datos.materias, datos.lotes, datos.destinos);
       if ("error" in calc) throw new OperacionInvalida(calc.error);
       if (calc.faltantes.length) {
         throw new OperacionInvalida(
-          (propia ? "No alcanza la materia prima: " : "Falta materia prima que la fábrica no pone: ") +
+          "Falta algo que la química no pone (frascos y envases son nuestros; una materia prima necesita precio de fábrica en su ficha): " +
             calc.faltantes.map((f) => `${f.nombre} (faltan ${f.falta} ${f.unidad})`).join("; ")
         );
       }
@@ -573,7 +571,7 @@ export async function registrarRecepcionFabrica(
               id: uidMovimientoContable(),
               tipo: "egreso",
               fecha,
-              descripcion: `Fábrica: ${detalle}`,
+              descripcion: `${propia ? "Fabricación" : "Fábrica"}: ${detalle}`,
               categoria: proveedor?.categoriaGasto || CATEGORIA_GASTO_FABRICA,
               contraparte: proveedor?.nombre,
               rutProveedor: proveedor?.rut || undefined,

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/context/AppContext";
 import { fmtCLP, fmtFecha } from "@/lib/helpers";
-import { calcularRecepcion, compararCategoria, SIN_CATEGORIA } from "@/lib/logic";
+import { calcularRecepcion, compararCategoria, fabricaLaPone, SIN_CATEGORIA, totalesConIva } from "@/lib/logic";
 import { registrarRecepcionFabrica } from "@/lib/serverActions";
 import type { Presentacion } from "@/types";
 import { Label } from "@/components/ui/label";
@@ -21,11 +21,14 @@ interface FilaFabricacion {
 
 const FILA_VACIA: FilaFabricacion = { presentacionId: "", unidades: "" };
 
-/** Lo que fabricamos nosotros: las materias primas salen de lo nuestro (FIFO)
- * y el stock sube en el producto o insumo de la presentación. Sin fábrica,
- * maquila ni egreso; si algo no alcanza, no se puede registrar. */
+/** Fabricación en la química: las materias primas salen primero de lo nuestro
+ * (FIFO) y lo que falta lo pone la química a su precio; se cobra la maquila de
+ * cada presentación y queda un egreso por pagar (ver Cuenta química). Frascos
+ * y envases son nuestros: si no alcanzan, no se puede registrar. */
 export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
   const { data, aplicarLocal } = useApp();
+  const [proveedorId, setProveedorId] = useState("");
+  const [numeroDocumento, setNumeroDocumento] = useState("");
   const [notas, setNotas] = useState("");
   const [filas, setFilas] = useState<FilaFabricacion[]>([FILA_VACIA]);
   const [guardando, setGuardando] = useState(false);
@@ -54,11 +57,11 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
         datos.formulas,
         datos.materiasPrimas,
         datos.lotes,
-        { productos: data.productos, insumos: data.insumos },
-        true
+        { productos: data.productos, insumos: data.insumos }
       )
     : null;
   const valido = calc && !("error" in calc) && calc.faltantes.length === 0;
+  const totales = calc && !("error" in calc) ? totalesConIva(calc.totalMaquila, calc.totalMateriasFabrica) : null;
 
   const setFila = (i: number, cambio: Partial<FilaFabricacion>) => setFilas(filas.map((f, j) => (j === i ? { ...f, ...cambio } : f)));
 
@@ -67,6 +70,8 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
     setGuardando(true);
     const r = await registrarRecepcionFabrica({
       propia: true,
+      proveedorId: proveedorId || undefined,
+      numeroDocumento,
       notas,
       lineas: completas.map((f) => ({ presentacionId: f.presentacionId, unidades: parseDecimal(f.unidades) })),
     });
@@ -77,9 +82,15 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
     aplicarLocal((actual) => ({
       productos: actual.productos.map((p) => prods.get(p.id) || p),
       insumos: actual.insumos.map((i) => ins.get(i.id) || i),
+      movimientosContables: r.movimiento ? [r.movimiento, ...actual.movimientosContables] : actual.movimientosContables,
     }));
-    toast.success("Fabricación registrada: el stock ya subió");
+    toast.success(
+      r.movimiento
+        ? `Fabricación registrada. Por pagar a la química ${fmtCLP(r.movimiento.monto)} (en Contabilidad y en Cuenta química).`
+        : "Fabricación registrada: el stock ya subió"
+    );
     setFilas([FILA_VACIA]);
+    setNumeroDocumento("");
     setNotas("");
     await recargar();
   };
@@ -87,9 +98,10 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
   return (
     <div className="grid gap-6">
       <div className="rounded-lg border border-border bg-card p-4">
-        <h3 className="mb-1 font-semibold">Fabricar con nuestras materias primas</h3>
+        <h3 className="mb-1 font-semibold">Fabricar</h3>
         <p className="mb-3 text-sm text-muted-foreground">
-          Descuenta las materias primas de nuestro stock (costo FIFO) y suma las unidades al producto o insumo. No genera egreso.
+          Usa primero nuestras materias primas (costo FIFO); lo que falte lo pone la química a su precio de fábrica. Se suma la maquila de cada
+          presentación y queda por pagar en Contabilidad y en Cuenta química. Frascos y envases son nuestros.
         </p>
         {opciones.length === 0 && (
           <p className="mb-3 text-sm text-muted-foreground">Primero crea la fórmula y sus presentaciones en la pestaña Fórmulas.</p>
@@ -125,9 +137,25 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
           </div>
         </div>
 
-        <div className="mt-3 grid max-w-md gap-1.5">
-          <Label htmlFor="fab-notas">Nota</Label>
-          <Input id="fab-notas" value={notas} onChange={(e) => setNotas(e.target.value)} />
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="fab-prov">Química (proveedor)</Label>
+            <SelectFab
+              id="fab-prov"
+              value={proveedorId}
+              onChange={setProveedorId}
+              placeholder="Sin proveedor"
+              opciones={[...data.proveedores].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => ({ value: p.id, label: p.nombre }))}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="fab-doc">N° factura / guía (opcional)</Label>
+            <Input id="fab-doc" value={numeroDocumento} onChange={(e) => setNumeroDocumento(e.target.value)} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="fab-notas">Nota</Label>
+            <Input id="fab-notas" value={notas} onChange={(e) => setNotas(e.target.value)} />
+          </div>
         </div>
 
         {calc && "error" in calc && <p className="mt-3 text-sm text-destructive">{calc.error}</p>}
@@ -137,8 +165,8 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
               <div className="mb-1 font-medium">Materias primas</div>
               <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-muted-foreground">
                 <span />
-                <span>Se usa</span>
-                <span>Hay</span>
+                <span>De lo nuestro</span>
+                <span>Pone la química</span>
               </div>
               {calc.usos.map((u) => {
                 const mp = mpPorId.get(u.materiaPrimaId)!;
@@ -147,35 +175,46 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
                   <div key={u.materiaPrimaId} className={`grid grid-cols-[1fr_auto_auto] gap-x-4 ${falta ? "font-semibold text-destructive" : ""}`}>
                     <span>{mp.nombre}</span>
                     <span className="text-right">
-                      {fmtCantidad(u.propia + (falta?.falta ?? 0))} {mp.unidad}
+                      {fmtCantidad(u.propia)} {mp.unidad}
                     </span>
                     <span className="text-right">
-                      {fmtCantidad(mp.stock)} {mp.unidad}
-                      {falta ? ` · FALTAN ${fmtCantidad(falta.falta)}` : ""}
+                      {falta ? `FALTAN ${fmtCantidad(falta.falta)} ${mp.unidad}` : u.fabrica ? `${fmtCantidad(u.fabrica)} ${mp.unidad}` : "-"}
                     </span>
                   </div>
                 );
               })}
             </div>
             <div>
-              <div className="mb-1 font-medium">Costo real por unidad</div>
+              {totales && totales.neto > 0 && (
+                <>
+                  <div className="mb-1 font-medium">Por pagar a la química</div>
+                  <FilaMonto label="Maquila" valor={calc.totalMaquila} />
+                  <FilaMonto label="Materias primas de la química" valor={calc.totalMateriasFabrica} />
+                  <FilaMonto label="IVA 19%" valor={totales.iva} />
+                  <FilaMonto label="Total" valor={totales.total} fuerte />
+                </>
+              )}
+              <div className="mb-1 mt-3 font-medium">Costo real por unidad</div>
               {calc.lineas.map((l, i) => (
                 <div key={i} className="flex justify-between">
                   <span>{l.nombre}</span>
-                  <span>{calc.faltantes.length ? "-" : fmtCLP(Math.round(l.propias / l.unidades))}</span>
+                  <span>{calc.faltantes.length ? "-" : fmtCLP(Math.round((l.maquila + l.materiasFabrica + l.propias) / l.unidades))}</span>
                 </div>
               ))}
-              <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold">
-                <span>Materias primas consumidas</span>
-                <span>{calc.faltantes.length ? "-" : fmtCLP(calc.totalPropias)}</span>
-              </div>
-              <div className="text-xs text-muted-foreground">Neto, a costo FIFO de nuestros lotes.</div>
+              <div className="text-xs text-muted-foreground">Neto: maquila + lo de la química + lo nuestro a costo FIFO.</div>
             </div>
           </div>
         )}
         {calc && !("error" in calc) && calc.faltantes.length > 0 && (
           <p className="mt-3 text-sm text-destructive">
-            No se puede registrar: no alcanza la materia prima. Registra la compra en Materias primas o baja las unidades.
+            No se puede registrar: falta algo que la química no pone.{" "}
+            {calc.faltantes.some((f) => {
+              const mp = mpPorId.get(f.materiaPrimaId);
+              return mp?.tipo === "materia_prima" && !fabricaLaPone(mp);
+            })
+              ? "Para que la química ponga una materia prima, edítala en Materias primas y marca \"La fábrica la puede poner\" con su precio. "
+              : ""}
+            Frascos y envases son nuestros: registra la compra o baja las unidades.
           </p>
         )}
 
@@ -196,10 +235,17 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
               <div key={r.id} className="rounded-lg border border-border bg-card p-3 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">
                   <strong>{fmtFecha(r.fecha)}</strong>
-                  <span className="text-muted-foreground">materias primas consumidas {fmtCLP(r.totalPropias)}</span>
+                  <span className="text-muted-foreground">
+                    {r.totalMaquila + r.totalMateriasFabrica > 0
+                      ? `química ${fmtCLP(totalesConIva(r.totalMaquila, r.totalMateriasFabrica).total)} · `
+                      : ""}
+                    lo nuestro consumido {fmtCLP(r.totalPropias)}
+                  </span>
                 </div>
                 <div className="text-muted-foreground">
-                  {r.lineas.map((l) => `${l.nombre} × ${fmtCantidad(l.unidades)} (${fmtCLP(Math.round(l.propias / l.unidades))} c/u)`).join(" · ")}
+                  {r.lineas
+                    .map((l) => `${l.nombre} × ${fmtCantidad(l.unidades)} (${fmtCLP(Math.round((l.maquila + l.materiasFabrica + l.propias) / l.unidades))} c/u)`)
+                    .join(" · ")}
                   {r.creadoPor ? ` — ${r.creadoPor}` : ""}
                   {r.notas ? ` — ${r.notas}` : ""}
                 </div>
@@ -208,6 +254,15 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function FilaMonto({ label, valor, fuerte }: { label: string; valor: number; fuerte?: boolean }) {
+  return (
+    <div className={`flex justify-between ${fuerte ? "border-t border-border pt-1 font-semibold" : ""}`}>
+      <span>{label}</span>
+      <span>{fmtCLP(valor)}</span>
     </div>
   );
 }

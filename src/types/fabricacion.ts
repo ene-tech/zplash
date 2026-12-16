@@ -112,7 +112,8 @@ export interface RecepcionFabrica {
   totalMaquila: number;
   totalMateriasFabrica: number;
   totalPropias: number;
-  /** La fabricamos nosotros: sin fábrica, maquila ni egreso. */
+  /** Registrada en la pestaña Fabricación (la química completa faltantes y
+   * cobra maquila igual que en una recepción; las antiguas no tienen cargo). */
   propia: boolean;
   movimientoContableId?: string;
   notas?: string;

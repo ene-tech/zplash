@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { fmtCLP, fmtFecha, ymd } from "@/lib/helpers";
-import { resumenCuentaQuimica, totalesConIva } from "@/lib/logic";
+import { conCargoQuimica, resumenCuentaQuimica, totalesConIva } from "@/lib/logic";
 import type { MovimientoContable } from "@/types";
 import {
   Table,
@@ -40,7 +40,7 @@ export default function CuentaQuimicaTab({ datos }: FabricacionTabProps) {
   const movPorId = new Map(data.movimientosContables.map((m) => [m.id, m]));
   const proveedorNombre = (id?: string) =>
     data.proveedores.find((p) => p.id === id)?.nombre || "Sin proveedor";
-  const deLaFabrica = datos.recepciones.filter((r) => !r.propia);
+  const deLaFabrica = datos.recepciones.filter(conCargoQuimica);
   const proveedoresUsados = [
     ...new Set(deLaFabrica.map((r) => r.proveedorId ?? "")),
   ];
@@ -284,7 +284,12 @@ export default function CuentaQuimicaTab({ datos }: FabricacionTabProps) {
                   );
                   return (
                     <TableRow key={r.id}>
-                      <TableCell>{fmtFecha(r.fecha)}</TableCell>
+                      <TableCell>
+                        {fmtFecha(r.fecha)}
+                        <div className="text-xs text-muted-foreground">
+                          {r.propia ? "Fabricación" : "Recepción"}
+                        </div>
+                      </TableCell>
                       <TableCell>
                         {proveedorNombre(r.proveedorId)}
                         {r.numeroDocumento ? ` · N° ${r.numeroDocumento}` : ""}

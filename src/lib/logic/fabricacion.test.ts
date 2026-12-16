@@ -86,19 +86,6 @@ describe("calcularRecepcion", () => {
     expect(r.faltantes).toEqual([{ materiaPrimaId: "fragancia", nombre: "fragancia", unidad: "L", falta: 1.05 }]);
   });
 
-  it("fabricación propia: sin maquila ni fábrica, lo que no alcanza es faltante", () => {
-    const r = calcularRecepcion([{ presentacionId: "p120", unidades: 10 }], pres, formulas, materias, lotes, destinos, true);
-    if ("error" in r) throw new Error(r.error);
-    expect(r.totalMaquila).toBe(0);
-    expect(r.totalMateriasFabrica).toBe(0);
-    // El alcohol tiene precio de fábrica, pero acá no hay fábrica: faltan 0,4 L.
-    expect(r.faltantes).toEqual([{ materiaPrimaId: "alcohol", nombre: "alcohol", unidad: "L", falta: 0.4 }]);
-    const ok = calcularRecepcion([{ presentacionId: "p120", unidades: 5 }], pres, formulas, materias, lotes, destinos, true);
-    if ("error" in ok) throw new Error(ok.error);
-    expect(ok.faltantes).toEqual([]);
-    expect(ok.totalMaquila).toBe(0);
-  });
-
   it("pide unidades enteras para productos y rechaza 0", () => {
     expect(calcularRecepcion([{ presentacionId: "p120", unidades: 1.5 }], pres, formulas, materias, lotes, destinos)).toHaveProperty("error");
     expect(calcularRecepcion([{ presentacionId: "p20l", unidades: 0 }], pres, formulas, materias, lotes, destinos)).toHaveProperty("error");
@@ -355,8 +342,10 @@ describe("química: lo que pone y la cuenta", () => {
         deFabrica: [{ materiaPrimaId: "alcohol", nombre: "alcohol", unidad: "L", cantidad: 0.5, precioUnitario: 3000, monto: 1500 }],
       },
       { ...base, id: "viejo", fecha: "2026-10-01", totalMaquila: 0, totalMateriasFabrica: 700 },
+      // Fabricación antigua, sin nada de la química: no entra.
       { ...base, id: "nuestra", fecha: "2026-12-06", propia: true, totalMaquila: 0, totalMateriasFabrica: 0, totalPropias: 9999 },
     ];
+    expect(resumenCuentaQuimica([...recs, { ...base, id: "fab", fecha: "2026-12-07", propia: true, totalMaquila: 500, totalMateriasFabrica: 0 }]).totalMaquila).toBe(3500);
     const r = resumenCuentaQuimica(recs);
     expect(r.recepciones).toBe(3);
     expect(r.materias).toEqual([
