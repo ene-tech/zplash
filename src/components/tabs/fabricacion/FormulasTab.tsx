@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2, X } from "lucide-react";
+import { Copy, Pencil, Trash2, X } from "lucide-react";
 import SelectFab from "./SelectFab";
 import { aTexto, fmtCantidad, fmtFormato, fmtFormatoCompra, parseDecimal, type FabricacionTabProps } from "./shared";
 
@@ -76,6 +76,15 @@ export default function FormulasTab({ datos, recargar }: FabricacionTabProps) {
                         <div className="flex gap-1">
                           <Button variant="ghost" size="icon-sm" title="Editar fórmula" aria-label="Editar fórmula" onClick={() => setEditando(f)}>
                             <Pencil />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            title="Copiar fórmula"
+                            aria-label="Copiar fórmula"
+                            onClick={() => setEditando({ ...f, id: "", nombre: `${f.nombre} (copia)`, componentes: f.componentes.map((c) => ({ ...c, id: "" })) })}
+                          >
+                            <Copy />
                           </Button>
                           <Button
                             variant="ghost"
@@ -329,7 +338,7 @@ function FormulaDialog({ formula, onClose, datos, recargar }: { formula: Formula
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{formula.id ? "Editar fórmula" : "Nueva fórmula"}</DialogTitle>
+          <DialogTitle>{formula.id ? "Editar fórmula" : formula.componentes.length ? "Copiar fórmula" : "Nueva fórmula"}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
           <div className="grid gap-1.5">
