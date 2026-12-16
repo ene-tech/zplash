@@ -530,11 +530,219 @@ async function leerParaRecepcion(tx: Tx, presentacionIds: string[]) {
   };
 }
 
-/** ÚNICO camino para recibir producto de la fábrica, en UNA transacción:
- * sube el stock de cada producto/insumo, consume lo nuestro FIFO de los
- * lotes, cobra a precio de fábrica lo que faltó (bloquea si la fábrica no lo
- * pone), y crea un egreso por pagar con maquila + materias de la fábrica + IVA.
- * `propia` (pestaña Fabricación) sigue el mismo camino: solo cambia dónde se lista. */
+/** Registra una recepción dentro de una transacción ya abierta: sube el
+ * stock de cada producto/insumo, consume lo nuestro FIFO de los lotes, cobra a
+ * precio de fábrica lo que faltó (bloquea si la fábrica no lo pone), y crea un
+ * egreso por pagar con maquila + materias de la fábrica + IVA. */
+async function registrarRecepcionTx(
+  tx: Tx,
+  input: RecepcionFabricaInput,
+  recepcionId: string,
+  fecha: string,
+  creadoPor: string
+): Promise<{ recepcion: RecepcionFabrica; movimiento: MovimientoContable | null }> {
+  const propia = !!input.propia;
+  const presentacionIds = [...new Set(input.lineas.map((l) => l.presentacionId))];
+  const datos = await leerParaRecepcion(tx, presentacionIds);
+  const calc = calcularRecepcion(input.lineas, datos.presentaciones, datos.formulas, datos.materias, datos.lotes, datos.destinos);
+  if ("error" in calc) throw new OperacionInvalida(calc.error);
+  if (calc.faltantes.length) {
+    throw new OperacionInvalida(
+      "Falta algo que la química no pone (frascos y envases son nuestros; una materia prima necesita precio de fábrica en su ficha): " +
+        calc.faltantes.map((f) => `${f.nombre} (faltan ${f.falta} ${f.unidad})`).join("; ")
+    );
+  }
+
+  const proveedor = input.proveedorId ? (await tx.select().from(proveedores).where(eq(proveedores.id, input.proveedorId)).limit(1))[0] : undefined;
+  const { neto, iva, total } = totalesConIva(calc.totalMaquila, calc.totalMateriasFabrica);
+  const detalle = calc.lineas.map((l) => `${l.nombre} × ${l.unidades}`).join(", ");
+  const movimiento: MovimientoContable | null =
+    neto > 0
+      ? {
+          id: uidMovimientoContable(),
+          tipo: "egreso",
+          fecha,
+          descripcion: `${propia ? "Fabricación" : "Fábrica"}: ${detalle}`,
+          categoria: proveedor?.categoriaGasto || CATEGORIA_GASTO_FABRICA,
+          contraparte: proveedor?.nombre,
+          rutProveedor: proveedor?.rut || undefined,
+          numeroFactura: input.numeroDocumento?.trim() || undefined,
+          tipoDocumento: "Factura",
+          monto: total,
+          estado: "pendiente_pago",
+          notas: `Maquila ${fmtCLP(calc.totalMaquila)} + materias primas de la fábrica ${fmtCLP(calc.totalMateriasFabrica)} = neto ${fmtCLP(neto)} + IVA ${fmtCLP(iva)}`,
+          creadoEn: new Date().toISOString(),
+          creadoPor,
+        }
+      : null;
+
+  await tx.insert(recepcionesFabrica).values({
+    id: recepcionId,
+    fecha,
+    proveedorId: input.proveedorId || null,
+    numeroDocumento: input.numeroDocumento?.trim() || null,
+    totalMaquila: calc.totalMaquila,
+    totalMateriasFabrica: calc.totalMateriasFabrica,
+    totalPropias: calc.totalPropias,
+    propia,
+    movimientoContableId: movimiento?.id ?? null,
+    notas: input.notas?.trim() || null,
+    creadoPor,
+  });
+  await tx.insert(recepcionFabricaLineas).values(
+    calc.lineas.map((l, i) => ({
+      id: `${recepcionId}-${i}`,
+      recepcionId,
+      presentacionId: l.presentacionId ?? null,
+      productoId: l.productoId ?? null,
+      insumoId: l.insumoId ?? null,
+      nombre: l.nombre,
+      unidades: l.unidades,
+      maquila: l.maquila,
+      materiasFabrica: l.materiasFabrica,
+      propias: l.propias,
+    }))
+  );
+  if (calc.deFabrica.length) {
+    await tx.insert(recepcionFabricaMaterias).values(
+      calc.deFabrica.map((d, i) => ({
+        id: `${recepcionId}-f${i}`,
+        recepcionId,
+        materiaPrimaId: d.materiaPrimaId ?? null,
+        nombre: d.nombre,
+        unidad: d.unidad,
+        cantidad: d.cantidad,
+        precioUnitario: d.precioUnitario,
+        monto: d.monto,
+      }))
+    );
+  }
+  for (const l of calc.lineas) {
+    if (l.productoId) await tx.update(productos).set({ stock: sql`${productos.stock} + ${l.unidades}` }).where(eq(productos.id, l.productoId));
+    else if (l.insumoId) await tx.update(insumos).set({ stock: sql`${insumos.stock} + ${l.unidades}` }).where(eq(insumos.id, l.insumoId));
+  }
+  for (const c of calc.consumos) {
+    await tx.update(lotesMateriaPrima).set({ restante: sql`${lotesMateriaPrima.restante} - ${c.cantidad}` }).where(eq(lotesMateriaPrima.id, c.loteId));
+    await tx.update(materiasPrimas).set({ stock: sql`${materiasPrimas.stock} - ${c.cantidad}` }).where(eq(materiasPrimas.id, c.materiaPrimaId));
+    await tx.insert(movimientosMateriaPrima).values({
+      id: `${recepcionId}-${c.loteId}`,
+      materiaPrimaId: c.materiaPrimaId,
+      loteId: c.loteId,
+      fecha,
+      tipo: "consumo",
+      cantidad: -c.cantidad,
+      costoUnitario: c.costoUnitario,
+      recepcionId,
+      notas: propia ? `Fabricación: ${detalle}` : detalle,
+      creadoPor,
+    });
+  }
+  if (movimiento) await tx.insert(movimientosContables).values(dataAccess.movimientoToRow(movimiento));
+
+  const recepcion: RecepcionFabrica = {
+    id: recepcionId,
+    fecha,
+    proveedorId: input.proveedorId,
+    numeroDocumento: input.numeroDocumento?.trim() || undefined,
+    totalMaquila: calc.totalMaquila,
+    totalMateriasFabrica: calc.totalMateriasFabrica,
+    totalPropias: calc.totalPropias,
+    propia,
+    movimientoContableId: movimiento?.id,
+    notas: input.notas?.trim() || undefined,
+    creadoPor,
+    lineas: calc.lineas,
+    deFabrica: calc.deFabrica,
+  };
+  return { recepcion, movimiento };
+}
+
+/** Deshace una recepción o fabricación dentro de una transacción ya abierta:
+ * devuelve a sus lotes lo nuestro que consumió (y borra esos consumos del
+ * historial), baja el stock que sumó en cada producto/insumo, borra su egreso
+ * y la recepción. Bloquea si el egreso ya está pagado en Contabilidad.
+ * No valida stock negativo: eso lo hace quien llama (ver stockNoQuedaNegativo). */
+async function reversarRecepcionTx(tx: Tx, id: string) {
+  const [rec] = await tx.select().from(recepcionesFabrica).where(eq(recepcionesFabrica.id, id)).for("update");
+  if (!rec) throw new OperacionInvalida("Esta fabricación ya no existe: recarga la pantalla");
+  if (rec.movimientoContableId) {
+    const [mov] = await tx.select().from(movimientosContables).where(eq(movimientosContables.id, rec.movimientoContableId)).for("update");
+    if (mov && mov.estado.startsWith("pagado")) {
+      throw new OperacionInvalida("Su egreso ya está pagado en Contabilidad: déjalo por pagar ahí antes de editarla o eliminarla");
+    }
+    if (mov) await tx.delete(movimientosContables).where(eq(movimientosContables.id, mov.id));
+  }
+  const lineas = await tx.select().from(recepcionFabricaLineas).where(eq(recepcionFabricaLineas.recepcionId, id));
+  for (const l of lineas) {
+    if (l.productoId) await tx.update(productos).set({ stock: sql`${productos.stock} - ${l.unidades}` }).where(eq(productos.id, l.productoId));
+    else if (l.insumoId) await tx.update(insumos).set({ stock: sql`${insumos.stock} - ${l.unidades}` }).where(eq(insumos.id, l.insumoId));
+  }
+  const consumos = await tx
+    .select()
+    .from(movimientosMateriaPrima)
+    .where(and(eq(movimientosMateriaPrima.recepcionId, id), eq(movimientosMateriaPrima.tipo, "consumo")));
+  for (const c of consumos) {
+    const cantidad = -c.cantidad; // el consumo se guardó negativo
+    const [lote] = c.loteId ? await tx.select({ id: lotesMateriaPrima.id }).from(lotesMateriaPrima).where(eq(lotesMateriaPrima.id, c.loteId)).for("update") : [];
+    if (lote) {
+      await tx.update(lotesMateriaPrima).set({ restante: sql`${lotesMateriaPrima.restante} + ${cantidad}` }).where(eq(lotesMateriaPrima.id, lote.id));
+    } else {
+      // El lote ya no existe: vuelve como lote nuevo al mismo costo.
+      await tx.insert(lotesMateriaPrima).values({
+        id: uid(),
+        materiaPrimaId: c.materiaPrimaId,
+        fecha: c.fecha,
+        cantidad,
+        restante: cantidad,
+        costoUnitario: c.costoUnitario,
+        notas: "Devuelto al reversar una fabricación",
+        creadoPor: c.creadoPor,
+      });
+    }
+    await tx.update(materiasPrimas).set({ stock: sql`${materiasPrimas.stock} + ${cantidad}` }).where(eq(materiasPrimas.id, c.materiaPrimaId));
+  }
+  await tx.delete(movimientosMateriaPrima).where(eq(movimientosMateriaPrima.recepcionId, id));
+  // Cascada: líneas y detalle de lo que puso la fábrica.
+  await tx.delete(recepcionesFabrica).where(eq(recepcionesFabrica.id, id));
+  return { rec, movimientoContableId: rec.movimientoContableId, lineas };
+}
+
+/** Stock actual de los productos e insumos indicados (con lock). */
+async function stocksDestino(tx: Tx, productoIds: string[], insumoIds: string[]) {
+  const m = new Map<string, number>();
+  const prods = productoIds.length ? await tx.select({ id: productos.id, stock: productos.stock }).from(productos).where(inArray(productos.id, productoIds)).for("update") : [];
+  const ins = insumoIds.length ? await tx.select({ id: insumos.id, stock: insumos.stock }).from(insumos).where(inArray(insumos.id, insumoIds)).for("update") : [];
+  for (const p of prods) m.set(`p:${p.id}`, p.stock);
+  for (const i of ins) m.set(`i:${i.id}`, i.stock);
+  return m;
+}
+
+/** Bloquea si reversar deja negativo (y más bajo que antes) el stock de algún
+ * producto o insumo: ya se vendió o se usó parte de lo fabricado. */
+async function stockNoQuedaNegativo(tx: Tx, antes: Map<string, number>, productoIds: string[], insumoIds: string[], nombres: Map<string, string>) {
+  const despues = await stocksDestino(tx, productoIds, insumoIds);
+  for (const [clave, stock] of despues) {
+    const previo = antes.get(clave) ?? 0;
+    if (stock < 0 && stock < previo) {
+      throw new OperacionInvalida(
+        `${nombres.get(clave) ?? "Un producto"} quedaría con stock ${stock}: ya se vendió o se usó parte de lo fabricado. Ajusta ese stock primero o deja menos unidades.`
+      );
+    }
+  }
+}
+
+async function destinosActualizados(lineas: { productoId?: string | null; insumoId?: string | null }[]) {
+  const db = getDb();
+  const prodIds = [...new Set(lineas.flatMap((l) => (l.productoId ? [l.productoId] : [])))];
+  const insIds = [...new Set(lineas.flatMap((l) => (l.insumoId ? [l.insumoId] : [])))];
+  const prods = prodIds.length ? await db.select().from(productos).where(inArray(productos.id, prodIds)) : [];
+  const ins = insIds.length ? await db.select().from(insumos).where(inArray(insumos.id, insIds)) : [];
+  return { productos: prods.map(dataAccess.productoFromRow), insumos: ins.map(dataAccess.insumoFromRow) };
+}
+
+/** ÚNICO camino para recibir producto de la fábrica, en UNA transacción (ver
+ * registrarRecepcionTx). `propia` (pestaña Fabricación) sigue el mismo camino:
+ * solo cambia dónde se lista. */
 export async function registrarRecepcionFabrica(
   input: RecepcionFabricaInput
 ): Promise<Resultado<{ recepcion: RecepcionFabrica; productos: Producto[]; insumos: Insumo[]; movimiento: MovimientoContable | null }>> {
@@ -542,138 +750,75 @@ export async function registrarRecepcionFabrica(
   if (!sesion?.modulos.includes("fabricacion")) return SIN_ACCESO;
   if (!input.lineas.length) return { ok: false, error: "Agrega al menos una presentación" };
   const propia = !!input.propia;
-
-  const db = getDb();
-  const fecha = new Date().toISOString();
-  const recepcionId = uid();
-  const presentacionIds = [...new Set(input.lineas.map((l) => l.presentacionId))];
-
   try {
-    const resultado = await db.transaction(async (tx) => {
-      const datos = await leerParaRecepcion(tx, presentacionIds);
-      const calc = calcularRecepcion(input.lineas, datos.presentaciones, datos.formulas, datos.materias, datos.lotes, datos.destinos);
-      if ("error" in calc) throw new OperacionInvalida(calc.error);
-      if (calc.faltantes.length) {
-        throw new OperacionInvalida(
-          "Falta algo que la química no pone (frascos y envases son nuestros; una materia prima necesita precio de fábrica en su ficha): " +
-            calc.faltantes.map((f) => `${f.nombre} (faltan ${f.falta} ${f.unidad})`).join("; ")
-        );
-      }
-
-      const proveedor = input.proveedorId
-        ? (await tx.select().from(proveedores).where(eq(proveedores.id, input.proveedorId)).limit(1))[0]
-        : undefined;
-      const { neto, iva, total } = totalesConIva(calc.totalMaquila, calc.totalMateriasFabrica);
-      const detalle = calc.lineas.map((l) => `${l.nombre} × ${l.unidades}`).join(", ");
-      const movimiento: MovimientoContable | null =
-        neto > 0
-          ? {
-              id: uidMovimientoContable(),
-              tipo: "egreso",
-              fecha,
-              descripcion: `${propia ? "Fabricación" : "Fábrica"}: ${detalle}`,
-              categoria: proveedor?.categoriaGasto || CATEGORIA_GASTO_FABRICA,
-              contraparte: proveedor?.nombre,
-              rutProveedor: proveedor?.rut || undefined,
-              numeroFactura: input.numeroDocumento?.trim() || undefined,
-              tipoDocumento: "Factura",
-              monto: total,
-              estado: "pendiente_pago",
-              notas: `Maquila ${fmtCLP(calc.totalMaquila)} + materias primas de la fábrica ${fmtCLP(calc.totalMateriasFabrica)} = neto ${fmtCLP(neto)} + IVA ${fmtCLP(iva)}`,
-              creadoEn: fecha,
-              creadoPor: sesion.nombre,
-            }
-          : null;
-
-      await tx.insert(recepcionesFabrica).values({
-        id: recepcionId,
-        fecha,
-        proveedorId: input.proveedorId || null,
-        numeroDocumento: input.numeroDocumento?.trim() || null,
-        totalMaquila: calc.totalMaquila,
-        totalMateriasFabrica: calc.totalMateriasFabrica,
-        totalPropias: calc.totalPropias,
-        propia,
-        movimientoContableId: movimiento?.id ?? null,
-        notas: input.notas?.trim() || null,
-        creadoPor: sesion.nombre,
-      });
-      await tx.insert(recepcionFabricaLineas).values(
-        calc.lineas.map((l, i) => ({
-          id: `${recepcionId}-${i}`,
-          recepcionId,
-          presentacionId: l.presentacionId ?? null,
-          productoId: l.productoId ?? null,
-          insumoId: l.insumoId ?? null,
-          nombre: l.nombre,
-          unidades: l.unidades,
-          maquila: l.maquila,
-          materiasFabrica: l.materiasFabrica,
-          propias: l.propias,
-        }))
-      );
-      if (calc.deFabrica.length) {
-        await tx.insert(recepcionFabricaMaterias).values(
-          calc.deFabrica.map((d, i) => ({
-            id: `${recepcionId}-f${i}`,
-            recepcionId,
-            materiaPrimaId: d.materiaPrimaId ?? null,
-            nombre: d.nombre,
-            unidad: d.unidad,
-            cantidad: d.cantidad,
-            precioUnitario: d.precioUnitario,
-            monto: d.monto,
-          }))
-        );
-      }
-      for (const l of calc.lineas) {
-        if (l.productoId) await tx.update(productos).set({ stock: sql`${productos.stock} + ${l.unidades}` }).where(eq(productos.id, l.productoId));
-        else if (l.insumoId) await tx.update(insumos).set({ stock: sql`${insumos.stock} + ${l.unidades}` }).where(eq(insumos.id, l.insumoId));
-      }
-      for (const c of calc.consumos) {
-        await tx.update(lotesMateriaPrima).set({ restante: sql`${lotesMateriaPrima.restante} - ${c.cantidad}` }).where(eq(lotesMateriaPrima.id, c.loteId));
-        await tx.update(materiasPrimas).set({ stock: sql`${materiasPrimas.stock} - ${c.cantidad}` }).where(eq(materiasPrimas.id, c.materiaPrimaId));
-        await tx.insert(movimientosMateriaPrima).values({
-          id: `${recepcionId}-${c.loteId}`,
-          materiaPrimaId: c.materiaPrimaId,
-          loteId: c.loteId,
-          fecha,
-          tipo: "consumo",
-          cantidad: -c.cantidad,
-          costoUnitario: c.costoUnitario,
-          recepcionId,
-          notas: propia ? `Fabricación: ${detalle}` : detalle,
-          creadoPor: sesion.nombre,
-        });
-      }
-      if (movimiento) await tx.insert(movimientosContables).values(dataAccess.movimientoToRow(movimiento));
-
-      const recepcion: RecepcionFabrica = {
-        id: recepcionId,
-        fecha,
-        proveedorId: input.proveedorId,
-        numeroDocumento: input.numeroDocumento?.trim() || undefined,
-        totalMaquila: calc.totalMaquila,
-        totalMateriasFabrica: calc.totalMateriasFabrica,
-        totalPropias: calc.totalPropias,
-        propia,
-        movimientoContableId: movimiento?.id,
-        notas: input.notas?.trim() || undefined,
-        creadoPor: sesion.nombre,
-        lineas: calc.lineas,
-        deFabrica: calc.deFabrica,
-      };
-      return { recepcion, movimiento };
-    });
-
-    const prodIds = resultado.recepcion.lineas.flatMap((l) => (l.productoId ? [l.productoId] : []));
-    const insIds = resultado.recepcion.lineas.flatMap((l) => (l.insumoId ? [l.insumoId] : []));
-    const prods = prodIds.length ? await db.select().from(productos).where(inArray(productos.id, prodIds)) : [];
-    const ins = insIds.length ? await db.select().from(insumos).where(inArray(insumos.id, insIds)) : [];
-    return { ok: true, ...resultado, productos: prods.map(dataAccess.productoFromRow), insumos: ins.map(dataAccess.insumoFromRow) };
+    const resultado = await getDb().transaction((tx) => registrarRecepcionTx(tx, input, uid(), new Date().toISOString(), sesion.nombre));
+    return { ok: true, ...resultado, ...(await destinosActualizados(resultado.recepcion.lineas)) };
   } catch (error) {
     if (error instanceof OperacionInvalida) return { ok: false, error: error.message };
     console.error("Error registrando recepción de fábrica", error);
     return { ok: false, error: `No se pudo guardar la ${propia ? "fabricación" : "recepción"}. Revisa la conexión e inténtalo de nuevo.` };
+  }
+}
+
+/** Elimina una recepción o fabricación y deshace todo lo que hizo, en UNA
+ * transacción: lotes y stock de materias primas, stock de productos/insumos,
+ * egreso por pagar y su detalle. */
+export async function eliminarRecepcionFabrica(
+  id: string
+): Promise<Resultado<{ productos: Producto[]; insumos: Insumo[]; movimientoEliminadoId?: string }>> {
+  const sesion = await sesionActual();
+  if (!sesion?.modulos.includes("fabricacion")) return SIN_ACCESO;
+  try {
+    const r = await getDb().transaction(async (tx) => {
+      const lineas = await tx.select().from(recepcionFabricaLineas).where(eq(recepcionFabricaLineas.recepcionId, id));
+      const prodIds = [...new Set(lineas.flatMap((l) => (l.productoId ? [l.productoId] : [])))];
+      const insIds = [...new Set(lineas.flatMap((l) => (l.insumoId ? [l.insumoId] : [])))];
+      const nombres = new Map(lineas.map((l) => [l.productoId ? `p:${l.productoId}` : `i:${l.insumoId}`, l.nombre]));
+      const antes = await stocksDestino(tx, prodIds, insIds);
+      const rev = await reversarRecepcionTx(tx, id);
+      await stockNoQuedaNegativo(tx, antes, prodIds, insIds, nombres);
+      return rev;
+    });
+    return { ok: true, ...(await destinosActualizados(r.lineas)), movimientoEliminadoId: r.movimientoContableId ?? undefined };
+  } catch (error) {
+    if (error instanceof OperacionInvalida) return { ok: false, error: error.message };
+    console.error("Error eliminando recepción de fábrica", error);
+    return { ok: false, error: "No se pudo eliminar. Revisa la conexión e inténtalo de nuevo." };
+  }
+}
+
+/** Edita una recepción o fabricación: la deshace y la vuelve a registrar con
+ * los datos nuevos (misma fecha e id), todo en UNA transacción. Si algo no
+ * cuadra (faltantes, stock negativo, egreso pagado), no cambia nada. */
+export async function editarRecepcionFabrica(
+  id: string,
+  input: RecepcionFabricaInput
+): Promise<
+  Resultado<{ recepcion: RecepcionFabrica; productos: Producto[]; insumos: Insumo[]; movimiento: MovimientoContable | null; movimientoEliminadoId?: string }>
+> {
+  const sesion = await sesionActual();
+  if (!sesion?.modulos.includes("fabricacion")) return SIN_ACCESO;
+  if (!input.lineas.length) return { ok: false, error: "Agrega al menos una presentación" };
+  try {
+    const r = await getDb().transaction(async (tx) => {
+      const lineasViejas = await tx.select().from(recepcionFabricaLineas).where(eq(recepcionFabricaLineas.recepcionId, id));
+      const presIds = [...new Set(input.lineas.map((l) => l.presentacionId))];
+      const presRows = presIds.length ? await tx.select().from(presentaciones).where(inArray(presentaciones.id, presIds)) : [];
+      const todas = [...lineasViejas, ...presRows];
+      const prodIds = [...new Set(todas.flatMap((l) => (l.productoId ? [l.productoId] : [])))];
+      const insIds = [...new Set(todas.flatMap((l) => (l.insumoId ? [l.insumoId] : [])))];
+      const nombres = new Map(lineasViejas.map((l) => [l.productoId ? `p:${l.productoId}` : `i:${l.insumoId}`, l.nombre]));
+      const antes = await stocksDestino(tx, prodIds, insIds);
+      const rev = await reversarRecepcionTx(tx, id);
+      const nueva = await registrarRecepcionTx(tx, { ...input, propia: rev.rec.propia }, id, rev.rec.fecha, rev.rec.creadoPor || sesion.nombre);
+      await stockNoQuedaNegativo(tx, antes, prodIds, insIds, nombres);
+      return { ...nueva, movimientoEliminadoId: rev.movimientoContableId ?? undefined, lineasViejas };
+    });
+    const { lineasViejas, ...resto } = r;
+    return { ok: true, ...resto, ...(await destinosActualizados([...lineasViejas, ...r.recepcion.lineas])) };
+  } catch (error) {
+    if (error instanceof OperacionInvalida) return { ok: false, error: error.message };
+    console.error("Error editando recepción de fábrica", error);
+    return { ok: false, error: "No se pudo guardar el cambio. Revisa la conexión e inténtalo de nuevo." };
   }
 }

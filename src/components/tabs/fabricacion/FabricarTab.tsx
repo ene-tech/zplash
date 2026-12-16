@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { useApp } from "@/context/AppContext";
+import { useApp, useAppUi } from "@/context/AppContext";
 import { fmtCLP, fmtFecha } from "@/lib/helpers";
-import { calcularRecepcion, compararCategoria, fabricaLaPone, SIN_CATEGORIA, totalesConIva } from "@/lib/logic";
-import { registrarRecepcionFabrica } from "@/lib/serverActions";
-import type { Presentacion } from "@/types";
+import { calcularRecepcion, compararCategoria, fabricaLaPone, lotesConDevolucion, SIN_CATEGORIA, totalesConIva } from "@/lib/logic";
+import { editarRecepcionFabrica, eliminarRecepcionFabrica, registrarRecepcionFabrica } from "@/lib/serverActions";
+import type { Insumo, MovimientoContable, Presentacion, Producto, RecepcionFabrica } from "@/types";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { X } from "lucide-react";
+import { Pencil, Trash2, X } from "lucide-react";
 import SelectFab from "./SelectFab";
 import { fmtCantidad, fmtFormato, parseDecimal, type FabricacionTabProps } from "./shared";
 
@@ -27,6 +27,9 @@ const FILA_VACIA: FilaFabricacion = { presentacionId: "", unidades: "" };
  * y envases son nuestros: si no alcanzan, no se puede registrar. */
 export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
   const { data, aplicarLocal } = useApp();
+  const { patchUi } = useAppUi();
+  /** Fabricación anterior que se está editando (el formulario de arriba la carga). */
+  const [editandoId, setEditandoId] = useState<string | null>(null);
   const [proveedorId, setProveedorId] = useState("");
   const [numeroDocumento, setNumeroDocumento] = useState("");
   const [notas, setNotas] = useState("");
@@ -56,7 +59,8 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
         datos.presentaciones,
         datos.formulas,
         datos.materiasPrimas,
-        datos.lotes,
+        // Al editar, lo que consumió esta fabricación vuelve a estar disponible.
+        editandoId ? lotesConDevolucion(datos.lotes, datos.movimientos, editandoId) : datos.lotes,
         { productos: data.productos, insumos: data.insumos }
       )
     : null;
@@ -65,40 +69,94 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
 
   const setFila = (i: number, cambio: Partial<FilaFabricacion>) => setFilas(filas.map((f, j) => (j === i ? { ...f, ...cambio } : f)));
 
-  const registrar = async () => {
-    if (!valido) return;
-    setGuardando(true);
-    const r = await registrarRecepcionFabrica({
-      propia: true,
-      proveedorId: proveedorId || undefined,
-      numeroDocumento,
-      notas,
-      lineas: completas.map((f) => ({ presentacionId: f.presentacionId, unidades: parseDecimal(f.unidades) })),
-    });
-    setGuardando(false);
-    if (!r.ok) return toast.error(r.error);
+  /** Deja la app al día después de registrar, editar o eliminar. */
+  const aplicarResultado = (r: { productos: Producto[]; insumos: Insumo[]; movimiento?: MovimientoContable | null; movimientoEliminadoId?: string }) => {
     const prods = new Map(r.productos.map((p) => [p.id, p]));
     const ins = new Map(r.insumos.map((i) => [i.id, i]));
     aplicarLocal((actual) => ({
       productos: actual.productos.map((p) => prods.get(p.id) || p),
       insumos: actual.insumos.map((i) => ins.get(i.id) || i),
-      movimientosContables: r.movimiento ? [r.movimiento, ...actual.movimientosContables] : actual.movimientosContables,
+      movimientosContables: [
+        ...(r.movimiento ? [r.movimiento] : []),
+        ...actual.movimientosContables.filter((m) => m.id !== r.movimientoEliminadoId),
+      ],
     }));
-    toast.success(
-      r.movimiento
-        ? `Fabricación registrada. Por pagar a la química ${fmtCLP(r.movimiento.monto)} (en Contabilidad y en Cuenta química).`
-        : "Fabricación registrada: el stock ya subió"
-    );
+  };
+
+  const limpiar = () => {
+    setEditandoId(null);
     setFilas([FILA_VACIA]);
+    setProveedorId("");
     setNumeroDocumento("");
     setNotas("");
+  };
+
+  const registrar = async () => {
+    if (!valido) return;
+    setGuardando(true);
+    const input = {
+      propia: true,
+      proveedorId: proveedorId || undefined,
+      numeroDocumento,
+      notas,
+      lineas: completas.map((f) => ({ presentacionId: f.presentacionId, unidades: parseDecimal(f.unidades) })),
+    };
+    const r = editandoId ? await editarRecepcionFabrica(editandoId, input) : await registrarRecepcionFabrica(input);
+    setGuardando(false);
+    if (!r.ok) return toast.error(r.error);
+    aplicarResultado(r);
+    const accion = editandoId ? "Fabricación corregida" : "Fabricación registrada";
+    toast.success(
+      r.movimiento
+        ? `${accion}. Por pagar a la química ${fmtCLP(r.movimiento.monto)} (en Contabilidad y en Cuenta química).`
+        : `${accion}: el stock ya está al día`
+    );
+    limpiar();
     await recargar();
+  };
+
+  const editar = (r: RecepcionFabrica) => {
+    const filasR = r.lineas.filter((l) => l.presentacionId).map((l) => ({ presentacionId: l.presentacionId!, unidades: String(l.unidades).replace(".", ",") }));
+    if (filasR.length !== r.lineas.length) return void toast.error("Una de sus presentaciones ya no existe: elimínala y regístrala de nuevo");
+    setEditandoId(r.id);
+    setFilas(filasR);
+    setProveedorId(r.proveedorId ?? "");
+    setNumeroDocumento(r.numeroDocumento ?? "");
+    setNotas(r.notas ?? "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const eliminar = (r: RecepcionFabrica) => {
+    patchUi({
+      modal: {
+        type: "confirm",
+        mensaje:
+          `¿Eliminar la fabricación del ${fmtFecha(r.fecha)}? Se deshace todo: vuelven las materias primas a nuestro stock, ` +
+          `baja el stock de ${r.lineas.map((l) => `${l.nombre} (${fmtCantidad(l.unidades)})`).join(", ")}` +
+          (r.movimientoContableId ? " y se borra su egreso por pagar a la química." : "."),
+        danger: true,
+        onConfirm: async () => {
+          const res = await eliminarRecepcionFabrica(r.id);
+          if (!res.ok) return void toast.error(res.error);
+          aplicarResultado(res);
+          if (editandoId === r.id) limpiar();
+          toast.success("Fabricación eliminada: todo quedó como antes");
+          await recargar();
+        },
+      },
+    });
   };
 
   return (
     <div className="grid gap-6">
       <div className="rounded-lg border border-border bg-card p-4">
-        <h3 className="mb-1 font-semibold">Fabricar</h3>
+        <h3 className="mb-1 font-semibold">{editandoId ? "Editar fabricación" : "Fabricar"}</h3>
+        {editandoId && (
+          <p className="mb-2 text-sm font-medium">
+            Corrigiendo la fabricación del {fmtFecha(anteriores.find((r) => r.id === editandoId)?.fecha ?? "")}: al guardar se deshace y se vuelve a
+            registrar con estos datos (stock, materias primas y egreso).
+          </p>
+        )}
         <p className="mb-3 text-sm text-muted-foreground">
           Usa primero nuestras materias primas (costo FIFO); lo que falte lo pone la química a su precio de fábrica. Se suma la maquila de cada
           presentación y queda por pagar en Contabilidad y en Cuenta química. Frascos y envases son nuestros.
@@ -220,8 +278,13 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
 
         <div className="mt-4">
           <Button onClick={registrar} disabled={!valido || guardando}>
-            {guardando ? "Guardando…" : "Registrar fabricación"}
+            {guardando ? "Guardando…" : editandoId ? "Guardar cambios" : "Registrar fabricación"}
           </Button>
+          {editandoId && (
+            <Button variant="ghost" className="ml-2" onClick={limpiar} disabled={guardando}>
+              Cancelar
+            </Button>
+          )}
         </div>
       </div>
 
@@ -233,8 +296,16 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
           <div className="grid gap-2">
             {anteriores.map((r) => (
               <div key={r.id} className="rounded-lg border border-border bg-card p-3 text-sm">
-                <div className="flex flex-wrap justify-between gap-2">
-                  <strong>{fmtFecha(r.fecha)}</strong>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1">
+                    <strong>{fmtFecha(r.fecha)}</strong>
+                    <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => editar(r)}>
+                      <Pencil />
+                    </Button>
+                    <Button variant="ghost" size="icon-sm" title="Eliminar" aria-label="Eliminar" onClick={() => eliminar(r)}>
+                      <Trash2 />
+                    </Button>
+                  </span>
                   <span className="text-muted-foreground">
                     {r.totalMaquila + r.totalMateriasFabrica > 0
                       ? `química ${fmtCLP(totalesConIva(r.totalMaquila, r.totalMateriasFabrica).total)} · `

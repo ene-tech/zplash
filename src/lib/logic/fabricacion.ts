@@ -1,4 +1,4 @@
-import type { Formula, LoteMateriaPrima, MateriaDeFabrica, MateriaPrima, Presentacion, RecepcionFabrica, RecepcionFabricaLinea } from "@/types";
+import type { Formula, LoteMateriaPrima, MateriaDeFabrica, MateriaPrima, MovimientoMateriaPrima, Presentacion, RecepcionFabrica, RecepcionFabricaLinea } from "@/types";
 
 /** Cantidades de materia prima con 3 decimales (ml/g si la unidad es L/kg). */
 export function redondearCantidad(n: number): number {
@@ -481,6 +481,23 @@ export function resumenCuentaQuimica(recepciones: RecepcionFabrica[]): ResumenCu
     iva,
     total,
   };
+}
+
+/** Lotes como quedarían si se deshace la recepción `recepcionId`: lo que
+ * consumió vuelve a su lote. Sirve para previsualizar una edición; un lote que
+ * se había agotado (no viene en `lotes`) vuelve al principio, porque lo FIFO
+ * consume primero los más antiguos. El cálculo real lo hace el servidor. */
+export function lotesConDevolucion(lotes: LoteMateriaPrima[], movimientos: MovimientoMateriaPrima[], recepcionId: string): LoteMateriaPrima[] {
+  const out = lotes.map((l) => ({ ...l }));
+  const agotados: LoteMateriaPrima[] = [];
+  for (const m of movimientos) {
+    if (m.recepcionId !== recepcionId || m.tipo !== "consumo") continue;
+    const cantidad = -m.cantidad;
+    const lote = out.find((l) => l.id === m.loteId) ?? agotados.find((l) => l.id === m.loteId);
+    if (lote) lote.restante = redondearCantidad(lote.restante + cantidad);
+    else agotados.push({ id: m.loteId ?? m.id, materiaPrimaId: m.materiaPrimaId, fecha: m.fecha, cantidad, restante: cantidad, costoUnitario: m.costoUnitario });
+  }
+  return [...agotados, ...out];
 }
 
 /** Saca `cantidad` de los lotes FIFO (para un ajuste negativo). Devuelve qué

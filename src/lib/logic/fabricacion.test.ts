@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Formula, LoteMateriaPrima, MateriaPrima, Presentacion, RecepcionFabrica } from "@/types";
-import { calcularRecepcion, compararCategoria, consumirFifo, costoEstimadoPorUnidad, costoMezclaPorLitro, filasProductosTerminados, resumenCuentaQuimica, totalesConIva, validarFormula, validarPresentacion } from "./fabricacion";
+import { calcularRecepcion, compararCategoria, consumirFifo, costoEstimadoPorUnidad, costoMezclaPorLitro, filasProductosTerminados, lotesConDevolucion, resumenCuentaQuimica, totalesConIva, validarFormula, validarPresentacion } from "./fabricacion";
 
 const mp = (id: string, precioFabrica?: number, unidad = "L"): MateriaPrima => ({
   id,
@@ -358,5 +358,22 @@ describe("química: lo que pone y la cuenta", () => {
     expect(r.totalInsumos).toBe(3200);
     expect(r.totalMaquila).toBe(3000);
     expect(r).toMatchObject({ neto: 6200, iva: 1178, total: 7378 });
+  });
+});
+
+describe("lotesConDevolucion", () => {
+  it("devuelve lo consumido a su lote y trae al principio los lotes agotados", () => {
+    const lotes = [lote("b", "alcohol", 1, 2000)];
+    const movs = [
+      { id: "m1", materiaPrimaId: "alcohol", loteId: "a", fecha: "2026-12-01", tipo: "consumo" as const, cantidad: -2, costoUnitario: 1500, recepcionId: "r" },
+      { id: "m2", materiaPrimaId: "alcohol", loteId: "b", fecha: "2026-12-01", tipo: "consumo" as const, cantidad: -0.5, costoUnitario: 2000, recepcionId: "r" },
+      { id: "m3", materiaPrimaId: "alcohol", loteId: "b", fecha: "2026-12-02", tipo: "consumo" as const, cantidad: -9, costoUnitario: 2000, recepcionId: "otra" },
+    ];
+    const r = lotesConDevolucion(lotes, movs, "r");
+    expect(r.map((l) => [l.id, l.restante])).toEqual([
+      ["a", 2],
+      ["b", 1.5],
+    ]);
+    expect(lotes[0].restante).toBe(1);
   });
 });
