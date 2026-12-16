@@ -7,6 +7,14 @@ export function redondearCantidad(n: number): number {
 
 export const SIN_CATEGORIA = "Sin categoría";
 
+/** Proveedor que somos nosotros (marca propia). Fabricación solo suma stock a
+ * productos/insumos de este proveedor. Se crea con scripts/sql/crear-proveedor-zuper.sql. */
+export const PROVEEDOR_ZUPER_ID = "prov-zuper";
+
+export function esDeZuper(item: { proveedorId?: string | null }): boolean {
+  return item.proveedorId === PROVEEDOR_ZUPER_ID;
+}
+
 /** Orden de categorías en todas las pestañas: alfabético, "Sin categoría" al final. */
 export function compararCategoria(a: string, b: string): number {
   if (a === b) return 0;

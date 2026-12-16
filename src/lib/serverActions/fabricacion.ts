@@ -24,6 +24,7 @@ import {
   calcularRecepcion,
   consumirFifo,
   redondearCantidad,
+  PROVEEDOR_ZUPER_ID,
   totalesConIva,
   validarFormula,
   validarPresentacion,
@@ -453,6 +454,12 @@ export async function guardarPresentacion(p: Presentacion): Promise<Resultado> {
   if (errores.length) return { ok: false, error: errores[0] };
   const id = p.id || uid();
   try {
+    const [destino] = p.productoId
+      ? await getDb().select({ proveedorId: productos.proveedorId }).from(productos).where(eq(productos.id, p.productoId))
+      : await getDb().select({ proveedorId: insumos.proveedorId }).from(insumos).where(eq(insumos.id, p.insumoId!));
+    if (destino?.proveedorId !== PROVEEDOR_ZUPER_ID) {
+      return { ok: false, error: "Solo se fabrican productos de marca propia: asígnale el proveedor ZUPER en su ficha" };
+    }
     await getDb().transaction(async (tx) => {
       const campos = {
         formulaId: p.formulaId,

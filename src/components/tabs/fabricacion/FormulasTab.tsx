@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import PriceInput from "@/components/PriceInput";
 import { useApp } from "@/context/AppContext";
 import { fmtCLP } from "@/lib/helpers";
-import { compararCategoria, costoEstimadoPorUnidad, costoMezclaPorLitro, redondearCantidad, SIN_CATEGORIA } from "@/lib/logic";
+import { compararCategoria, costoEstimadoPorUnidad, costoMezclaPorLitro, esDeZuper, redondearCantidad, SIN_CATEGORIA } from "@/lib/logic";
 import { eliminarFormula, eliminarPresentacion, guardarFormula, guardarPresentacion } from "@/lib/serverActions";
 import type { Formula, Presentacion } from "@/types";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -405,9 +405,12 @@ function PresentacionDialog({ pres, onClose, datos, recargar }: { pres: Presenta
   const [guardando, setGuardando] = useState(false);
 
   // Un producto/insumo con presentación no se ofrece para otra (son unique).
+  // Solo se fabrica marca propia: se ofrecen los de proveedor ZUPER (el destino
+  // actual se sigue mostrando para no dejar el select en blanco; el servidor
+  // rechaza guardarlo si no es ZUPER).
   const ocupados = new Set(datos.presentaciones.filter((p) => p.id !== pres.id).flatMap((p) => [p.productoId, p.insumoId]));
-  const prods = data.productos.filter((p) => (p.activo || `p:${p.id}` === destino) && !ocupados.has(p.id)).sort((a, b) => a.detalle.localeCompare(b.detalle));
-  const ins = data.insumos.filter((i) => (i.activo || `i:${i.id}` === destino) && !ocupados.has(i.id)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const prods = data.productos.filter((p) => (p.id === pres.productoId || (esDeZuper(p) && p.activo)) && !ocupados.has(p.id)).sort((a, b) => a.detalle.localeCompare(b.detalle));
+  const ins = data.insumos.filter((i) => (i.id === pres.insumoId || (esDeZuper(i) && i.activo)) && !ocupados.has(i.id)).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const materias = datos.materiasPrimas.filter((m) => m.activa || filas.some((f) => f.materiaPrimaId === m.id));
   const unidad = (id: string) => datos.materiasPrimas.find((m) => m.id === id)?.unidad || "";
 
@@ -448,7 +451,7 @@ function PresentacionDialog({ pres, onClose, datos, recargar }: { pres: Presenta
                 ...ins.map((i) => ({ value: `i:${i.id}`, label: i.nombre, grupo: "Insumos del lavado" })),
               ]}
             />
-            <span className="text-xs text-muted-foreground">Si no está, créalo primero en Inventario (Productos o Insumos).</span>
+            <span className="text-xs text-muted-foreground">Solo aparecen los de proveedor ZUPER. Si no está, créalo (o asígnale ese proveedor) en Inventario (Productos o Insumos).</span>
           </div>
           <div className="grid grid-cols-[1fr_7rem] gap-3">
             <div className="grid gap-1.5">
