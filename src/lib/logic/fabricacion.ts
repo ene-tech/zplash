@@ -1,4 +1,4 @@
-import type { Formula, LoteMateriaPrima, MateriaPrima, Presentacion, RecepcionFabrica, RecepcionFabricaLinea } from "@/types";
+import type { Formula, LoteMateriaPrima, MateriaDeFabrica, MateriaPrima, Presentacion, RecepcionFabrica, RecepcionFabricaLinea } from "@/types";
 
 /** Cantidades de materia prima con 3 decimales (ml/g si la unidad es L/kg). */
 export function redondearCantidad(n: number): number {
@@ -267,14 +267,22 @@ export interface RecepcionCalculada {
   consumos: ConsumoLote[];
   usos: UsoMateriaPrima[];
   faltantes: Faltante[];
+  /** Lo que pone la fábrica, por materia prima (cantidad, precio y monto neto). */
+  deFabrica: MateriaDeFabrica[];
   totalMaquila: number;
   totalMateriasFabrica: number;
   totalPropias: number;
 }
 
+/** La fábrica (la química) solo pone materias primas a granel: frascos,
+ * envases y demás insumos son siempre nuestros, aunque tengan precio de fábrica. */
+export function fabricaLaPone(mp: Pick<MateriaPrima, "tipo" | "precioFabrica">): boolean {
+  return mp.tipo === "materia_prima" && mp.precioFabrica !== undefined;
+}
+
 /** Arma una recepción. Por cada materia prima se consume primero lo nuestro,
  * del lote más antiguo (FIFO); lo que falta lo pone la fábrica a su precio.
- * Si la fábrica no la pone, queda en `faltantes` y no se debe guardar.
+ * Si la fábrica no la pone (ver fabricaLaPone), queda en `faltantes` y no se debe guardar.
  * Con `propia` (la fabricamos nosotros) no hay fábrica: sin maquila y todo lo
  * que no alcance con lo nuestro es faltante.
  * `lotes` deben venir del más antiguo al más nuevo. */
@@ -337,9 +345,9 @@ export function calcularRecepcion(
         consumos.set(lote.id, c);
       }
       if (pendiente > 0) {
-        if (propia || mp.precioFabrica === undefined) faltan.set(mpId, redondearCantidad((faltan.get(mpId) ?? 0) + pendiente));
+        if (propia || !fabricaLaPone(mp)) faltan.set(mpId, redondearCantidad((faltan.get(mpId) ?? 0) + pendiente));
         else {
-          materiasFabrica += pendiente * mp.precioFabrica;
+          materiasFabrica += pendiente * mp.precioFabrica!;
           uso.fabrica = redondearCantidad(uso.fabrica + pendiente);
         }
       }
@@ -365,9 +373,106 @@ export function calcularRecepcion(
       const mp = mpPorId.get(id)!;
       return { materiaPrimaId: id, nombre: mp.nombre, unidad: mp.unidad, falta };
     }),
+    deFabrica: [...usos.values()]
+      .filter((u) => u.fabrica > 0)
+      .map((u) => {
+        const mp = mpPorId.get(u.materiaPrimaId)!;
+        const precioUnitario = mp.precioFabrica ?? 0;
+        return { materiaPrimaId: mp.id, nombre: mp.nombre, unidad: mp.unidad, cantidad: u.fabrica, precioUnitario, monto: Math.round(u.fabrica * precioUnitario) };
+      }),
     totalMaquila: lineas.reduce((s, l) => s + l.maquila, 0),
     totalMateriasFabrica: lineas.reduce((s, l) => s + l.materiasFabrica, 0),
     totalPropias: lineas.reduce((s, l) => s + l.propias, 0),
+  };
+}
+
+/** Una materia prima en la cuenta con la química: cuánto entregó y cuánto se le debe. */
+export interface FilaCuentaQuimicaMateria {
+  clave: string;
+  materiaPrimaId?: string;
+  nombre: string;
+  unidad: string;
+  cantidad: number;
+  /** Neto. */
+  monto: number;
+  /** Neto por unidad: monto / cantidad (si el precio cambió entre recepciones, es el promedio). */
+  precioPromedio: number;
+}
+
+export interface FilaCuentaQuimicaProducto {
+  nombre: string;
+  unidades: number;
+  /** Neto. */
+  maquila: number;
+}
+
+export interface ResumenCuentaQuimica {
+  recepciones: number;
+  materias: FilaCuentaQuimicaMateria[];
+  productos: FilaCuentaQuimicaProducto[];
+  /** Insumos que puso la química en recepciones sin detalle por materia prima (anteriores a guardarlo). */
+  sinDetalle: number;
+  recepcionesSinDetalle: number;
+  /** Diferencia entre el total facturado (redondeado por línea) y la suma del detalle. */
+  redondeo: number;
+  totalMaquila: number;
+  totalInsumos: number;
+  neto: number;
+  iva: number;
+  total: number;
+}
+
+/** Resumen de lo que se le debe a la química (la fábrica) por un conjunto de
+ * recepciones: insumos que puso cuando no alcanzó lo nuestro, por materia
+ * prima, y maquila, por producto. Lo nuestro (incluidos frascos y envases) no
+ * entra. Las que fabricamos nosotros (`propia`) se ignoran. */
+export function resumenCuentaQuimica(recepciones: RecepcionFabrica[]): ResumenCuentaQuimica {
+  const deLaFabrica = recepciones.filter((r) => !r.propia);
+  const materias = new Map<string, FilaCuentaQuimicaMateria>();
+  const productos = new Map<string, FilaCuentaQuimicaProducto>();
+  let sinDetalle = 0;
+  let recepcionesSinDetalle = 0;
+  let sumaDetalle = 0;
+  for (const r of deLaFabrica) {
+    if (r.totalMateriasFabrica > 0 && r.deFabrica.length === 0) {
+      sinDetalle += r.totalMateriasFabrica;
+      recepcionesSinDetalle++;
+    } else {
+      for (const d of r.deFabrica) {
+        const clave = d.materiaPrimaId ?? `nombre:${d.nombre}|${d.unidad}`;
+        const acc = materias.get(clave) ?? { clave, materiaPrimaId: d.materiaPrimaId, nombre: d.nombre, unidad: d.unidad, cantidad: 0, monto: 0, precioPromedio: 0 };
+        acc.cantidad = redondearCantidad(acc.cantidad + d.cantidad);
+        acc.monto += d.monto;
+        materias.set(clave, acc);
+        sumaDetalle += d.monto;
+      }
+    }
+    for (const l of r.lineas) {
+      if (!(l.maquila > 0)) continue;
+      const clave = l.presentacionId ?? l.nombre;
+      const acc = productos.get(clave) ?? { nombre: l.nombre, unidades: 0, maquila: 0 };
+      acc.unidades += l.unidades;
+      acc.maquila += l.maquila;
+      productos.set(clave, acc);
+    }
+  }
+  const totalMaquila = deLaFabrica.reduce((s, r) => s + r.totalMaquila, 0);
+  const totalInsumos = deLaFabrica.reduce((s, r) => s + r.totalMateriasFabrica, 0);
+  const { neto, iva, total } = totalesConIva(totalMaquila, totalInsumos);
+  return {
+    recepciones: deLaFabrica.length,
+    materias: [...materias.values()]
+      .map((m) => ({ ...m, precioPromedio: m.cantidad > 0 ? Math.round(m.monto / m.cantidad) : 0 }))
+      .sort((a, b) => b.monto - a.monto || a.nombre.localeCompare(b.nombre)),
+    productos: [...productos.values()].sort((a, b) => b.maquila - a.maquila || a.nombre.localeCompare(b.nombre)),
+    sinDetalle,
+    recepcionesSinDetalle,
+    redondeo: totalInsumos - sinDetalle - sumaDetalle,
+    totalMaquila,
+    totalInsumos,
+    neto,
+    iva,
+    total,
   };
 }
 

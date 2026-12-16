@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowDownUp, History, Pencil, ShoppingCart, Trash2 } from "lucide-react";
 import SelectFab from "./SelectFab";
 import { aTexto, esNumero, fmtCantidad, fmtFormatoCompra, parseDecimal, unidadFormato, type FabricacionTabProps } from "./shared";
-import { costoCompraConFlete, fletePorUnidad, redondearCantidad } from "@/lib/logic";
+import { costoCompraConFlete, fabricaLaPone, fletePorUnidad, redondearCantidad } from "@/lib/logic";
 
 const NUEVA: MateriaPrima = { id: "", nombre: "", tipo: "materia_prima", unidad: "L", stock: 0, stockMin: 0, activa: true };
 
@@ -42,7 +42,7 @@ export default function MateriasPrimasTab({ datos, recargar }: FabricacionTabPro
     .sort((a, b) => TIPOS.findIndex((t) => t.value === a.tipo) - TIPOS.findIndex((t) => t.value === b.tipo) || a.nombre.localeCompare(b.nombre));
   const loteActual = (id: string) => datos.lotes.find((l) => l.materiaPrimaId === id && l.restante > 0);
   const bajoMinimo = datos.materiasPrimas.filter((m) => m.activa && m.stockMin > 0 && m.stock < m.stockMin).length;
-  const sinOrigen = datos.materiasPrimas.filter((m) => m.activa && m.tipo !== "mano_obra" && m.stock <= 0 && m.precioFabrica === undefined).length;
+  const sinOrigen = datos.materiasPrimas.filter((m) => m.activa && m.tipo !== "mano_obra" && m.stock <= 0 && !fabricaLaPone(m)).length;
   const valorizado = datos.lotes.reduce((s, l) => s + l.restante * l.costoUnitario, 0);
   // Monto que tenemos en cada una (suma de sus lotes a costo FIFO).
   const montoPorMp = new Map<string, number>();
@@ -158,8 +158,8 @@ export default function MateriasPrimasTab({ datos, recargar }: FabricacionTabPro
                     <TableCell>
                       {manoObra ? (
                         <span className="text-muted-foreground">-</span>
-                      ) : m.precioFabrica !== undefined ? (
-                        `${fmtCLP(m.precioFabrica)} / ${m.unidad}`
+                      ) : fabricaLaPone(m) ? (
+                        `${fmtCLP(m.precioFabrica!)} / ${m.unidad}`
                       ) : (
                         <span className="text-muted-foreground">No la pone</span>
                       )}
@@ -398,7 +398,8 @@ function MateriaPrimaDialog({
         costoManoObra: undefined,
         unidad: form.unidad,
         formatoCompra,
-        precioFabrica: form.laPone ? Number(form.precio) || 0 : undefined,
+        // Frascos, envases y demás insumos son siempre nuestros: la química no los pone.
+        precioFabrica: form.laPone && form.tipo === "materia_prima" ? Number(form.precio) || 0 : undefined,
         precioCompra,
         fleteTotal,
         fleteCantidad: fleteTotal === undefined ? undefined : fleteCantidad,
@@ -605,11 +606,15 @@ function MateriaPrimaDialog({
                 </p>
               )}
 
+              {form.tipo === "materia_prima" ? (
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox checked={form.laPone} onCheckedChange={(c) => setForm({ ...form, laPone: c === true })} />
                 La fábrica la puede poner cuando no alcanza lo nuestro
               </label>
-              {form.laPone && (
+              ) : (
+                <p className="text-xs text-muted-foreground">Los frascos, envases y demás insumos son nuestros: la fábrica no los pone.</p>
+              )}
+              {form.laPone && form.tipo === "materia_prima" && (
                 <div className="grid gap-1.5">
                   <Label>Precio neto de la fábrica por {form.unidad}</Label>
                   <PriceInput value={form.precio} onChange={(v) => setForm({ ...form, precio: v })} className={INPUT_PRECIO} />

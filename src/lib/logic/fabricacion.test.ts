@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Formula, LoteMateriaPrima, MateriaPrima, Presentacion } from "@/types";
-import { calcularRecepcion, compararCategoria, consumirFifo, costoEstimadoPorUnidad, costoMezclaPorLitro, filasProductosTerminados, totalesConIva, validarFormula, validarPresentacion } from "./fabricacion";
+import type { Formula, LoteMateriaPrima, MateriaPrima, Presentacion, RecepcionFabrica } from "@/types";
+import { calcularRecepcion, compararCategoria, consumirFifo, costoEstimadoPorUnidad, costoMezclaPorLitro, filasProductosTerminados, resumenCuentaQuimica, totalesConIva, validarFormula, validarPresentacion } from "./fabricacion";
 
 const mp = (id: string, precioFabrica?: number, unidad = "L"): MateriaPrima => ({
   id,
@@ -216,8 +216,8 @@ describe("filasProductosTerminados", () => {
 
   it("toma el costo real de la recepción más nueva y deja los insumos sin precio de venta", () => {
     const recepciones = [
-      { id: "r2", fecha: "2026-10-05", totalMaquila: 0, totalMateriasFabrica: 0, totalPropias: 0, propia: false, lineas: [{ presentacionId: "p120", nombre: "x", unidades: 10, maquila: 2000, materiasFabrica: 1000, propias: 5000 }] },
-      { id: "r1", fecha: "2026-10-01", totalMaquila: 0, totalMateriasFabrica: 0, totalPropias: 0, propia: false, lineas: [{ presentacionId: "p120", nombre: "x", unidades: 1, maquila: 1, materiasFabrica: 1, propias: 1 }] },
+      { id: "r2", fecha: "2026-10-05", totalMaquila: 0, totalMateriasFabrica: 0, totalPropias: 0, propia: false, deFabrica: [], lineas: [{ presentacionId: "p120", nombre: "x", unidades: 10, maquila: 2000, materiasFabrica: 1000, propias: 5000 }] },
+      { id: "r1", fecha: "2026-10-01", totalMaquila: 0, totalMateriasFabrica: 0, totalPropias: 0, propia: false, deFabrica: [], lineas: [{ presentacionId: "p120", nombre: "x", unidades: 1, maquila: 1, materiasFabrica: 1, propias: 1 }] },
     ];
     const filas = filasProductosTerminados({ ...base, recepciones });
     expect(filas.find((f) => f.presentacionId === "p120")).toMatchObject({ ultimoCostoReal: 800, ultimaRecepcion: "2026-10-05" });
@@ -268,6 +268,7 @@ describe("costo estimado y planilla: casos del review", () => {
         totalMateriasFabrica: 0,
         totalPropias: 0,
         propia: false,
+        deFabrica: [],
         lineas: [
           { presentacionId: "p120", nombre: "x", unidades: 1, maquila: 1000, materiasFabrica: 0, propias: 0 },
           { presentacionId: "p120", nombre: "x", unidades: 99, maquila: 50000, materiasFabrica: 0, propias: 0 },
@@ -309,5 +310,64 @@ describe("mano de obra", () => {
     const c = costoEstimadoPorUnidad(presMO, formulas[0], [...materias, manoObra], [lote("f", "fragancia", 1, 20000)]);
     // fragancia 200 + alcohol 225 (fábrica) + mano de obra 300
     expect(c).toMatchObject({ mezcla: 425, envases: 300, sinPrecio: false });
+  });
+});
+
+describe("química: lo que pone y la cuenta", () => {
+  it("frascos y envases son nuestros: aunque tengan precio de fábrica, si no alcanza es faltante", () => {
+    const frascoConPrecio: MateriaPrima = { ...mp("frasco", 150, "un"), tipo: "insumo" };
+    const ms = [mp("fragancia"), mp("alcohol", 2500), frascoConPrecio];
+    const lotes = [lote("frag", "fragancia", 1, 30000), lote("alc", "alcohol", 10, 2000), lote("fra", "frasco", 4, 170)];
+    const r = calcularRecepcion([{ presentacionId: "p120", unidades: 10 }], pres, formulas, ms, lotes, destinos);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.faltantes).toEqual([{ materiaPrimaId: "frasco", nombre: "frasco", unidad: "un", falta: 6 }]);
+    expect(r.deFabrica).toEqual([]);
+  });
+
+  it("guarda por materia prima cuánto puso la fábrica y a qué precio", () => {
+    // 10 × 100 ml: 0,9 L de alcohol; tenemos 0,5 → la fábrica pone 0,4 a $2.500.
+    const lotes = [lote("frag", "fragancia", 1, 30000), lote("alc", "alcohol", 0.5, 2000), lote("fra", "frasco", 50, 170)];
+    const r = calcularRecepcion([{ presentacionId: "p120", unidades: 10 }], pres, formulas, materias, lotes, destinos);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.deFabrica).toEqual([{ materiaPrimaId: "alcohol", nombre: "alcohol", unidad: "L", cantidad: 0.4, precioUnitario: 2500, monto: 1000 }]);
+    expect(r.totalMateriasFabrica).toBe(1000);
+  });
+
+  it("resumenCuentaQuimica suma por materia prima y por producto, ignora lo propio y separa lo sin detalle", () => {
+    const base = { totalPropias: 0, propia: false, lineas: [] as RecepcionFabrica["lineas"], deFabrica: [] as RecepcionFabrica["deFabrica"] };
+    const recs: RecepcionFabrica[] = [
+      {
+        ...base,
+        id: "r1",
+        fecha: "2026-12-01",
+        totalMaquila: 2000,
+        totalMateriasFabrica: 1000,
+        lineas: [{ presentacionId: "p120", nombre: "Fragancia 100 ml", unidades: 10, maquila: 2000, materiasFabrica: 1000, propias: 0 }],
+        deFabrica: [{ materiaPrimaId: "alcohol", nombre: "alcohol", unidad: "L", cantidad: 0.4, precioUnitario: 2500, monto: 1000 }],
+      },
+      {
+        ...base,
+        id: "r2",
+        fecha: "2026-12-05",
+        totalMaquila: 1000,
+        totalMateriasFabrica: 1500,
+        lineas: [{ presentacionId: "p120", nombre: "Fragancia 100 ml", unidades: 5, maquila: 1000, materiasFabrica: 1500, propias: 0 }],
+        deFabrica: [{ materiaPrimaId: "alcohol", nombre: "alcohol", unidad: "L", cantidad: 0.5, precioUnitario: 3000, monto: 1500 }],
+      },
+      { ...base, id: "viejo", fecha: "2026-10-01", totalMaquila: 0, totalMateriasFabrica: 700 },
+      { ...base, id: "nuestra", fecha: "2026-12-06", propia: true, totalMaquila: 0, totalMateriasFabrica: 0, totalPropias: 9999 },
+    ];
+    const r = resumenCuentaQuimica(recs);
+    expect(r.recepciones).toBe(3);
+    expect(r.materias).toEqual([
+      { clave: "alcohol", materiaPrimaId: "alcohol", nombre: "alcohol", unidad: "L", cantidad: 0.9, monto: 2500, precioPromedio: 2778 },
+    ]);
+    expect(r.productos).toEqual([{ nombre: "Fragancia 100 ml", unidades: 15, maquila: 3000 }]);
+    expect(r.sinDetalle).toBe(700);
+    expect(r.recepcionesSinDetalle).toBe(1);
+    expect(r.redondeo).toBe(0);
+    expect(r.totalInsumos).toBe(3200);
+    expect(r.totalMaquila).toBe(3000);
+    expect(r).toMatchObject({ neto: 6200, iva: 1178, total: 7378 });
   });
 });

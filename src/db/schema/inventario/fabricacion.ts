@@ -166,6 +166,30 @@ export const recepcionFabricaLineas = pgTable(
   (t) => [index("recepcion_fabrica_lineas_recepcion_idx").on(t.recepcionId)]
 );
 
+// Lo que puso la fábrica (la química) en cada recepción porque no alcanzó lo
+// nuestro: una fila por materia prima, con cantidad y precio congelados al
+// recibir. Es la base de la pestaña "Cuenta química" (cuánto nos entregó y
+// cuánto le debemos). Recepciones anteriores a esta tabla no tienen filas.
+export const recepcionFabricaMaterias = pgTable(
+  "recepcion_fabrica_materias",
+  {
+    id: text("id").primaryKey(),
+    recepcionId: text("recepcion_id")
+      .notNull()
+      .references(() => recepcionesFabrica.id, { onDelete: "cascade" }),
+    materiaPrimaId: text("materia_prima_id").references(() => materiasPrimas.id, { onDelete: "set null" }),
+    // Copias: la fila se sigue leyendo aunque se borre la materia prima.
+    nombre: text("nombre").notNull(),
+    unidad: text("unidad").notNull(),
+    cantidad: numeric("cantidad", { mode: "number" }).notNull(),
+    // Neto, por unidad.
+    precioUnitario: numeric("precio_unitario", { mode: "number" }).notNull().default(0),
+    // Neto, cantidad × precio redondeado.
+    monto: numeric("monto", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [index("recepcion_fabrica_materias_recepcion_idx").on(t.recepcionId)]
+);
+
 // Historial de lo nuestro: compras, consumos por recepción y ajustes
 // (cantidad con signo), con el lote y el costo de donde salió.
 export const movimientosMateriaPrima = pgTable(

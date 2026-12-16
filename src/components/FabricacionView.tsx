@@ -8,9 +8,10 @@ import FormulasTab from "@/components/tabs/fabricacion/FormulasTab";
 import RecepcionesFabricaTab from "@/components/tabs/fabricacion/RecepcionesFabricaTab";
 import FabricarTab from "@/components/tabs/fabricacion/FabricarTab";
 import ProductosTerminadosTab from "@/components/tabs/fabricacion/ProductosTerminadosTab";
+import CuentaQuimicaTab from "@/components/tabs/fabricacion/CuentaQuimicaTab";
 import { cargarFabricacion } from "@/lib/serverActions";
 import type { DatosFabricacion } from "@/types";
-import { Factory, FlaskConical, ListOrdered, PackageCheck, Sheet } from "lucide-react";
+import { Factory, FlaskConical, ListOrdered, PackageCheck, Receipt, Sheet } from "lucide-react";
 
 const TABS = [
   { id: "recepciones", label: "Recepciones", icon: PackageCheck },
@@ -18,6 +19,7 @@ const TABS = [
   { id: "formulas", label: "Fórmulas", icon: ListOrdered },
   { id: "fabricar", label: "Fabricación", icon: Factory },
   { id: "terminados", label: "Productos terminados", icon: Sheet },
+  { id: "quimica", label: "Cuenta química", icon: Receipt },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -81,6 +83,7 @@ export default function FabricacionView() {
                 {tab === "formulas" && <FormulasTab datos={datos} recargar={recargar} />}
                 {tab === "fabricar" && <FabricarTab datos={datos} recargar={recargar} />}
                 {tab === "terminados" && <ProductosTerminadosTab datos={datos} recargar={recargar} />}
+                {tab === "quimica" && <CuentaQuimicaTab datos={datos} recargar={recargar} />}
               </>
             )}
           </div>

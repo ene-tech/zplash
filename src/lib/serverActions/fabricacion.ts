@@ -16,6 +16,7 @@ import {
   proveedores,
   recepcionesFabrica,
   recepcionFabricaLineas,
+  recepcionFabricaMaterias,
 } from "@/db/schema";
 import * as dataAccess from "@/lib/dataAccess";
 import { fmtCLP, uid, uidMovimientoContable } from "@/lib/helpers";
@@ -127,9 +128,13 @@ export async function cargarFabricacion(): Promise<DatosFabricacion | { error: s
       db.select().from(recepcionesFabrica).orderBy(desc(recepcionesFabrica.fecha)).limit(200),
       db.select().from(movimientosMateriaPrima).orderBy(desc(movimientosMateriaPrima.fecha)).limit(1000),
     ]);
-    const lineas = recs.length
-      ? await db.select().from(recepcionFabricaLineas).where(inArray(recepcionFabricaLineas.recepcionId, recs.map((r) => r.id)))
-      : [];
+    const recIds = recs.map((r) => r.id);
+    const [lineas, deFabrica] = recIds.length
+      ? await Promise.all([
+          db.select().from(recepcionFabricaLineas).where(inArray(recepcionFabricaLineas.recepcionId, recIds)),
+          db.select().from(recepcionFabricaMaterias).where(inArray(recepcionFabricaMaterias.recepcionId, recIds)),
+        ])
+      : [[], []];
     return {
       materiasPrimas: mps.map(materiaPrimaFromRow),
       lotes: lotes.map(loteFromRow),
@@ -158,6 +163,16 @@ export async function cargarFabricacion(): Promise<DatosFabricacion | { error: s
             maquila: l.maquila,
             materiasFabrica: l.materiasFabrica,
             propias: l.propias,
+          })),
+        deFabrica: deFabrica
+          .filter((d) => d.recepcionId === r.id)
+          .map((d) => ({
+            materiaPrimaId: d.materiaPrimaId || undefined,
+            nombre: d.nombre,
+            unidad: d.unidad,
+            cantidad: d.cantidad,
+            precioUnitario: d.precioUnitario,
+            monto: d.monto,
           })),
       })),
       movimientos: movs.map((m) => ({
@@ -599,6 +614,20 @@ export async function registrarRecepcionFabrica(
           propias: l.propias,
         }))
       );
+      if (calc.deFabrica.length) {
+        await tx.insert(recepcionFabricaMaterias).values(
+          calc.deFabrica.map((d, i) => ({
+            id: `${recepcionId}-f${i}`,
+            recepcionId,
+            materiaPrimaId: d.materiaPrimaId ?? null,
+            nombre: d.nombre,
+            unidad: d.unidad,
+            cantidad: d.cantidad,
+            precioUnitario: d.precioUnitario,
+            monto: d.monto,
+          }))
+        );
+      }
       for (const l of calc.lineas) {
         if (l.productoId) await tx.update(productos).set({ stock: sql`${productos.stock} + ${l.unidades}` }).where(eq(productos.id, l.productoId));
         else if (l.insumoId) await tx.update(insumos).set({ stock: sql`${insumos.stock} + ${l.unidades}` }).where(eq(insumos.id, l.insumoId));
@@ -634,6 +663,7 @@ export async function registrarRecepcionFabrica(
         notas: input.notas?.trim() || undefined,
         creadoPor: sesion.nombre,
         lineas: calc.lineas,
+        deFabrica: calc.deFabrica,
       };
       return { recepcion, movimiento };
     });

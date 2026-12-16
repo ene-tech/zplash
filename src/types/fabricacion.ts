@@ -93,6 +93,17 @@ export interface RecepcionFabricaLinea {
   propias: number;
 }
 
+/** Lo que puso la fábrica (la química) de una materia prima en una
+ * recepción, porque no alcanzó lo nuestro. Neto, congelado al recibir. */
+export interface MateriaDeFabrica {
+  materiaPrimaId?: string;
+  nombre: string;
+  unidad: string;
+  cantidad: number;
+  precioUnitario: number;
+  monto: number;
+}
+
 export interface RecepcionFabrica {
   id: string;
   fecha: string;
@@ -107,6 +118,9 @@ export interface RecepcionFabrica {
   notas?: string;
   creadoPor?: string;
   lineas: RecepcionFabricaLinea[];
+  /** Detalle de `totalMateriasFabrica` por materia prima. Vacío en las
+   * recepciones registradas antes de guardar este detalle. */
+  deFabrica: MateriaDeFabrica[];
 }
 
 export type TipoMovimientoMateriaPrima = "compra" | "consumo" | "ajuste";
