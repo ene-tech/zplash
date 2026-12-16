@@ -92,7 +92,7 @@ function Documentos({ f, puedeAnular, onAnular }: { f: FacturaEmitida; puedeAnul
   );
 }
 
-function NotaCreditoDialog({ factura, razonSocial, onCerrar, onEmitida }: { factura: FacturaEmitida; razonSocial: string; onCerrar: () => void; onEmitida: (folio: number) => void }) {
+export function NotaCreditoDialog({ factura, razonSocial, onCerrar, onEmitida }: { factura: FacturaEmitida; razonSocial: string; onCerrar: () => void; onEmitida: (folio: number) => void }) {
   const [motivo, setMotivo] = useState<MotivoNotaCredito>(1);
   const [glosa, setGlosa] = useState("");
   const [emitiendo, setEmitiendo] = useState(false);

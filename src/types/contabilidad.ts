@@ -150,3 +150,24 @@ export interface CajaChica {
   creadoEn: string;
   creadoPor?: string;
 }
+
+// Boleta del POS cambiada por factura: nota de crédito que la anula + factura
+// por el mismo monto (Contabilidad → Notas de crédito). Folios: undefined = no
+// emitido, 0 = se mandó al SII sin respuesta.
+export interface CambioBoletaFactura {
+  id: string;
+  boletaFolio: number;
+  boletaFecha: string;
+  monto: number;
+  rut: string;
+  razonSocial: string;
+  giro: string;
+  direccion: string;
+  comuna?: string;
+  ciudad?: string;
+  email?: string;
+  notaCreditoFolio?: number;
+  facturaFolio?: number;
+  creadoEn: string;
+  creadoPor?: string;
+}

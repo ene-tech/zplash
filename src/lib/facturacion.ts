@@ -3,12 +3,23 @@ import "server-only";
 import { getClientesByIds } from "@/lib/dataAccess/clientes";
 import { empresaPorRut } from "@/lib/dataAccess/empresas";
 import { liberarVentasFactura, marcarFacturaEmitida, marcarNotaCredito, reservarNotaCredito, reservarVentasFactura, ventasPorFolio, ventasPorIds } from "@/lib/dataAccess/ventas";
-import { diaCaja, esEmailEnviable, fmtCLP, formatRut } from "@/lib/helpers";
+import { diaCaja, esEmailEnviable, fmtCLP, formatRut, isValidRut, uid } from "@/lib/helpers";
 import { envolverHtmlBase } from "@/lib/mailing/plantillaBase";
 import { enviarCorreoTransaccional } from "@/lib/mailing/proveedor";
 import { MOTIVOS_NOTA_CREDITO, type MotivoNotaCredito } from "@/lib/logic/empresas";
-import { datosFactura, emitirFactura, emitirNotaCredito, ErrorFactura, pdfFactura, type MotivoFalloFactura, type ReceptorFactura } from "@/lib/simplefactura";
-import type { Cliente, Venta } from "@/types";
+import { actualizarReceptorCambio, borrarCambioBoletaFactura, marcarFoliosCambio, obtenerCambioBoletaFactura, reservarCambioBoletaFactura, reservarFacturaDeCambio } from "@/lib/dataAccess/notasCredito";
+import {
+  datosFactura,
+  emitirFactura,
+  emitirFacturaDeBoleta,
+  emitirNotaCredito,
+  emitirNotaCreditoBoleta,
+  ErrorFactura,
+  pdfFactura,
+  type MotivoFalloFactura,
+  type ReceptorFactura,
+} from "@/lib/simplefactura";
+import type { CambioBoletaFactura, Cliente, Venta } from "@/types";
 
 // Emisión de facturas (SimpleFactura) y su envío por correo. Sin chequeo de
 // permisos a propósito: lo llaman insertVentas (factura automática al vender)
@@ -256,3 +267,179 @@ export async function emitirFacturasAutomaticas(ventaIds: string[], opciones: Op
 }
 
 const REINTENTOS_FACTURA_MS = [3_000, 10_000];
+
+// ── Cambio de boleta a factura ──────────────────────────────────────────────
+// La boleta la emitió el POS (fuera de la app): folio, fecha y monto vienen a
+// mano. Primero la nota de crédito (61) que la anula y, si salió, la factura
+// (33) por el mismo monto. Si la factura falla, el cambio queda con la NC y la
+// factura pendiente: se reintenta con continuarCambioBoletaFactura.
+
+export interface DatosCambioBoleta {
+  boletaFolio: number;
+  boletaFecha: string;
+  monto: number;
+  rut: string;
+  razonSocial: string;
+  giro: string;
+  direccion: string;
+  comuna?: string;
+  ciudad?: string;
+  email?: string;
+}
+
+export type ResultadoCambioBoleta =
+  | { ok: true; cambio: CambioBoletaFactura; correo?: ResultadoCorreoFactura }
+  | { ok: false; error: string; cambio?: CambioBoletaFactura };
+
+const recortar = (t: unknown, max: number) => String(t ?? "").trim().slice(0, max);
+
+/** Valida y normaliza lo que llega del navegador. */
+export function validarCambioBoleta(d: DatosCambioBoleta, hoy: string): { ok: true; datos: DatosCambioBoleta } | { ok: false; error: string } {
+  const boletaFolio = Number(d.boletaFolio);
+  const monto = Number(d.monto);
+  const boletaFecha = recortar(d.boletaFecha, 10);
+  if (!Number.isInteger(boletaFolio) || boletaFolio <= 0) return { ok: false, error: "Folio de boleta inválido" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(boletaFecha) || boletaFecha > hoy) return { ok: false, error: "Fecha de boleta inválida" };
+  if (!Number.isInteger(monto) || monto <= 0) return { ok: false, error: "Monto inválido" };
+  const datos: DatosCambioBoleta = {
+    boletaFolio,
+    boletaFecha,
+    monto,
+    rut: formatRut(recortar(d.rut, 20)),
+    razonSocial: recortar(d.razonSocial, 100),
+    giro: recortar(d.giro, 40),
+    direccion: recortar(d.direccion, 70),
+    comuna: recortar(d.comuna, 20) || undefined,
+    ciudad: recortar(d.ciudad, 20) || undefined,
+    email: recortar(d.email, 120) || undefined,
+  };
+  if (!isValidRut(datos.rut)) return { ok: false, error: "RUT inválido" };
+  const falta = [!datos.razonSocial && "razón social", !datos.giro && "giro", !datos.direccion && "dirección"].filter(Boolean);
+  if (falta.length) return { ok: false, error: `Faltan datos de facturación: ${falta.join(", ")}` };
+  if (datos.email && !esEmailEnviable(datos.email)) return { ok: false, error: "Correo inválido" };
+  return { ok: true, datos };
+}
+
+const receptorDeCambio = (c: CambioBoletaFactura): ReceptorFactura => ({
+  rut: c.rut,
+  razonSocial: c.razonSocial,
+  giro: c.giro,
+  direccion: c.direccion,
+  comuna: c.comuna,
+  ciudad: c.ciudad,
+  email: c.email,
+});
+const boletaDe = (c: CambioBoletaFactura) => ({ folio: c.boletaFolio, fecha: c.boletaFecha, monto: c.monto });
+
+export async function cambiarBoletaAFactura(datos: DatosCambioBoleta, creadoPor: string): Promise<ResultadoCambioBoleta> {
+  // Comuna y ciudad: las de la ficha de Empresas si no vienen.
+  const empresa = await empresaPorRut(datos.rut);
+  const cambio: CambioBoletaFactura = {
+    id: uid(),
+    ...datos,
+    comuna: datos.comuna || empresa?.comuna,
+    ciudad: datos.ciudad || empresa?.ciudad,
+    creadoEn: new Date().toISOString(),
+    creadoPor,
+  };
+  if (!(await reservarCambioBoletaFactura(cambio))) return { ok: false, error: `La boleta N° ${datos.boletaFolio} ya se cambió por factura (o se está cambiando)` };
+
+  let nc: number;
+  try {
+    nc = await emitirNotaCreditoBoleta(boletaDe(cambio), receptorDeCambio(cambio), diaCaja(new Date().toISOString()));
+  } catch (e) {
+    const motivo: MotivoFalloFactura = e instanceof ErrorFactura ? e.motivo : "incierto";
+    const error = e instanceof Error ? e.message : String(e);
+    if (motivo === "incierto") {
+      // Queda reservada (folio 0): borrarla dejaría anular la boleta dos veces.
+      console.error("NC de boleta sin confirmar: revisar en SimpleFactura", cambio.boletaFolio, error);
+      return { ok: false, cambio: { ...cambio, notaCreditoFolio: 0 }, error: `${error}. No se sabe si la nota de crédito alcanzó a emitirse: revísela en SimpleFactura.` };
+    }
+    await borrarCambioBoletaFactura(cambio.id);
+    return { ok: false, error: `No se emitió la nota de crédito: ${error}` };
+  }
+  // La boleta ya quedó anulada: sin su folio en la base la factura no se
+  // puede emitir después, así que se insiste antes de rendirse.
+  let guardada = false;
+  for (let i = 0; i < 3 && !guardada; i++) guardada = await marcarFoliosCambio(cambio.id, { notaCreditoFolio: nc });
+  if (!guardada) {
+    console.error("NC de boleta emitida sin guardar su folio", { cambioId: cambio.id, boleta: cambio.boletaFolio, nc });
+    return { ok: false, error: `Se emitió la nota de crédito N° ${nc} pero no se pudo guardar su folio en la base. La factura no se emitió.` };
+  }
+  return emitirFacturaDeCambio({ ...cambio, notaCreditoFolio: nc });
+}
+
+export type ReceptorCambio = Pick<DatosCambioBoleta, "rut" | "razonSocial" | "giro" | "direccion" | "comuna" | "ciudad" | "email">;
+
+/** Reintenta la factura de un cambio cuya nota de crédito ya salió. Con
+ * `receptor`, corrige antes los datos de la empresa (lo que el SII rechazó). */
+export async function continuarCambioBoletaFactura(id: string, receptor?: ReceptorCambio, hoy = diaCaja(new Date().toISOString())): Promise<ResultadoCambioBoleta> {
+  let cambio = await obtenerCambioBoletaFactura(id);
+  if (!cambio) return { ok: false, error: "No existe ese cambio" };
+  if (!cambio.notaCreditoFolio) return { ok: false, cambio, error: "La nota de crédito de la boleta no está confirmada: revísela en SimpleFactura" };
+  if (cambio.facturaFolio !== undefined) return { ok: false, cambio, error: "La factura ya se emitió o está sin confirmar" };
+  if (receptor) {
+    const v = validarCambioBoleta({ ...receptor, boletaFolio: cambio.boletaFolio, boletaFecha: cambio.boletaFecha, monto: cambio.monto }, hoy);
+    if (!v.ok) return { ok: false, cambio, error: v.error };
+    const { rut, razonSocial, giro, direccion, comuna, ciudad, email } = v.datos;
+    const corregido = { rut, razonSocial, giro, direccion, comuna, ciudad, email };
+    await actualizarReceptorCambio(id, corregido);
+    cambio = { ...cambio, ...corregido };
+  }
+  return emitirFacturaDeCambio(cambio);
+}
+
+async function emitirFacturaDeCambio(cambio: CambioBoletaFactura): Promise<ResultadoCambioBoleta> {
+  if (!(await reservarFacturaDeCambio(cambio.id))) return { ok: false, cambio, error: "La factura de este cambio ya se está emitiendo" };
+  let folio: number;
+  try {
+    folio = await emitirFacturaDeBoleta(boletaDe(cambio), receptorDeCambio(cambio), diaCaja(new Date().toISOString()));
+  } catch (e) {
+    const motivo: MotivoFalloFactura = e instanceof ErrorFactura ? e.motivo : "incierto";
+    const error = e instanceof Error ? e.message : String(e);
+    if (motivo === "incierto") {
+      console.error("Factura de cambio de boleta sin confirmar: revisar en SimpleFactura", cambio.id, error);
+      return { ok: false, cambio: { ...cambio, facturaFolio: 0 }, error: `Nota de crédito N° ${cambio.notaCreditoFolio} emitida, pero no se sabe si la factura salió (${error}): revísela en SimpleFactura.` };
+    }
+    await marcarFoliosCambio(cambio.id, { facturaFolio: null });
+    return { ok: false, cambio, error: `Nota de crédito N° ${cambio.notaCreditoFolio} emitida, pero la factura no: ${error}. Corrija los datos y reinténtela desde la lista.` };
+  }
+  const listo = { ...cambio, facturaFolio: folio };
+  if (!(await marcarFoliosCambio(cambio.id, { facturaFolio: folio }))) {
+    return { ok: false, cambio: listo, error: `Se emitió la factura N° ${folio} pero no se pudo guardar su folio en la base.` };
+  }
+  return { ok: true, cambio: listo, correo: await mandarFacturaDeCambio(listo) };
+}
+
+// Al correo escrito en el cambio o, si no hay, al contacto de la empresa.
+async function mandarFacturaDeCambio(c: CambioBoletaFactura): Promise<ResultadoCorreoFactura | undefined> {
+  let email = c.email;
+  let clienteId: string | undefined;
+  if (!email) {
+    const empresa = await empresaPorRut(c.rut);
+    const contacto = empresa?.contactoClienteId ? (await getClientesByIds([empresa.contactoClienteId]))[0] : undefined;
+    if (!esEmailEnviable(contacto?.email)) return undefined;
+    email = contacto!.email!.trim();
+    clienteId = contacto!.id;
+  }
+  let pdf: Buffer;
+  try {
+    pdf = await pdfFactura(c.facturaFolio!, 33);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+  const html = envolverHtmlBase(
+    `<p style="margin:0 0 16px;">Hola <strong>${escapeHtml(c.razonSocial)}</strong>,</p>` +
+      `<p style="margin:0 0 16px;">Adjuntamos la factura electrónica N° <strong>${c.facturaFolio}</strong> por ${fmtCLP(c.monto)}, que reemplaza a la boleta N° ${c.boletaFolio}.</p>` +
+      `<p style="margin:0 0 16px;">Gracias por preferir Zplash.</p>`,
+    { boton: false }
+  );
+  const r = await enviarCorreoTransaccional({
+    to: email,
+    subject: ASUNTO_FACTURA,
+    html,
+    adjuntos: [{ nombre: `Factura-${c.facturaFolio}.pdf`, contenido: pdf }],
+    clienteId,
+  });
+  return r.ok ? { ok: true, email } : { ok: false, error: r.error || "no se pudo enviar" };
+}

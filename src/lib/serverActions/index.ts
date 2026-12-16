@@ -40,6 +40,7 @@ export * from "./loadAll";
 export * from "./mail";
 export * from "./mantencion";
 export * from "./mensajes";
+export * from "./notasCredito";
 export * from "./oneclick";
 export * from "./pagos";
 export * from "./perfiles";

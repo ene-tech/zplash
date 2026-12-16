@@ -6,7 +6,7 @@ import { pdfFactura } from "@/lib/simplefactura";
 // guarda copia: se le pide a SimpleFactura cada vez (ver pdfFactura).
 // ?tipo=61 baja la nota de crédito con ese folio en vez de la factura.
 export async function GET(request: Request, ctx: { params: Promise<{ folio: string }> }) {
-  if (!(await tieneAlgunModulo(["empresas_facturacion", "cierre", "arqueo", "permisos"]))) {
+  if (!(await tieneAlgunModulo(["empresas_facturacion", "contabilidad", "cierre", "arqueo", "permisos"]))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
   const { folio } = await ctx.params;

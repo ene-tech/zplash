@@ -24,11 +24,37 @@ vi.mock("@/lib/dataAccess/clientes", () => ({
   getClientesByIds: async (ids: string[]) => db.clientes.filter((c) => ids.includes(c.id)),
 }));
 vi.mock("@/lib/dataAccess/empresas", () => ({ empresaPorRut: async () => null }));
-vi.mock("@/lib/simplefactura", () => ({ emitirFactura, ErrorFactura, pdfFactura: async () => Buffer.from("%PDF") }));
+const emitirNotaCreditoBoleta = vi.hoisted(() => vi.fn(async () => 900));
+const emitirFacturaDeBoleta = vi.hoisted(() => vi.fn(async () => 901));
+vi.mock("@/lib/simplefactura", () => ({ emitirFactura, emitirNotaCreditoBoleta, emitirFacturaDeBoleta, ErrorFactura, pdfFactura: async () => Buffer.from("%PDF") }));
+// Tabla cambios_boleta_factura en memoria, con las mismas reservas condicionales.
+const cambios = vi.hoisted(() => new Map<string, import("@/types").CambioBoletaFactura>());
+vi.mock("@/lib/dataAccess/notasCredito", () => ({
+  reservarCambioBoletaFactura: async (c: import("@/types").CambioBoletaFactura) => {
+    if ([...cambios.values()].some((x) => x.boletaFolio === c.boletaFolio)) return false;
+    cambios.set(c.id, { ...c, notaCreditoFolio: 0 });
+    return true;
+  },
+  borrarCambioBoletaFactura: async (id: string) => void cambios.delete(id),
+  obtenerCambioBoletaFactura: async (id: string) => cambios.get(id) ?? null,
+  reservarFacturaDeCambio: async (id: string) => {
+    const c = cambios.get(id);
+    if (!c?.notaCreditoFolio || c.facturaFolio !== undefined) return false;
+    c.facturaFolio = 0;
+    return true;
+  },
+  actualizarReceptorCambio: async (id: string, r: Partial<import("@/types").CambioBoletaFactura>) => void Object.assign(cambios.get(id)!, r),
+  marcarFoliosCambio: async (id: string, f: { notaCreditoFolio?: number | null; facturaFolio?: number | null }) => {
+    const c = cambios.get(id)!;
+    if (f.notaCreditoFolio !== undefined) c.notaCreditoFolio = f.notaCreditoFolio ?? undefined;
+    if (f.facturaFolio !== undefined) c.facturaFolio = f.facturaFolio ?? undefined;
+    return true;
+  },
+}));
 vi.mock("@/lib/mailing/proveedor", () => ({ enviarCorreoTransaccional: async () => ({ ok: true }) }));
 vi.mock("@/lib/mailing/plantillaBase", () => ({ envolverHtmlBase: (s: string) => s }));
 
-import { emitirFacturaDeVentas, emitirFacturasAutomaticas } from "./facturacion";
+import { cambiarBoletaAFactura, continuarCambioBoletaFactura, emitirFacturaDeVentas, emitirFacturasAutomaticas, validarCambioBoleta } from "./facturacion";
 
 const venta = (id: string, extra: Partial<Venta> = {}): Venta =>
   ({ id, clienteId: "c1", patente: "ABCD12", nombre: "", plan: "", precio: 19990, tipo: "Promo 4 Lavados", fecha: "2026-10-08T12:00:00Z", ...extra }) as Venta;
@@ -140,5 +166,58 @@ describe("reintento de la factura automática", () => {
     emitirFactura.mockRejectedValueOnce(new ErrorFactura("timeout", "incierto"));
     await emitirFacturasAutomaticas(["a"]);
     expect(emitirFactura).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("cambio de boleta a factura", () => {
+  const datos = { boletaFolio: 5501, boletaFecha: "2026-12-10", monto: 15990, rut: "76.535.951-1", razonSocial: "TASVIP", giro: "Transporte", direccion: "Calle 1" };
+  beforeEach(() => {
+    cambios.clear();
+    emitirNotaCreditoBoleta.mockReset().mockResolvedValue(900);
+    emitirFacturaDeBoleta.mockReset().mockResolvedValue(901);
+  });
+
+  it("valida folio, fecha, monto, RUT y datos de la empresa", () => {
+    expect(validarCambioBoleta(datos, "2026-12-16").ok).toBe(true);
+    expect(validarCambioBoleta({ ...datos, boletaFolio: 0 }, "2026-12-16").ok).toBe(false);
+    expect(validarCambioBoleta({ ...datos, boletaFecha: "2026-12-20" }, "2026-12-16").ok).toBe(false);
+    expect(validarCambioBoleta({ ...datos, monto: 10.5 }, "2026-12-16").ok).toBe(false);
+    expect(validarCambioBoleta({ ...datos, rut: "abc" }, "2026-12-16").ok).toBe(false);
+    expect(validarCambioBoleta({ ...datos, giro: " " }, "2026-12-16").ok).toBe(false);
+  });
+
+  it("emite la nota de crédito y después la factura, y no deja cambiar dos veces la misma boleta", async () => {
+    const r = await cambiarBoletaAFactura(datos, "Ana");
+    expect(r.ok && [r.cambio.notaCreditoFolio, r.cambio.facturaFolio]).toEqual([900, 901]);
+    expect((await cambiarBoletaAFactura(datos, "Ana")).ok).toBe(false);
+    expect(emitirNotaCreditoBoleta).toHaveBeenCalledTimes(1);
+  });
+
+  it("si la nota de crédito se rechaza no queda registro y no se factura", async () => {
+    emitirNotaCreditoBoleta.mockRejectedValueOnce(new ErrorFactura("sin folios", "rechazo"));
+    expect((await cambiarBoletaAFactura(datos, "Ana")).ok).toBe(false);
+    expect(cambios.size).toBe(0);
+    expect(emitirFacturaDeBoleta).not.toHaveBeenCalled();
+  });
+
+  it("si la nota de crédito queda incierta, no se libera ni se factura", async () => {
+    emitirNotaCreditoBoleta.mockRejectedValueOnce(new ErrorFactura("timeout", "incierto"));
+    const r = await cambiarBoletaAFactura(datos, "Ana");
+    expect(!r.ok && r.cambio?.notaCreditoFolio).toBe(0);
+    expect(emitirFacturaDeBoleta).not.toHaveBeenCalled();
+    expect((await cambiarBoletaAFactura(datos, "Ana")).ok).toBe(false);
+  });
+
+  it("si la factura se rechaza, queda la nota y se puede reintentar solo la factura", async () => {
+    emitirFacturaDeBoleta.mockRejectedValueOnce(new ErrorFactura("giro inválido", "rechazo"));
+    const r = await cambiarBoletaAFactura(datos, "Ana");
+    expect(r.ok).toBe(false);
+    const id = r.cambio!.id;
+    expect(cambios.get(id)).toMatchObject({ notaCreditoFolio: 900, facturaFolio: undefined });
+    const r2 = await continuarCambioBoletaFactura(id, { ...datos, giro: "Transporte de carga" }, "2026-12-16");
+    expect(r2.ok && [r2.cambio.facturaFolio, r2.cambio.giro]).toEqual([901, "Transporte de carga"]);
+    expect(cambios.get(id)?.giro).toBe("Transporte de carga");
+    expect(emitirNotaCreditoBoleta).toHaveBeenCalledTimes(1);
+    expect((await continuarCambioBoletaFactura(id)).ok).toBe(false);
   });
 });

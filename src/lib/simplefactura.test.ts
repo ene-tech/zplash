@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Venta } from "@/types";
-import { armarFactura, armarNotaCredito, esSinFolios } from "./simplefactura";
+import { armarFactura, armarFacturaDeBoleta, armarNotaCredito, armarNotaCreditoBoleta, esSinFolios } from "./simplefactura";
 
 const venta = (precio: number, extra: Partial<Venta> = {}): Venta =>
   ({ id: "v", clienteId: "c", patente: "ABCD12", nombre: "", plan: "", precio, tipo: "Renovación", fecha: "2026-10-01T12:00:00Z", ...extra }) as Venta;
@@ -77,5 +77,26 @@ describe("esSinFolios", () => {
     expect(esSinFolios("No hay suficientes folios disponibles para emitir los documentos requeridos.Actualmente, solo dispones de 0 folios.")).toBe(true);
     expect(esSinFolios("La empresa no tiene timbrajes")).toBe(true);
     expect(esSinFolios("Error interno del servidor")).toBe(false);
+  });
+});
+
+describe("cambio de boleta a factura", () => {
+  const boleta = { folio: 5501, fecha: "2026-12-10", monto: 15990 };
+
+  it("la nota de crédito anula la boleta (39) con un lavado por el total", () => {
+    const doc = armarNotaCreditoBoleta(boleta, receptor, "2026-12-16", "1-9").Documento;
+    expect(doc.Encabezado.IdDoc.TipoDTE).toBe(61);
+    expect(doc.Encabezado.Totales).toEqual({ MntNeto: 13437, TasaIVA: 19, IVA: 2553, MntTotal: 15990 });
+    expect(doc.Detalle).toEqual([{ NroLinDet: 1, NmbItem: "Lavado de vehículo", QtyItem: 1, PrcItem: 15990, MontoItem: 15990 }]);
+    expect(doc.Referencia).toEqual([{ NroLinRef: 1, TpoDocRef: "39", FolioRef: "5501", FchRef: "2026-12-10", CodRef: 1, RazonRef: "Cambio de boleta por factura" }]);
+  });
+
+  it("la factura sale por el mismo monto a la empresa, sin referencias", () => {
+    const doc = armarFacturaDeBoleta(boleta, receptor, "2026-12-16", "1-9").Documento;
+    expect(doc.Encabezado.IdDoc.TipoDTE).toBe(33);
+    expect(doc.Encabezado.Receptor.RUTRecep).toBe("76123456-K");
+    expect(doc.Encabezado.Totales.MntTotal).toBe(15990);
+    expect(doc.Detalle[0].NmbItem).toBe("Lavado de vehículo");
+    expect("Referencia" in doc).toBe(false);
   });
 });

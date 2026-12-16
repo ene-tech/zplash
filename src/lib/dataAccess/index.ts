@@ -53,3 +53,4 @@ export * from "./ventas";
 export * from "./whatsapp";
 export * from "./documentosCompra";
 export * from "./clienteAdjuntos";
+export * from "./notasCredito";

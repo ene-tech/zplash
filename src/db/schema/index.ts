@@ -54,3 +54,4 @@ export * from "./clienteAdjuntos";
 export * from "./instagram";
 // Timbre por QR (llamados de clientes desde el local).
 export * from "./timbre";
+export * from "./notasCredito";

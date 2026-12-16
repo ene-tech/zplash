@@ -50,22 +50,42 @@ const EMISOR = {
   CiudadOrigen: "Temuco",
 };
 
+/** Línea de un DTE: monto con IVA incluido (cantidad 1). */
+export interface LineaDte {
+  nombre: string;
+  detalle?: string;
+  monto: number;
+}
+
 /** Arma el JSON de invoiceV2 para una factura afecta. Los precios de las
  * ventas ya traen IVA, por eso va MntBruto=1 y el neto se despeja del total. */
 export function armarFactura(ventas: Venta[], receptor: ReceptorFactura, fecha: string, rutEmisor: string) {
-  const total = ventas.reduce((s, v) => s + v.precio, 0);
-  const neto = Math.round(total / 1.19);
   const pagada = ventas.every((v) => !v.estadoPago || v.estadoPago === "pagado");
+  const lineas = ventas.map((v) => ({ nombre: nombreItem(v), detalle: v.fecha.slice(0, 10), monto: v.precio }));
+  return armarDte(33, lineas, receptor, fecha, rutEmisor, { pagada, referencias: referenciasOrdenCompra(ventas) });
+}
+
+/** DTE afecto (33 factura, 61 nota de crédito) con montos brutos: el neto y
+ * el IVA se despejan del total. */
+export function armarDte(
+  tipoDte: 33 | 61,
+  lineas: LineaDte[],
+  receptor: ReceptorFactura,
+  fecha: string,
+  rutEmisor: string,
+  { pagada = true, referencias = [] }: { pagada?: boolean; referencias?: Record<string, unknown>[] } = {}
+) {
+  const total = lineas.reduce((s, l) => s + l.monto, 0);
+  const neto = Math.round(total / 1.19);
   // Comuna y ciudad salen de la ficha de la empresa. Sin empresa registrada
   // (compra web, cliente con factura) se toma lo que venga después de la
   // última coma de la dirección ("Av. X 123, Las Condes"); sin coma, el SII
   // igual exige comuna: se usa la del local, donde están casi todos.
   const comuna = receptor.comuna?.trim() || (receptor.direccion?.includes(",") && receptor.direccion.split(",").pop()!.trim()) || "Temuco";
-  const referenciasOc = referenciasOrdenCompra(ventas);
   return {
     Documento: {
       Encabezado: {
-        IdDoc: { TipoDTE: 33, FchEmis: fecha, FmaPago: pagada ? 1 : 2, MntBruto: 1 },
+        IdDoc: { TipoDTE: tipoDte, FchEmis: fecha, FmaPago: pagada ? 1 : 2, MntBruto: 1 },
         Emisor: { RUTEmisor: rutEmisor, ...EMISOR },
         Receptor: {
           RUTRecep: receptor.rut.replace(/\./g, "").toUpperCase(),
@@ -79,15 +99,15 @@ export function armarFactura(ventas: Venta[], receptor: ReceptorFactura, fecha: 
         },
         Totales: { MntNeto: neto, TasaIVA: 19, IVA: total - neto, MntTotal: total },
       },
-      Detalle: ventas.map((v, i) => ({
+      Detalle: lineas.map((l, i) => ({
         NroLinDet: i + 1,
-        NmbItem: nombreItem(v).slice(0, 80),
-        DscItem: v.fecha.slice(0, 10),
+        NmbItem: l.nombre.slice(0, 80),
+        ...(l.detalle ? { DscItem: l.detalle } : {}),
         QtyItem: 1,
-        PrcItem: v.precio,
-        MontoItem: v.precio,
+        PrcItem: l.monto,
+        MontoItem: l.monto,
       })),
-      ...(referenciasOc.length ? { Referencia: referenciasOc } : {}),
+      ...(referencias.length ? { Referencia: referencias } : {}),
     },
   };
 }
@@ -166,6 +186,41 @@ export function armarNotaCredito(ventas: Venta[], receptor: ReceptorFactura, fec
 /** Emite la nota de crédito que anula la factura y devuelve su folio. Falla con ErrorFactura. */
 export async function emitirNotaCredito(ventas: Venta[], receptor: ReceptorFactura, fecha: string, factura: FacturaReferida, motivo: MotivoNotaCredito): Promise<number> {
   return emitirDte("invoiceCreditDebitNotesV2", (rutEmisor) => armarNotaCredito(ventas, receptor, fecha, rutEmisor, factura), `/${motivo}`);
+}
+
+/** Boleta (DTE 39, emitida fuera de la app) que se cambia por factura. */
+export interface BoletaReferida {
+  folio: number;
+  fecha: string; // AAAA-MM-DD
+  monto: number;
+}
+
+/** Línea única del cambio de boleta a factura: un lavado por el total. */
+export const LINEA_LAVADO = "Lavado de vehículo";
+
+/** Nota de crédito (61) que anula completa una boleta (TpoDocRef 39, CodRef 1)
+ * para reemplazarla por factura: una línea "Lavado de vehículo" por el total. */
+export function armarNotaCreditoBoleta(boleta: BoletaReferida, receptor: ReceptorFactura, fecha: string, rutEmisor: string) {
+  return armarDte(61, [{ nombre: LINEA_LAVADO, monto: boleta.monto }], receptor, fecha, rutEmisor, {
+    referencias: [
+      { NroLinRef: 1, TpoDocRef: "39", FolioRef: String(boleta.folio), FchRef: boleta.fecha, CodRef: 1, RazonRef: "Cambio de boleta por factura" },
+    ],
+  });
+}
+
+/** Factura (33) que reemplaza a la boleta: misma línea y monto. */
+export function armarFacturaDeBoleta(boleta: BoletaReferida, receptor: ReceptorFactura, fecha: string, rutEmisor: string) {
+  return armarDte(33, [{ nombre: LINEA_LAVADO, detalle: `Reemplaza boleta N° ${boleta.folio}`, monto: boleta.monto }], receptor, fecha, rutEmisor);
+}
+
+/** Emite la nota de crédito que anula la boleta. Motivo SimpleFactura 6 (Otro). Falla con ErrorFactura. */
+export async function emitirNotaCreditoBoleta(boleta: BoletaReferida, receptor: ReceptorFactura, fecha: string): Promise<number> {
+  return emitirDte("invoiceCreditDebitNotesV2", (rutEmisor) => armarNotaCreditoBoleta(boleta, receptor, fecha, rutEmisor), "/6");
+}
+
+/** Emite la factura que reemplaza a la boleta. Falla con ErrorFactura. */
+export async function emitirFacturaDeBoleta(boleta: BoletaReferida, receptor: ReceptorFactura, fecha: string): Promise<number> {
+  return emitirDte("invoiceV2", (rutEmisor) => armarFacturaDeBoleta(boleta, receptor, fecha, rutEmisor));
 }
 
 async function emitirDte(endpoint: string, armar: (rutEmisor: string) => unknown, sufijo = ""): Promise<number> {

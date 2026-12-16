@@ -12,7 +12,7 @@ import ContabilidadConfigTab from "@/components/tabs/ContabilidadConfigTab";
 import ConciliacionBancariaTab from "@/components/tabs/ConciliacionBancariaTab";
 import ProveedoresTab from "@/components/tabs/ProveedoresTab";
 import type { Modulo } from "@/types";
-import { ArrowDownCircle, Receipt, ArrowUpCircle, Banknote, HandCoins, Wallet, Landmark, FileBarChart, Settings, Truck, FileText, Building2, FileInput, BookOpen, PiggyBank, type LucideIcon } from "lucide-react";
+import { ArrowDownCircle, Receipt, ArrowUpCircle, Banknote, HandCoins, Wallet, Landmark, FileBarChart, Settings, Truck, FileText, Building2, FileInput, BookOpen, PiggyBank, FileMinus, type LucideIcon } from "lucide-react";
 
 // Accesos a las mismas pestañas de Admin, para no salir de Contabilidad.
 const FacturasTab = dynamic(() => import("@/components/tabs/FacturasTab"));
@@ -20,6 +20,7 @@ const EmpresasTab = dynamic(() => import("@/components/tabs/EmpresasTab"));
 const FacturasCompraTab = dynamic(() => import("@/components/tabs/FacturasCompraTab"));
 const LibroDiarioTab = dynamic(() => import("@/components/tabs/LibroDiarioTab"));
 const CajaChicaTab = dynamic(() => import("@/components/tabs/CajaChicaTab"));
+const NotasCreditoTab = dynamic(() => import("@/components/tabs/NotasCreditoTab"));
 
 // modulo: si la pestaña pide un módulo aparte de "contabilidad" (Facturas y
 // Empresas van con el de Empresas, igual que en AdminView).
@@ -36,6 +37,7 @@ const TABS: { id: string; label: string; icon: LucideIcon; modulo?: Modulo }[] =
   { id: "eerr", label: "EERR", icon: FileBarChart },
   { id: "flujo_caja", label: "Flujo de Caja", icon: Banknote },
   { id: "facturas", label: "Facturas", icon: FileText, modulo: "empresas_facturacion" },
+  { id: "notas_credito", label: "Notas de crédito", icon: FileMinus },
   { id: "empresas_facturacion", label: "Empresas", icon: Building2, modulo: "empresas_facturacion" },
   { id: "facturas_compra", label: "Facturas de compra", icon: FileInput },
   { id: "config", label: "Configuración", icon: Settings },
@@ -86,6 +88,8 @@ export default function ContabilidadView() {
               <FacturasTab />
             ) : tabActual.id === "empresas_facturacion" ? (
               <EmpresasTab />
+            ) : tabActual.id === "notas_credito" ? (
+              <NotasCreditoTab />
             ) : tabActual.id === "facturas_compra" ? (
               <FacturasCompraTab />
             ) : tabActual.id === "config" ? (
