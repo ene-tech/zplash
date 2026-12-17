@@ -338,7 +338,7 @@ async function manejarPasoRegistroDescuento(
   // si LabsMobile falla la respuesta del bot sale igual.
   await enviarSms({
     telefono,
-    texto: `ZPlash: tu codigo de primera vez es ${cupon.codigo}: ${fmtCLP(cupon.valor)} de descuento en tu primer lavado, valido hasta el ${fmtCaducidad(cupon.fechaCaducidad)} (incluido). Muestralo en el meson.`,
+    texto: `ZPlash: tu codigo de primera vez es ${cupon.codigo}: ${fmtCLP(cupon.valor)} de descuento en tu primer lavado, valido hasta el ${fmtCaducidad(cupon.fechaCaducidad)} (incluido). Te esperamos!`,
     campana: "bot-descuento-primera-vez",
     clienteId: nuevoCliente.id,
     enviadoPor: "whatsapp-bot",

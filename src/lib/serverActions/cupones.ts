@@ -111,7 +111,7 @@ async function enviarPorSms(
   // enviarSms normaliza a GSM-7, junta todo en una línea y agrega el pie de baja.
   const envio = await enviarSms({
     telefono,
-    texto: `Hola ${nombre}, tu ${beneficio.toLowerCase()} en ZPlash. Codigo ${codigo}, valido hasta el ${vence}.`,
+    texto: `Hola ${nombre}, tu ${beneficio.toLowerCase()} para lavar en ZPlash. Codigo ${codigo}, valido hasta el ${vence}.`,
     campana: "entrega-cupon",
     clienteId,
     enviadoPor,

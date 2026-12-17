@@ -107,7 +107,7 @@ export async function GET(request: NextRequest) {
     if (referidor?.telefono && !referidor.sinComunicacionAuto) {
       const envio = await enviarSms({
         telefono: referidor.telefono,
-        texto: `ZPlash: tu amigo uso tu codigo. Ganaste ${fmtCLP(premio.valor)} de descuento en la patente ${p.patenteReferidor}, valido hasta el ${fmtCaducidad(premio.fechaCaducidad)} (incluido). Se aplica solo en tu proximo pago.`,
+        texto: `ZPlash: tu amigo uso tu codigo. Ganaste ${fmtCLP(premio.valor)} de descuento en la patente ${p.patenteReferidor}, valido hasta el ${fmtCaducidad(premio.fechaCaducidad)} (incluido). Se aplica automaticamente en tu proximo pago.`,
         campana: "premio-referido",
         clienteId: referidor.id,
         enviadoPor: "referidos-cron",

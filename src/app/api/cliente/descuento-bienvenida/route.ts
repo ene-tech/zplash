@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
     if (msisdn && !(await telefonoTieneSmsDeCampana(msisdn, CAMPANA_SMS))) {
       const sms = await enviarSms({
         telefono: msisdn,
-        texto: `ZPlash: tu descuento de ${fmtCLP(cupon.valor)} para la patente ${patente} ya quedo guardado. Codigo de respaldo ${cupon.codigo}, valido hasta el ${fmtCaducidad(cupon.fechaCaducidad)} (incluido).`,
+        texto: `ZPlash: tu descuento de ${fmtCLP(cupon.valor)} para la patente ${patente} ya quedo guardado! Tu codigo de respaldo es: ${cupon.codigo}, valido hasta el ${fmtCaducidad(cupon.fechaCaducidad)} (incluido). Te esperamos!`,
         campana: CAMPANA_SMS,
         enviadoPor: "landing-web",
       }).catch((error) => {
