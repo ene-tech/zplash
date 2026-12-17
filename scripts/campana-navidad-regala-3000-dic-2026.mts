@@ -32,7 +32,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { getClientesByIds } from "@/lib/dataAccess/clientes";
-import { obtenerOCrearReglaEnvioManual, registrarDisparoReglaCorreo } from "@/lib/dataAccess/mail";
+import { eliminarDisparoReglaCorreo, obtenerOCrearReglaEnvioManual, registrarDisparoReglaCorreo } from "@/lib/dataAccess/mail";
 import { clienteIdsConSmsDeCampana } from "@/lib/dataAccess/sms";
 import { finDelDiaSantiago } from "@/lib/helpers";
 import { ejecutarAccionReglaCorreo } from "@/lib/mailing/reglas/motor";
@@ -206,7 +206,12 @@ try {
     };
     const ok = await ejecutarAccionReglaCorreo(regla, disparo.id, c, variables).catch(() => false);
     if (ok) rCorreo.enviados++;
-    else rCorreo.fallidos++;
+    else {
+      rCorreo.fallidos++;
+      // Sin esto el disparo queda registrado y un reintento lo salta como
+      // "omitido": el cliente nunca recibiría sus códigos por correo.
+      await eliminarDisparoReglaCorreo(disparo.id);
+    }
   }
   console.log("correo", rCorreo);
 } catch (e) {
