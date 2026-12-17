@@ -47,7 +47,7 @@ const DESCUENTO = 3000;
 const CODIGOS_POR_CLIENTE = 3;
 const DIAS_VIGENCIA = 10;
 const TEXTO_SMS =
-  "Zplash: Esta Navidad regala un descuento! 3 codigos de $3.000 para el lavado de tus amigos: {{c1}} {{c2}} {{c3}}. Hasta el {{hasta}}. No acumulables.";
+  "Zplash: Esta Navidad regala un descuento! Aqui tienes 3 codigos de $3.000 para el lavado cualquier auto: {{c1}} {{c2}} {{c3}}. Hasta el {{hasta}}. No acumulables.";
 const PLANTILLA_CORREO = {
   id: `correo-campana-${CAMPANA}`,
   nombre: "Campaña Navidad: regala un descuento (dic-2026)",
