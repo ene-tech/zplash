@@ -69,6 +69,14 @@ describe("calcularRecepcion", () => {
     expect(r.faltantes).toEqual([]);
   });
 
+  it("lo que pone la fábrica se costea con la ficha si tiene costo, aunque su precio de fábrica sea 0", () => {
+    const conFicha = materias.map((m) => (m.id === "alcohol" ? { ...m, precioFabrica: 0, precioCompra: 3000 } : m));
+    const r = calcularRecepcion([{ presentacionId: "p120", unidades: 10 }], pres, formulas, conFicha, lotes, destinos);
+    if ("error" in r) throw new Error(r.error);
+    // 0,4 L de alcohol que faltan × $3.000 de la ficha
+    expect(r.totalMateriasFabrica).toBe(1200);
+  });
+
   it("bloquea lo que la fábrica no pone, sumando todas las líneas", () => {
     const r = calcularRecepcion(
       [

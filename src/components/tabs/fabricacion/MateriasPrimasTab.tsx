@@ -159,7 +159,7 @@ export default function MateriasPrimasTab({ datos, recargar }: FabricacionTabPro
                       {manoObra ? (
                         <span className="text-muted-foreground">-</span>
                       ) : fabricaLaPone(m) ? (
-                        `${fmtCLP(m.precioFabrica!)} / ${m.unidad}`
+                        m.precioFabrica! > 0 ? `${fmtCLP(m.precioFabrica!)} / ${m.unidad}` : "La pone"
                       ) : (
                         <span className="text-muted-foreground">No la pone</span>
                       )}

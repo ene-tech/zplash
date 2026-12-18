@@ -354,7 +354,8 @@ export function calcularRecepcion(
       if (pendiente > 0) {
         if (!fabricaLaPone(mp)) faltan.set(mpId, redondearCantidad((faltan.get(mpId) ?? 0) + pendiente));
         else {
-          materiasFabrica += pendiente * mp.precioFabrica!;
+          // El costo no depende de quién la pone: si la ficha tiene costo (valor + flete), ese manda.
+          materiasFabrica += pendiente * (costoCompraConFlete(mp) ?? mp.precioFabrica!);
           uso.fabrica = redondearCantidad(uso.fabrica + pendiente);
         }
       }
