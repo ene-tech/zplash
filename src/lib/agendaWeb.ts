@@ -51,16 +51,24 @@ export function diaYHoraDeCita(fechaHora: string | Date): { dia: string; hora: s
   };
 }
 
-const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] ?? "";
+/** "Hola María, " o "Hola, ". El nombre lo escribe cualquiera en un formulario
+ * público y el SMS sale con nuestro remitente: solo se usa si son letras (con
+ * apóstrofo o guion), así nadie manda un link a un número ajeno disfrazado de
+ * nombre (revisión de seguridad, 18-dic-2026). Se filtra acá y no al reservar
+ * para cubrir también el recordatorio de citas ya guardadas. */
+function saludo(nombre: string): string {
+  const primero = nombre.trim().split(/\s+/)[0] ?? "";
+  return /^[\p{L}'-]{1,20}$/u.test(primero) ? `Hola ${primero}, ` : "Hola, ";
+}
 
 export function textoSmsCitaAgendada(c: { nombre: string; servicio: string; fechaHora: string | Date }): string {
   const { dia, hora } = diaYHoraDeCita(c.fechaHora);
-  return `Hola ${primerNombre(c.nombre)}, tu hora en ZPlash quedó agendada: ${c.servicio}, ${dia} a las ${hora}, Prieto Norte 71, Temuco. Pagas en el local. Para cambiarla o cancelarla escríbenos al WhatsApp ${WHATSAPP_LOCAL}.`;
+  return `${saludo(c.nombre)}tu hora en ZPlash quedó agendada: ${c.servicio}, ${dia} a las ${hora}, Prieto Norte 71, Temuco. Pagas en el local. Para cambiarla o cancelarla escríbenos al WhatsApp ${WHATSAPP_LOCAL}.`;
 }
 
 export function textoSmsRecordatorioCita(c: { nombre: string; servicio: string; fechaHora: string | Date }): string {
   const { hora } = diaYHoraDeCita(c.fechaHora);
-  return `Hola ${primerNombre(c.nombre)}, te recordamos tu hora de mañana a las ${hora} en ZPlash para ${c.servicio}, Prieto Norte 71, Temuco. Si no puedes venir, avísanos al WhatsApp ${WHATSAPP_LOCAL}.`;
+  return `${saludo(c.nombre)}te recordamos tu hora de mañana a las ${hora} en ZPlash para ${c.servicio}, Prieto Norte 71, Temuco. Si no puedes venir, avísanos al WhatsApp ${WHATSAPP_LOCAL}.`;
 }
 
 const FORMATO = new Intl.DateTimeFormat("en-CA", {

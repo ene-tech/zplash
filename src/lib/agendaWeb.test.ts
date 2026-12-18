@@ -94,6 +94,16 @@ describe("SMS de la cita web", () => {
     expect(textoSmsRecordatorioCita(cita)).toContain("mañana a las 10:30");
   });
 
+  it("no mete en el SMS un nombre que no son letras (link, número, símbolos)", () => {
+    for (const nombre of ["https://zplash-pagos.cl/confirmar", "zplash.cl/x", "+56912345678", "<b>", "Juan123", ""]) {
+      const c = { ...cita, nombre };
+      expect(textoSmsCitaAgendada(c)).toMatch(/^Hola, tu hora/);
+      expect(textoSmsRecordatorioCita(c)).toMatch(/^Hola, te recordamos/);
+    }
+    expect(textoSmsCitaAgendada({ ...cita, nombre: "O'Higgins" })).toMatch(/^Hola O'Higgins, /);
+    expect(textoSmsCitaAgendada({ ...cita, nombre: "Ana-María Soto" })).toMatch(/^Hola Ana-María, /);
+  });
+
   it("no pasa del máximo de segmentos con el nombre de servicio más largo", () => {
     const largo = { ...cita, nombre: "Maximiliano", servicio: "Transformador de óxido Würth + Antigravilla y protector de bajos" };
     expect(segmentosSms(normalizarSms(textoSmsCitaAgendada(largo)))).toBeLessThanOrEqual(MAX_SEGMENTOS_SMS);
