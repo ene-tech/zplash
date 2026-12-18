@@ -52,6 +52,10 @@ export default function AgendarServicio({
   const [telefono, setTelefono] = useState(CELULAR_INICIAL);
   const [err, setErr] = useState("");
   const [enviando, setEnviando] = useState(false);
+  // Código por SMS: el servidor lo manda al primer "Agendar" y devuelve un
+  // comprobante firmado; el segundo envío lleva comprobante + código.
+  const [comprobante, setComprobante] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState("");
   const [reservada, setReservada] = useState<{ fecha: string; hora: string; precio: number } | null>(null);
 
   useEffect(() => {
@@ -90,20 +94,31 @@ export default function AgendarServicio({
   const dia = agenda?.dias.find((d) => d.fecha === fecha);
   const horaValida = hora && dia?.horas.includes(hora) ? hora : null;
 
-  async function reservar() {
+  async function reservar(pedirOtro = false) {
     const p = normPlate(patente);
     if (!tamano || !fecha || !horaValida) return setErr("Elige el día y la hora.");
     if (!isValidPatente(p)) return setErr("Patente inválida. Ej: AB1234 o ABCD12.");
     if (nombre.trim().length < 2) return setErr("Ingresa tu nombre.");
     const errTel = errorCelular(telefono);
     if (errTel) return setErr(errTel);
+    const conCodigo = !!comprobante && !pedirOtro;
+    if (conCodigo && !/^\d{6}$/.test(codigo.trim())) return setErr("Ingresa el código de 6 dígitos que te llegó por SMS.");
     setErr("");
     setEnviando(true);
     try {
       const res = await fetch("/api/agenda/reservar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patente: p, telefono, nombre: nombre.trim(), servicioId, tamano, fecha, hora: horaValida }),
+        body: JSON.stringify({
+          patente: p,
+          telefono,
+          nombre: nombre.trim(),
+          servicioId,
+          tamano,
+          fecha,
+          hora: horaValida,
+          ...(conCodigo ? { comprobante, codigo: codigo.trim() } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -113,6 +128,14 @@ export default function AgendarServicio({
           setHora(null);
           setRecarga((n) => n + 1);
         }
+        // El código sigue sirviendo si solo se ocupó la hora (vale 10 minutos
+        // para ese celular): se pide otro solo si venció.
+        if (data.error?.startsWith("El código venció")) setComprobante(null);
+        return;
+      }
+      if (data.codigoEnviado) {
+        setComprobante(data.comprobante);
+        setCodigo("");
         return;
       }
       trackAgendaMeta(data.citaId);
@@ -246,17 +269,48 @@ export default function AgendarServicio({
             <label>Nombre *</label>
             <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" maxLength={80} />
           </div>
-          <CampoCelular value={telefono} onChange={setTelefono} />
+          <CampoCelular
+            value={telefono}
+            onChange={(v) => {
+              setTelefono(v);
+              // El código es de ese celular: con otro número hay que pedir uno nuevo.
+              setComprobante(null);
+            }}
+          />
+          {comprobante && (
+            <div className="field" style={{ marginTop: 14 }}>
+              <label>Código del SMS *</label>
+              <input
+                value={codigo}
+                onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                maxLength={6}
+              />
+              <p style={{ color: "var(--gray)", fontSize: 12.5, margin: "6px 0 0" }}>
+                Te mandamos un código a tu celular para confirmar la hora.{" "}
+                <button
+                  type="button"
+                  onClick={() => reservar(true)}
+                  disabled={enviando}
+                  style={{ background: "none", border: 0, padding: 0, color: "var(--gold)", textDecoration: "underline", cursor: "pointer", font: "inherit" }}
+                >
+                  Mandar otro código
+                </button>
+              </p>
+            </div>
+          )}
           {err && (
             <div className="err" role="alert" style={{ marginTop: 12 }}>
               {err}
             </div>
           )}
-          <button type="button" className="btn" style={{ marginTop: 16, width: "100%" }} onClick={reservar} disabled={enviando}>
-            {enviando ? "Agendando..." : "Agendar hora gratis"}
+          <button type="button" className="btn" style={{ marginTop: 16, width: "100%" }} onClick={() => reservar()} disabled={enviando}>
+            {comprobante ? (enviando ? "Confirmando..." : "Confirmar hora") : enviando ? "Enviando código..." : "Agendar hora gratis"}
           </button>
           <p style={{ color: "var(--gray)", fontSize: 12.5, marginTop: 10 }}>
-            No pagas nada ahora: pagas {fmtCLP(agenda.precio)} en el local, con boleta o factura. Te confirmamos por SMS.
+            No pagas nada ahora: pagas {fmtCLP(agenda.precio)} en el local, con boleta o factura. Te mandamos un código por SMS para confirmar.
           </p>
         </div>
       )}

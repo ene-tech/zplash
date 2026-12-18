@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { CAMPANA_SMS_CITA_AGENDADA, textoSmsCitaAgendada } from "@/lib/agendaWeb";
+import { CAMPANA_SMS_CODIGO_AGENDA, emitirCodigoAgenda, textoSmsCodigoAgenda, verificarCodigoAgenda } from "@/lib/agendaCodigoSms";
 import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
-import { esTamano, reservarSinPago, servicioParaAgendar } from "@/lib/dataAccess/agendaWeb";
+import { esTamano, motivoNoReservable, reservarSinPago, servicioParaAgendar } from "@/lib/dataAccess/agendaWeb";
 import { isValidPatente, MENSAJE_PAGO_NON_GRATO, normPlate } from "@/lib/helpers";
 import { telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
@@ -10,14 +11,27 @@ import { enviarSms } from "@/lib/sms/enviar";
 
 export const runtime = "nodejs";
 
+const MENSAJE_NO_RESERVABLE = {
+  ocupada: "Esa hora se acaba de ocupar. Elige otra.",
+  tope: "Ya tienes horas agendadas con esta patente o este celular. Para cambiarlas o agregar otra, escríbenos por WhatsApp.",
+  tope_diario: "Hoy no podemos tomar más horas por la web. Escríbenos por WhatsApp y te agendamos.",
+} as const;
+
 // Agendar un servicio adicional desde /servicios/[id] sin pagar (decisión del
 // usuario, 18-dic-2026): la cita queda en la Agenda del mesón y se cobra en el
-// local. Pública; la protegen el límite por IP, el tope de horas futuras por
-// patente y por celular (MAX_RESERVAS_WEB_POR_PATENTE) y el tope diario
-// (MAX_RESERVAS_WEB_POR_DIA).
+// local. Pública; la protegen el código por SMS (el celular tiene que ser de
+// quien agenda, ver @/lib/agendaCodigoSms), el límite por IP, el tope de horas
+// futuras por patente y por celular (MAX_RESERVAS_WEB_POR_PATENTE) y el tope
+// diario (MAX_RESERVAS_WEB_POR_DIA).
+//
+// Dos pasos con el mismo cuerpo: sin `codigo` valida los datos y manda el SMS
+// con el código (responde `{ codigoEnviado, comprobante }`); con `codigo` y
+// `comprobante` lo verifica y recién ahí agenda.
 export async function POST(request: NextRequest) {
   try {
-    if (await rateLimited(`agenda-reservar:${clienteIp(request)}`, 6, 60 * 60 * 1000)) {
+    const ip = clienteIp(request);
+    // Cada reserva son dos llamados, más algún código mal tipeado.
+    if (await rateLimited(`agenda-reservar:${ip}`, 20, 60 * 60 * 1000)) {
       return NextResponse.json({ error: "Demasiados intentos. Espera un rato o escríbenos por WhatsApp." }, { status: 429 });
     }
     const body = await request.json().catch(() => null);
@@ -44,24 +58,61 @@ export async function POST(request: NextRequest) {
     const servicio = await servicioParaAgendar(db, typeof servicioId === "string" ? servicioId : "", tamano);
     if (!servicio) return NextResponse.json({ error: "Servicio no disponible" }, { status: 400 });
 
+    const codigo = typeof body?.codigo === "string" ? body.codigo.trim() : "";
+    const comprobante = typeof body?.comprobante === "string" ? body.comprobante.slice(0, 500) : "";
+    const reserva = { fecha, hora, duracion: servicio.duracion, patente, telefono };
+    if (!codigo) {
+      // Mandar códigos cuesta y llega a un celular que quizá no es de quien
+      // pide: pocos por conexión y por celular. La conexión va primero para
+      // que un pedido que ella rechaza no gaste el cupo del celular (que
+      // puede ser de otra persona).
+      if (await rateLimited(`agenda-codigo-ip:${ip}`, 6, 60 * 60 * 1000)) {
+        return NextResponse.json({ error: "Pediste muchos códigos. Espera un rato o escríbenos por WhatsApp." }, { status: 429 });
+      }
+      // Sin SMS para una reserva que igual va a rebotar (tope u hora tomada).
+      const motivo = await motivoNoReservable(db, reserva);
+      if (motivo) return NextResponse.json({ error: MENSAJE_NO_RESERVABLE[motivo] }, { status: 409 });
+      if (await rateLimited(`agenda-codigo:${telefono}`, 3, 60 * 60 * 1000)) {
+        return NextResponse.json({ error: "Pediste muchos códigos. Espera un rato o escríbenos por WhatsApp." }, { status: 429 });
+      }
+      const emitido = emitirCodigoAgenda(telefono);
+      const envio = await enviarSms({
+        telefono,
+        texto: textoSmsCodigoAgenda(emitido.codigo),
+        campana: CAMPANA_SMS_CODIGO_AGENDA,
+        enviadoPor: "Web",
+      }).catch((e) => ({ ok: false, error: String(e) }));
+      if (!envio.ok) {
+        console.error("No salió el SMS con el código de la agenda", envio.error);
+        // Sin SMS no hay cómo confirmar el celular (ej. LabsMobile sin saldo):
+        // el WhatsApp del local sigue agendando.
+        return NextResponse.json(
+          { error: "No pudimos mandarte el SMS con el código. Intenta de nuevo en unos minutos o escríbenos por WhatsApp y te agendamos." },
+          { status: 502 }
+        );
+      }
+      return NextResponse.json({ codigoEnviado: true, comprobante: emitido.comprobante });
+    }
+
+    // 5 intentos por celular cada 15 minutos: con 6 dígitos no alcanza para adivinar.
+    if (await rateLimited(`agenda-verificar:${telefono}`, 5, 15 * 60 * 1000)) {
+      return NextResponse.json({ error: "Demasiados intentos con el código. Pide uno nuevo en unos minutos." }, { status: 429 });
+    }
+    const verificado = verificarCodigoAgenda(comprobante, telefono, codigo);
+    if (verificado !== "ok") {
+      return NextResponse.json(
+        { error: verificado === "vencido" ? "El código venció. Pide uno nuevo." : "Código incorrecto. Revisa el SMS." },
+        { status: 400 }
+      );
+    }
+
     const r = await reservarSinPago(db, {
+      ...reserva,
       servicioId: servicio.id,
       tamano: servicio.eligeTamano ? tamano : null,
-      fecha,
-      hora,
-      duracion: servicio.duracion,
-      patente,
       nombre,
-      telefono,
     });
-    if (!r.ok) {
-      const error = {
-        ocupada: "Esa hora se acaba de ocupar. Elige otra.",
-        tope: "Ya tienes horas agendadas con esta patente o este celular. Para cambiarlas o agregar otra, escríbenos por WhatsApp.",
-        tope_diario: "Hoy no podemos tomar más horas por la web. Escríbenos por WhatsApp y te agendamos.",
-      }[r.motivo];
-      return NextResponse.json({ error }, { status: 409 });
-    }
+    if (!r.ok) return NextResponse.json({ error: MENSAJE_NO_RESERVABLE[r.motivo] }, { status: 409 });
 
     // La cita ya quedó: si el SMS falla no se le dice al cliente que falló la reserva.
     const sms = await enviarSms({
