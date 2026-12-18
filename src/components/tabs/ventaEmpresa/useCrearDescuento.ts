@@ -18,7 +18,13 @@ type CrearDescuentoRefs = {
 // nuevos (patente sin ficha) y un uso por patente (el código no muere en el
 // primer canje). `canal` decide además dónde se puede cobrar: mesón, web o
 // ambos. Ver resolverDescuento/cuponValeEnCanal en @/lib/helpers/cupones.
-export function useCrearDescuento(refs: CrearDescuentoRefs) {
+//
+// `cliente` solo llega desde la ficha de un cliente: el descuento se guarda con
+// su correo, que es lo que lo deja en "Mis tickets y cupones" de Mi Cuenta (ver
+// cuponesDeLaCuentaWhere) y en la ficha aunque sea abierto (sin patente), para
+// que lo use en cualquier auto o lo comparta. Mismo criterio que
+// useGenerarCupones con los tickets.
+export function useCrearDescuento(refs: CrearDescuentoRefs, cliente?: { email?: string }) {
   const { data, commit } = useAppData();
   const { dNombreRef, dCaducidadRef, dPatenteRef } = refs;
   const [dValorTexto, setDValorTexto] = useState("");
@@ -29,6 +35,9 @@ export function useCrearDescuento(refs: CrearDescuentoRefs) {
   const [dCanal, setDCanal] = useState<CanalCupon>("ambos");
   const [dValidoDesde, setDValidoDesde] = useState("");
   const [dDiasSemana, setDDiasSemana] = useState<number[]>([]);
+  // Por qué se emite: viaja en `creadoPor` como "Administrador · motivo",
+  // igual que en useGenerarCupones (ver origenCupon).
+  const [dMotivo, setDMotivo] = useState("");
   const [errDescuento, setErrDescuento] = useState<{ msg: string; ok: boolean } | null>(null);
 
   const crearDescuento = async () => {
@@ -38,6 +47,11 @@ export function useCrearDescuento(refs: CrearDescuentoRefs) {
     const patente = dAbierto ? "" : normPlate(dPatenteRef.current?.value || "");
     if (!nombreLote || !valor || valor <= 0 || !fechaCaducidad) {
       setErrDescuento({ msg: "Completa nombre, valor y fecha de caducidad", ok: false });
+      return;
+    }
+    const motivoLimpio = dMotivo.trim().replace(/\s+/g, " ");
+    if (!motivoLimpio) {
+      setErrDescuento({ msg: "Indica el motivo por el que se crea el descuento", ok: false });
       return;
     }
     if (dTipoValor === "porcentaje" && valor > 100) {
@@ -65,7 +79,7 @@ export function useCrearDescuento(refs: CrearDescuentoRefs) {
       fechaCaducidad: new Date(fechaCaducidad + "T23:59:59").toISOString(),
       usado: false,
       creadoEn: new Date().toISOString(),
-      creadoPor: "Administrador",
+      creadoPor: `Administrador · ${motivoLimpio}`,
       tipo: "descuento",
       esPorcentaje: dTipoValor === "porcentaje",
       patenteAsignada: dAbierto ? undefined : patente,
@@ -76,6 +90,7 @@ export function useCrearDescuento(refs: CrearDescuentoRefs) {
       unUsoPorPatente: dAbierto && dUnUsoPorPatente,
       validoDesde: dValidoDesde ? inicioDelDiaSantiago(dValidoDesde) : undefined,
       diasSemana: dDiasSemana.length && dDiasSemana.length < 7 ? dDiasSemana : undefined,
+      email: cliente?.email?.trim().toLowerCase() || undefined,
     };
 
     const ok = await commit({ cupones: [nuevo, ...data.cupones] });
@@ -102,6 +117,7 @@ export function useCrearDescuento(refs: CrearDescuentoRefs) {
     setDCanal("ambos");
     setDValidoDesde("");
     setDDiasSemana([]);
+    setDMotivo("");
   };
 
   return {
@@ -121,6 +137,8 @@ export function useCrearDescuento(refs: CrearDescuentoRefs) {
     setDValidoDesde,
     dDiasSemana,
     setDDiasSemana,
+    dMotivo,
+    setDMotivo,
     errDescuento,
     crearDescuento,
   };

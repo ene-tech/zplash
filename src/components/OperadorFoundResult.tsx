@@ -18,6 +18,7 @@ import { useOperadorFoundResult } from "@/components/operador/useOperadorFoundRe
 import OperadorFoundOfertas from "@/components/operador/OperadorFoundOfertas";
 import AvisoContactoCliente from "@/components/operador/AvisoContactoCliente";
 import QrReferido from "@/components/operador/QrReferido";
+import CambiosContactoCliente from "@/components/CambiosContactoCliente";
 import { useAppData } from "@/context/AppContext";
 
 type CampoEditable = "nombre" | "telefono" | "email";
@@ -237,6 +238,7 @@ export default function OperadorFoundResult({
             }
           />
         </DetailList>
+        <CambiosContactoCliente cliente={c} limite={3} className="mt-3" />
         {/* Las opciones de cobro (lavado, plan, QR) están todas en la lista
             numerada de arriba (OperadorFoundOfertas); acá solo el porqué. */}
         {r.planVigente && r.estadoIngreso === "sin_pases" ? (

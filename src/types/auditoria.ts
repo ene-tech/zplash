@@ -16,3 +16,13 @@ export interface AuditoriaEntrada {
   datosNuevos: unknown | null;
   usuario: string | null;
 }
+
+// Un cambio de nombre, teléfono o correo de una ficha, leído del log (ver
+// getCambiosContactoCliente). `usuario` es el perfil que lo hizo.
+export interface CambioContactoCliente {
+  campo: "nombre" | "telefono" | "email";
+  antes: string | null;
+  despues: string | null;
+  usuario: string | null;
+  fecha: string;
+}

@@ -36,7 +36,15 @@ const VACIO: ComunicacionesCliente = { correos: [], whatsapp: [], cobros: [] };
  * WhatsApp, Mensajes) puede responder sola: qué le fue pasando a ESTE cliente
  * y qué le fuimos diciendo.
  */
-export function RecorridoCliente({ cliente }: { cliente: Cliente }) {
+export function RecorridoCliente({
+  cliente,
+  mostrar = "ambos",
+}: {
+  cliente: Cliente;
+  // La ficha separa los dos bloques en pestañas distintas (pagos e
+  // historial / contacto y mensajería).
+  mostrar?: "recorrido" | "comunicaciones" | "ambos";
+}) {
   const { data, loadingHistorial } = useAppData();
   // De qué cliente son los datos guardados: así "¿está cargando?" se deriva
   // (lo guardado no es de este cliente) en vez de mantenerse en un flag que
@@ -74,18 +82,22 @@ export function RecorridoCliente({ cliente }: { cliente: Cliente }) {
     <>
       {/* Los cobros salen de listarComunicacionesCliente y las pasadas/ventas
           de la oleada "historial", así que el recorrido espera a las dos. */}
-      <Bloque
-        titulo="Recorrido"
-        eventos={eventos.filter((e) => !TIPO_COMUNICACION.has(e.tipo))}
-        cargando={cargando || loadingHistorial}
-        vacio="Todavía no hay pasadas, compras ni cobros de este cliente."
-      />
-      <Bloque
-        titulo="Comunicaciones"
-        eventos={eventos.filter((e) => TIPO_COMUNICACION.has(e.tipo))}
-        cargando={cargando}
-        vacio="Todavía no se le mandó ningún correo ni WhatsApp."
-      />
+      {mostrar !== "comunicaciones" && (
+        <Bloque
+          titulo={mostrar === "recorrido" ? "Ingresos, compras y cobros" : "Recorrido"}
+          eventos={eventos.filter((e) => !TIPO_COMUNICACION.has(e.tipo))}
+          cargando={cargando || loadingHistorial}
+          vacio="Todavía no hay pasadas, compras ni cobros de este cliente."
+        />
+      )}
+      {mostrar !== "recorrido" && (
+        <Bloque
+          titulo="Comunicaciones"
+          eventos={eventos.filter((e) => TIPO_COMUNICACION.has(e.tipo))}
+          cargando={cargando}
+          vacio="Todavía no se le mandó ningún correo ni WhatsApp."
+        />
+      )}
     </>
   );
 }

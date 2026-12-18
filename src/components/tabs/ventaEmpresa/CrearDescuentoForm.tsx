@@ -21,8 +21,17 @@ export default function CrearDescuentoForm({ dNombreRef, dCaducidadRef, dPatente
         cualquiera.
       </div>
       <div className="field">
-        <label>Nombre (motivo del descuento)</label>
+        <label>Nombre</label>
         <input ref={dNombreRef} placeholder="Ej: Promo redes sociales" />
+      </div>
+      <div className="field">
+        <label>Motivo</label>
+        <input
+          value={p.dMotivo}
+          onChange={(e) => p.setDMotivo(e.target.value)}
+          maxLength={120}
+          placeholder="Ej: Compensación por reclamo, promo en Instagram"
+        />
       </div>
       <div className="field">
         <label>Tipo de valor</label>

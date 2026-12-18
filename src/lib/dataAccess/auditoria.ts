@@ -1,8 +1,9 @@
 import "server-only";
 
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { auditoria } from "@/db/schema";
-import type { AuditoriaEntrada } from "@/types";
+import type { AuditoriaEntrada, CambioContactoCliente } from "@/types";
 
 // Log de auditoría: de solo escritura (append-only), nunca se actualiza ni
 // se borra desde la app. Falla en silencio (solo loguea a consola) para que
@@ -29,4 +30,35 @@ export async function insertAuditoria(entradas: AuditoriaEntrada[]): Promise<boo
     console.error("Error guardando auditoría", error);
     return false;
   }
+}
+
+const CAMPOS_CONTACTO = ["nombre", "telefono", "email"] as const;
+
+// Quién le cambió nombre, teléfono o correo a una ficha (ver "Cambios de
+// contacto" en ClienteInfoModal y el mesón). Sale de las entradas "update"
+// que commitClientes deja por cada guardado: datos_nuevos trae solo los
+// campos tocados y datos_anteriores la ficha como estaba. Se recorren las
+// últimas 200 escrituras de la ficha (casi todas son visitas) y se descartan
+// las que no cambian ninguno de los tres; usa el índice (tabla, registro_id).
+export async function getCambiosContactoCliente(clienteId: string, limite = 20): Promise<CambioContactoCliente[]> {
+  const rows = await getDb()
+    .select()
+    .from(auditoria)
+    .where(and(eq(auditoria.tabla, "clientes"), eq(auditoria.registroId, clienteId), eq(auditoria.accion, "update")))
+    .orderBy(desc(auditoria.creadoEn))
+    .limit(200);
+  const cambios: CambioContactoCliente[] = [];
+  for (const row of rows) {
+    const nuevos = (row.datosNuevos ?? {}) as Record<string, unknown>;
+    const anteriores = (row.datosAnteriores ?? {}) as Record<string, unknown>;
+    for (const campo of CAMPOS_CONTACTO) {
+      if (!(campo in nuevos)) continue;
+      const antes = (anteriores[campo] as string | null | undefined) ?? null;
+      const despues = (nuevos[campo] as string | null | undefined) ?? null;
+      if (antes === despues) continue;
+      cambios.push({ campo, antes, despues, usuario: row.usuario, fecha: row.creadoEn });
+    }
+    if (cambios.length >= limite) break;
+  }
+  return cambios.slice(0, limite);
 }

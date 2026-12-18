@@ -49,6 +49,10 @@ export function motivoDescuento(cupon: Pick<Cupon, "creadoPor" | "nombreLote" | 
   if (creadoPor.startsWith("campana-")) return `Campaña: ${lote}`;
   // Antes de mirar el lote: en estos perfiles el lote es el nombre del cliente.
   if (creadoPor === "Administrador") return "Cupón manual de Administración";
+  // Desde dic-2026 el descuento manual lleva el motivo: "Administrador · motivo".
+  if (creadoPor.startsWith("Administrador · ")) {
+    return `Cupón manual de Administración: ${creadoPor.slice("Administrador · ".length)}`;
+  }
   if (creadoPor === "Gerencia" || creadoPor.startsWith("Gerencia (")) return "Cupón manual de Gerencia";
   if (creadoPor === "landing-web") return "Descuento web (landing)";
   if (creadoPor === "whatsapp-bot") return "Bot de WhatsApp";
