@@ -61,7 +61,6 @@ describe("OperadorFoundOfertas — packs: la venta no es un ingreso", () => {
   it.each([
     ["sin plan, sin pasar hoy", { planVigente: false }],
     ["ya pasó hoy", { planVigente: false, yaPasoHoy: true }],
-    ["con plan vigente", { planVigente: true }],
   ])("%s: se lleva todos los lavados y el ingreso va aparte", (_, extra) => {
     const html = render({ precioPromo2: 12990, precioPromo5: 24990, ...extra });
     expect(html).toContain("Cobrar Promo 2 lavados");
@@ -74,16 +73,35 @@ describe("OperadorFoundOfertas — packs: la venta no es un ingreso", () => {
 });
 
 describe("OperadorFoundOfertas — plan solo por la web", () => {
-  it("al que tiene el plan vigente y lo paga en el mesón le muestra el QR, no un botón de renovar", () => {
+  // Cliente plan (dic-2026): con el plan vigente no se le ofrece nada.
+  it("al cliente plan no le ofrece QR, packs, promos ni descuentos", () => {
     const html = render({
       c: { ...c, plan: "Plan X5", vencimiento: "2026-10-20T03:00:00.000Z" },
       planVigente: true,
+      estadoIngreso: "ok",
       showOffer: true,
+      showRenovacionSoloWeb: true,
+      pPromoWeb: 17990,
       precioQrTarjeta: { primerCobro: 19990, mensual: 19990 },
+      precioPromo2: 12990,
+      precioPromo5: 24990,
+      precioSoloAspirado: 3000,
+      cuponDescuentoVigente: cupon("local", 2000),
+      promoVip: { precio: 19990, vence: "2026-10-20T03:00:00.000Z" },
     });
-    expect(html).toContain("Mostrar QR para pagar con tarjeta");
-    expect(html).toContain("se le renueva solo cada mes");
-    expect(html).not.toContain("Renovar plan");
+    expect(html).not.toContain("Mostrar QR para pagar con tarjeta");
+    expect(html).not.toContain("Promo 2 lavados");
+    expect(html).not.toContain("Promo 4 lavados");
+    expect(html).not.toContain("Solo aspirado");
+    expect(html).not.toContain("Descuento vigente");
+    expect(html).not.toContain("Renovación anticipada");
+    expect(html).not.toContain("Opciones para ofrecerle");
+  });
+
+  it("al cliente plan que hoy no puede entrar con el plan le deja el lavado aparte", () => {
+    const html = render({ planVigente: true, estadoIngreso: "sin_pases", precioLavadoUnicoFinal: 9990, precioPromo2: 12990 });
+    expect(html).toContain("Lavado adicional");
+    expect(html).not.toContain("Promo 2 lavados");
   });
 
   it("al que ya paga por la web no le ofrece nada", () => {

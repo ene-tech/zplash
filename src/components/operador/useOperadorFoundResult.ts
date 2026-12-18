@@ -313,6 +313,7 @@ export function useOperadorFoundResult(
     guardarErr,
     registroIncompleto,
     planVigente,
+    ingresosCliente,
     estadoIngreso,
     pasesQueQuedan,
     visitasPeriodo,

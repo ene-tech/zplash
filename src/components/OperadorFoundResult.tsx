@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import {
   esNombreVacio,
+  fmtFecha,
+  fmtHora,
   fmtTelefono,
   fmtVencimiento,
   isValidTelefono,
@@ -12,12 +14,11 @@ import {
   pasesIncluidos,
   plateEstadoCls,
 } from "@/lib/helpers";
-import type { Cliente } from "@/types";
+import type { Cliente, Ingreso } from "@/types";
 import { DetailList, DetailRow } from "@/components/DetailList";
 import { useOperadorFoundResult } from "@/components/operador/useOperadorFoundResult";
 import OperadorFoundOfertas from "@/components/operador/OperadorFoundOfertas";
 import AvisoContactoCliente from "@/components/operador/AvisoContactoCliente";
-import QrReferido from "@/components/operador/QrReferido";
 import CambiosContactoCliente from "@/components/CambiosContactoCliente";
 import { useAppData } from "@/context/AppContext";
 
@@ -94,6 +95,30 @@ export default function OperadorFoundResult({
           que corresponda — se guardarán automáticamente
         </div>
       )}
+      {/* Cliente plan (dic-2026): que el operador lo vea antes que nada; abajo
+          no se le ofrece nada más (ver OperadorFoundOfertas). */}
+      {r.planVigente && (
+        <div
+          style={{
+            marginBottom: 10,
+            padding: "12px 14px",
+            borderRadius: 10,
+            border: "1px solid rgba(61, 214, 140, 0.45)",
+            background: "rgba(61, 214, 140, 0.12)",
+            color: "var(--green)",
+            fontWeight: 800,
+            fontSize: 20,
+            letterSpacing: 0.5,
+            textAlign: "center",
+          }}
+        >
+          CLIENTE PLAN
+          <div style={{ fontSize: 13, fontWeight: 600, opacity: 0.85 }}>
+            {planVigente(c) || "Plan"}
+            {c.vencimiento ? ` · válido hasta el ${fmtVencimiento(c.vencimiento)} (incluido)` : ""}
+          </div>
+        </div>
+      )}
       <AvisoContactoCliente cliente={c} onActualizado={r.updateResult} />
       <OperadorFoundOfertas {...r} />
       {r.guardarErr && <div className="err" style={{ marginBottom: 10 }}>{r.guardarErr}</div>}
@@ -124,7 +149,7 @@ export default function OperadorFoundResult({
               {botonesEdicion(r.guardarNombre, !esNombreVacio(c.nombre))}
             </div>
           )}
-          <span className={`status-pill ${r.st.cls}`}>{r.st.label}</span>
+          <span className={`status-pill ${r.st.cls}`}>{r.planVigente ? r.st.label : "Sin plan"}</span>
         </div>
         <DetailList className="mt-3">
           <DetailRow label="Patente" value={c.patente} valueClassName={`plate-tag ${plateEstadoCls(c)}`} />
@@ -158,11 +183,17 @@ export default function OperadorFoundResult({
           {/* planVigente y no c.plan: al que renovó anticipado le queda el X5
               guardado, pero hasta que termine el mes que ya tenía comprado
               sigue sin tope — es lo que tiene que leer el operador. */}
-          <DetailRow label="Plan" value={planVigente(c) || "-"} />
-          <DetailRow label="Válido hasta (incluido)" value={c.vencimiento ? fmtVencimiento(c.vencimiento) : "-"} />
+          {/* Plan vencido = sin plan: no se muestra el plan que tuvo ni sus
+              lavados del período (decía "1 de 5" a un vencido, dic-2026). */}
+          <DetailRow label="Plan" value={r.planVigente ? planVigente(c) || "-" : "Sin plan"} />
+          {r.planVigente ? (
+            <DetailRow label="Válido hasta (incluido)" value={c.vencimiento ? fmtVencimiento(c.vencimiento) : "-"} />
+          ) : (
+            c.vencimiento && <DetailRow label="Su plan venció el" value={fmtVencimiento(c.vencimiento)} />
+          )}
           <DetailRow label="Visitas totales" value={c.visitas || 0} />
           {/* Solo para planes con tope (X5): el ilimitado viejo no tiene qué contar. */}
-          {r.pasesQueQuedan !== null && (
+          {r.planVigente && r.pasesQueQuedan !== null && (
             <DetailRow
               label="Lavado del período"
               value={
@@ -259,8 +290,47 @@ export default function OperadorFoundResult({
             Este cliente no tiene un plan vigente. Elige una de las opciones de arriba.
           </div>
         )}
+        {r.planVigente && <HistorialLavados ingresos={r.ingresosCliente} />}
       </div>
-      <QrReferido patente={c.patente} valor={data.config.descuentoReferidoValor} />
     </>
+  );
+}
+
+const LAVADOS_A_LA_VISTA = 10;
+
+/** Cómo entró cada vez, en palabras del mesón. */
+function tipoIngreso(i: Ingreso): string {
+  if (i.esGarantia) return "Garantía";
+  if (i.glosa) return i.glosa;
+  if (i.viaCupon) return "Ticket / código";
+  return i.planEstadoAlIngreso === "bad" ? "Lavado sin plan" : "Con plan";
+}
+
+// Historial de lavados del cliente plan: los más recientes primero, los
+// últimos 10 a la vista y el resto tras "Ver todos".
+function HistorialLavados({ ingresos }: { ingresos: Ingreso[] }) {
+  const [todos, setTodos] = useState(false);
+  const ordenados = [...ingresos].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const visibles = todos ? ordenados : ordenados.slice(0, LAVADOS_A_LA_VISTA);
+  return (
+    <div style={{ marginTop: 18 }}>
+      <div style={{ fontWeight: 700, marginBottom: 8 }}>Historial de lavados ({ordenados.length})</div>
+      {ordenados.length === 0 ? (
+        <div className="hint" style={{ textAlign: "left", color: "var(--gray)" }}>
+          Todavía no tiene lavados registrados.
+        </div>
+      ) : (
+        <DetailList>
+          {visibles.map((i) => (
+            <DetailRow key={i.id} label={`${fmtFecha(i.fecha)} · ${fmtHora(i.fecha)}`} value={tipoIngreso(i)} />
+          ))}
+        </DetailList>
+      )}
+      {ordenados.length > LAVADOS_A_LA_VISTA && (
+        <button className="icon-btn" style={{ marginTop: 8 }} onClick={() => setTodos(!todos)}>
+          {todos ? "Ver menos" : `Ver todos (${ordenados.length})`}
+        </button>
+      )}
+    </div>
   );
 }

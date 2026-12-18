@@ -214,11 +214,13 @@ export default function OperadorView() {
                     </div>
                   )}
                 </div>
+                {/* Justo debajo de Validar patente, antes de la ficha. */}
+                <ConsultaCodigo />
                 <OperadorResult clearPlate={scan.clearPlate} codigoDescuento={scan.codigoDescuento} />
               </>
             )}
-            {/* Fuera del turno también: consultar no registra nada. */}
-            <ConsultaCodigo />
+            {/* Fuera del turno u horario también: consultar no registra nada. */}
+            {(scan.turnoCargando || scan.fueraDeTurno || scan.bloqueado) && <ConsultaCodigo />}
             <div className="today-log">
               <h3>ÚLTIMOS 20 INGRESOS</h3>
               <TodayLog />

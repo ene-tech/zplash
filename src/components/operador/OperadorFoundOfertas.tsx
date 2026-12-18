@@ -100,6 +100,25 @@ export default function OperadorFoundOfertas(props: Props) {
   const sinIngreso = props.planVigente && (props.estadoIngreso === "sin_pases" || props.estadoIngreso === "bloqueado");
   const esLavado = (el: ReactNode) =>
     ["lavado", "solo-tunel", "solo-aspirado", "lavado-extra"].includes((el as ReactElement).key as string);
+  // Cliente plan (dic-2026): con el plan vigente no se le ofrece nada — ni
+  // packs, ni QR, ni descuentos, ni promos. Solo lo que ya pagó (tickets,
+  // detailing, lavado web) y, si hoy no puede entrar con el plan, el lavado
+  // aparte para que ingrese igual.
+  const conPlan = props.planVigente === true;
+  const lavadoExtra = sinIngreso && (
+    <div key="lavado-extra" className="offer-card">
+      <div className="offer-head">
+        <h4>{props.estadoIngreso === "sin_pases" ? "Lavado adicional" : "Lavado aparte del plan"}</h4>
+      </div>
+      <div className="msg">Hoy no puede entrar con su plan (ver la ficha abajo). Puede pagar un lavado e ingresar igual.</div>
+      <div className="price-row">
+        <span className="new">{fmtCLP(props.precioLavadoUnicoFinal)}</span>
+      </div>
+      <button className="btn secondary" onClick={props.cobrarLavadoUnico} disabled={guardando}>
+        Comprar lavado por {fmtCLP(props.precioLavadoUnicoFinal)} e ingresar
+      </button>
+    </div>
+  );
   return (
     <div className="ofertas-operador">
       {/* Ingresos ya pagados: no son venta, van antes que las opciones. El
@@ -193,6 +212,8 @@ export default function OperadorFoundOfertas(props: Props) {
       )}
       {/* El lavado único de hoy (o de hace poco) se completa a Promo 4
           lavados: va antes que la lista porque es la oferta del momento. */}
+      {conPlan ? lavadoExtra : (
+      <>
       {props.upgradePack && (
         <div className="offer-card">
           <div className="offer-head">
@@ -405,20 +426,6 @@ export default function OperadorFoundOfertas(props: Props) {
             </button>
           </div>
         )],
-        [props.precioLavadoUnicoFinal, sinIngreso && (
-          <div key="lavado-extra" className="offer-card">
-            <div className="offer-head">
-              <h4>{props.estadoIngreso === "sin_pases" ? "Lavado adicional" : "Lavado aparte del plan"}</h4>
-            </div>
-            <div className="msg">Hoy no puede entrar con su plan (ver la ficha abajo). Puede pagar un lavado e ingresar igual.</div>
-            <div className="price-row">
-              <span className="new">{fmtCLP(props.precioLavadoUnicoFinal)}</span>
-            </div>
-            <button className="btn secondary" onClick={props.cobrarLavadoUnico} disabled={guardando}>
-              Comprar lavado por {fmtCLP(props.precioLavadoUnicoFinal)} e ingresar
-            </button>
-          </div>
-        )],
         // Solo aspirado: venta sin paso por el túnel (no registra ingreso),
         // con o sin plan. Último de los sueltos.
         [props.precioSoloAspirado, (props.precioSoloAspirado ?? 0) > 0 && (
@@ -454,6 +461,8 @@ export default function OperadorFoundOfertas(props: Props) {
               : [el]
           )}
       </div>
+      </>
+      )}
     </div>
   );
 }
