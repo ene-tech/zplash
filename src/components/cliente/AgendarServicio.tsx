@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtCLP, isValidPatente, normPlate } from "@/lib/helpers";
 import { trackAgendaMeta } from "@/lib/metaPixel";
 import { CampoCelular, CELULAR_INICIAL, errorCelular } from "@/components/cliente/pagarForm/CampoCelular";
@@ -30,13 +30,18 @@ export default function AgendarServicio({
   servicioId,
   nombreServicio,
   porTamano,
+  tamanoInicial,
 }: {
   servicioId: string;
   nombreServicio: string;
   // Precios por tamaño: si el servicio no los tiene, no se pregunta el tamaño.
   porTamano?: Record<TamanoVehiculo, number>;
+  // Tamaño ya elegido en la portada (?tamano=): se salta ese paso.
+  tamanoInicial?: TamanoVehiculo | null;
 }) {
-  const [tamano, setTamano] = useState<TamanoVehiculo | null>(porTamano ? null : "m");
+  const [tamano, setTamano] = useState<TamanoVehiculo | null>(porTamano ? (tamanoInicial ?? null) : "m");
+  const diasRef = useRef<HTMLHeadingElement>(null);
+  const [bajar, setBajar] = useState(!!tamanoInicial);
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [cargando, setCargando] = useState(false);
   const [recarga, setRecarga] = useState(0);
@@ -73,6 +78,14 @@ export default function AgendarServicio({
       vigente = false;
     };
   }, [servicioId, tamano, recarga]);
+
+  // Llegó desde la portada con el tamaño elegido: baja directo a los días
+  // apenas cargan (en el celular la foto y el texto ocupan la primera pantalla).
+  useEffect(() => {
+    if (!bajar || !agenda) return;
+    diasRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setBajar(false);
+  }, [bajar, agenda]);
 
   const dia = agenda?.dias.find((d) => d.fecha === fecha);
   const horaValida = hora && dia?.horas.includes(hora) ? hora : null;
@@ -162,7 +175,7 @@ export default function AgendarServicio({
 
       {tamano && (
         <>
-          <h3 style={{ margin: "18px 0 10px", fontSize: 15 }}>{porTamano ? "2. " : ""}Elige día y hora</h3>
+          <h3 ref={diasRef} style={{ margin: "18px 0 10px", fontSize: 15, scrollMarginTop: 80 }}>{porTamano ? "2. " : ""}Elige día y hora</h3>
           {cargando && !agenda ? (
             <p style={{ color: "var(--gray)", fontSize: 14 }}>Cargando horas disponibles…</p>
           ) : agenda && agenda.dias.length === 0 ? (

@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { CATEGORIA_DETAILING, fmtCLP } from "@/lib/helpers";
-import DetailingQuickView, { type DetailingServicioPreview } from "@/components/cliente/DetailingQuickView";
 import { TAMANO_LABEL, TAMANO_DESCRIPCION, TAMANO_EJEMPLOS, type TamanoVehiculo } from "@/types";
 import type { PreciosPublicos } from "./types";
 
@@ -16,9 +15,11 @@ const GRUPOS_TAMANO: TamanoVehiculo[][] = [
 const ALT_BANNER_CHASIS =
   "Chasis de una camioneta en el elevador: a la izquierda antes, con barro y tierra; a la derecha después del Lavado de Chasis con Ducha Grafitada, negro y limpio";
 
-export default function DetailingTab({ precios }: { precios: PreciosPublicos | null }) {
-  const [seleccionado, setSeleccionado] = useState<DetailingServicioPreview | null>(null);
+// Tarjetas que son enlaces (desde 18-dic-2026 llevan directo a la agenda, sin
+// la ventana intermedia): sin subrayado y con el color de la tarjeta.
+const ESTILO_ENLACE = { display: "block", textDecoration: "none" } as const;
 
+export default function DetailingTab({ precios }: { precios: PreciosPublicos | null }) {
   // La tabla `servicios` no tiene orden propio (getPreciosPublicos la lee sin
   // ORDER BY), así que el orden de categorías queda a merced de cómo haya
   // quedado la fila en la base. Lavado Completo Detailing va siempre primero
@@ -87,12 +88,15 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
                       if (precios.length === 0) return null;
                       const precio = Math.min(...precios);
                       const label = grupo.map((t) => TAMANO_LABEL[t]).join(" / ");
+                      // Va directo a la agenda con el tamaño ya marcado (el primero
+                      // del par con precio; ahí se puede cambiar).
+                      const tamano = grupo.find((t) => s.preciosTamano![t] === precio) ?? grupo[0];
                       return (
-                        <button
+                        <Link
                           key={label}
-                          type="button"
+                          href={`/servicios/${s.id}?tamano=${tamano}`}
                           className="tamano-btn"
-                          onClick={() => setSeleccionado({ id: s.id, nombre: `${s.nombre} · Tamaño ${label}`, precio })}
+                          style={ESTILO_ENLACE}
                         >
                           <div className="letra">{label}</div>
                           {/* Si algún día S y M (o L y XL) no cuestan lo mismo, se muestra el menor como "desde" */}
@@ -106,7 +110,10 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
                               <div className="ejemplos">{TAMANO_EJEMPLOS[t]}</div>
                             </div>
                           ))}
-                        </button>
+                          <div className="btn" style={{ marginTop: 10, width: "100%", display: "flex", justifyContent: "center", padding: "10px 8px", fontSize: 13, whiteSpace: "nowrap" }}>
+                            Agendar hora gratis
+                          </div>
+                        </Link>
                       );
                     })}
                   </div>
@@ -115,15 +122,10 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
               {planos.length > 0 && (
                 <div className="service-grid servicios-chasis">
                   {planos.map((s) => (
-                    <button
-                      type="button"
-                      className="service-btn"
-                      key={s.id}
-                      onClick={() => setSeleccionado({ id: s.id, nombre: s.nombre, precio: s.precio })}
-                    >
+                    <Link href={`/servicios/${s.id}`} className="service-btn" key={s.id} style={ESTILO_ENLACE}>
                       <div className="nombre">{s.nombre}</div>
                       <div className="precio">{fmtCLP(s.precio)}</div>
-                    </button>
+                    </Link>
                   ))}
                 </div>
               )}
@@ -131,8 +133,6 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
           );
         })
       )}
-
-      <DetailingQuickView servicio={seleccionado} onClose={() => setSeleccionado(null)} />
     </div>
   );
 }

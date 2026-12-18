@@ -6,6 +6,7 @@ import { getPreciosPublicos } from "@/lib/preciosPublicos";
 import ProductoHero from "@/components/cliente/ProductoHero";
 import ClienteHeader from "@/components/cliente/ClienteHeader";
 import AgendarServicio from "@/components/cliente/AgendarServicio";
+import { TAMANOS_VEHICULO } from "@/types";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -18,8 +19,17 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export default async function ServicioLandingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ServicioLandingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tamano?: string | string[] }>;
+}) {
   const { id } = await params;
+  // ?tamano=m: viene de la portada con el tamaño ya elegido.
+  const t = (await searchParams).tamano;
+  const tamanoInicial = TAMANOS_VEHICULO.find((x) => x === t) ?? null;
   const precios = await getPreciosPublicos();
   const servicio = precios.servicios.find((s) => s.id === id);
   const contenido = obtenerContenidoServicio(id);
@@ -51,7 +61,9 @@ export default async function ServicioLandingPage({ params }: { params: Promise<
                   <span className="new">{fmtCLP(servicio.precio)}</span>
                 </div>
               )}
-              <AgendarServicio servicioId={servicio.id} nombreServicio={servicio.nombre} porTamano={servicio.preciosTamano} />
+              <AgendarServicio servicioId={servicio.id} nombreServicio={servicio.nombre} porTamano={servicio.preciosTamano}
+                tamanoInicial={servicio.preciosTamano ? tamanoInicial : null}
+              />
             </ProductoHero>
           </>
         )}
