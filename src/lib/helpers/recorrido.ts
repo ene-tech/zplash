@@ -501,16 +501,27 @@ export interface CobroRecorrido {
   cicloYm: string;
 }
 
+export interface SmsRecorrido {
+  id: string;
+  fecha: string;
+  texto: string;
+  estado: string;
+  campana: string;
+  error?: string;
+}
+
 export interface ComunicacionesCliente {
   correos: CorreoRecorrido[];
   whatsapp: WhatsappRecorrido[];
   cobros: CobroRecorrido[];
+  /** Opcional para no obligar a quien solo arma correo y WhatsApp. */
+  sms?: SmsRecorrido[];
 }
 
 export interface EventoRecorrido {
   id: string;
   fecha: string;
-  tipo: "ingreso" | "venta" | "cobro" | "correo" | "whatsapp";
+  tipo: "ingreso" | "venta" | "cobro" | "correo" | "whatsapp" | "sms";
   titulo: string;
   detalle?: string;
   estado: "ok" | "error" | "neutro";
@@ -533,7 +544,7 @@ export function construirRecorrido(opts: {
   comunicaciones: ComunicacionesCliente;
 }): EventoRecorrido[] {
   const { clienteId, ventas, ingresos } = opts;
-  const { correos, whatsapp, cobros } = opts.comunicaciones;
+  const { correos, whatsapp, cobros, sms = [] } = opts.comunicaciones;
 
   const ventasCliente = ventas.filter((v) => v.clienteId === clienteId);
   const ingresosCliente = ingresos.filter((i) => i.clienteId === clienteId);
@@ -603,6 +614,16 @@ export function construirRecorrido(opts: {
       detalle: m.error,
       estado: m.estado === "fallido" ? ("error" as const) : ("ok" as const),
       direccion: m.direccion,
+      etapa: etapaDe(m.fecha),
+    })),
+    ...sms.map((m) => ({
+      id: `sms-${m.id}`,
+      fecha: m.fecha,
+      tipo: "sms" as const,
+      titulo: m.texto,
+      detalle: m.error || `Campaña ${m.campana}${m.estado === "pendiente" ? " · sin confirmar envío" : ""}`,
+      // "pendiente" = se anotó pero nunca se confirmó que saliera: no es verde.
+      estado: m.estado === "fallido" ? ("error" as const) : m.estado === "enviado" ? ("ok" as const) : ("neutro" as const),
       etapa: etapaDe(m.fecha),
     })),
   ];

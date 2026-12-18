@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
+  Car,
   AlertCircle,
   BookOpen,
   CheckCircle2,
@@ -479,14 +480,20 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
     }
   }
 
-  // Fichas de la misma persona (mismo teléfono o correo): típicamente la patente
-  // vieja de un cambio de auto. Fusionarla deja todo su recorrido en esta ficha.
-  const otrasPatentes = appData.clientes.filter(
-    (o) =>
-      o.id !== c.id &&
-      ((!!c.telefono && isValidTelefono(c.telefono) && o.telefono === c.telefono) ||
-        (!!c.email && o.email?.toLowerCase() === c.email.toLowerCase()))
-  );
+  // Fichas de la misma persona (mismo teléfono o correo): un segundo auto o la
+  // patente vieja de un cambio de auto. Se puede abrir cada una, o fusionarla
+  // para dejar todo su recorrido en esta ficha. El RUT no cuenta: suele ser el
+  // de la empresa que factura, y juntaría los autos de toda una flota. El
+  // teléfono se compara normalizado (+569…), venga como venga escrito.
+  const otrasPatentes = useMemo(() => {
+    const tel = cliente.telefono && isValidTelefono(cliente.telefono) ? formatTelefono(cliente.telefono) : "";
+    const mail = cliente.email?.trim().toLowerCase() || "";
+    return appData.clientes.filter(
+      (o) =>
+        o.id !== c.id &&
+        ((!!tel && !!o.telefono && formatTelefono(o.telefono) === tel) || (!!mail && o.email?.trim().toLowerCase() === mail))
+    );
+  }, [appData.clientes, c.id, cliente.telefono, cliente.email]);
   const [fusionando, setFusionando] = useState(false);
   const [errFusion, setErrFusion] = useState("");
   async function fusionar(o: Cliente) {
@@ -543,14 +550,6 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
   // datos al servidor cada vez que se cambia de pestaña.
   const [pestana, setPestana] = useState<Pestana>("ficha");
   const [visitadas, setVisitadas] = useState<Pestana[]>(["ficha"]);
-  // El modal se reutiliza al pasar de una ficha a otra sin desmontarse: la
-  // ficha nueva abre siempre en la primera pestaña.
-  const [pestanasDe, setPestanasDe] = useState(c.id);
-  if (pestanasDe !== c.id) {
-    setPestanasDe(c.id);
-    setPestana("ficha");
-    setVisitadas(["ficha"]);
-  }
   function abrirPestana(p: Pestana) {
     setPestana(p);
     setVisitadas((v) => (v.includes(p) ? v : [...v, p]));
@@ -653,28 +652,6 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                 <Dato label="Válido hasta (incluido)">{cliente.vencimiento ? fmtVencimiento(cliente.vencimiento) : "Sin plan"}</Dato>
               </div>
               <div className="mt-4 space-y-3 border-t border-neutral-800/60 pt-4">
-                {otrasPatentes.length > 0 && (
-                  <div className="space-y-1">
-                    {otrasPatentes.map((o) => (
-                      <div key={o.id} className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-400">
-                        <span>
-                          Otra patente del cliente: <strong className="font-mono uppercase text-neutral-200">{o.patente}</strong>
-                        </span>
-                        <Button
-                          type="button"
-                          variant="link"
-                          size="sm"
-                          className="h-auto px-0 text-emerald-400"
-                          disabled={fusionando}
-                          onClick={() => fusionar(o)}
-                        >
-                          Pasar su historial acá y eliminarla
-                        </Button>
-                      </div>
-                    ))}
-                    {errFusion && <p className="text-xs text-rose-400">{errFusion}</p>}
-                  </div>
-                )}
                 {/* Ver nonGrato en @/db/schema/clientes: marcado, el mesón no lo deja
                     pasar ni le cobra, y por la web tampoco puede pagar. */}
                 <label
@@ -702,6 +679,57 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                 </label>
               </div>
             </Panel>
+
+            {/* Fichas de la misma persona (mismo teléfono, correo o RUT): se
+                pueden abrir para ver su historial o fusionar con esta. */}
+            {otrasPatentes.length > 0 && (
+              <Panel titulo={`Otras patentes del cliente (${otrasPatentes.length})`} icono={Car}>
+                <ul className="divide-y divide-neutral-800/60">
+                  {otrasPatentes.map((o) => {
+                    const estado = !o.vencimiento
+                      ? { texto: "Sin plan", variante: "neutral" as const }
+                      : sigueVigenteHoy(o.vencimiento)
+                        ? { texto: "Vigente", variante: "emerald" as const }
+                        : { texto: "Vencido", variante: "rose" as const };
+                    return (
+                      <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 first:pt-0 last:pb-0">
+                        <span className="rounded-md border border-neutral-700 bg-neutral-900 px-2 py-0.5 font-mono text-sm font-semibold tracking-widest text-neutral-100">
+                          {o.patente || "Sin auto"}
+                        </span>
+                        <Insignia variante={estado.variante}>{estado.texto}</Insignia>
+                        <span className="min-w-0 flex-1 text-xs text-neutral-400">
+                          {o.vencimiento ? `Válido hasta el ${fmtVencimiento(o.vencimiento)} (incluido)` : "Sin plan"}
+                          {` · ${o.visitas || 0} visitas`}
+                          {o.nombre && o.nombre !== cliente.nombre ? ` · a nombre de ${o.nombre}` : ""}
+                        </span>
+                        <span className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800"
+                            onClick={() => patchUi({ modal: { type: "clienteInfo", data: o } })}
+                          >
+                            Ver ficha
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 text-emerald-400 hover:bg-neutral-800 hover:text-emerald-300"
+                            disabled={fusionando}
+                            onClick={() => fusionar(o)}
+                          >
+                            Pasar su historial acá y eliminarla
+                          </Button>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {errFusion && <p className="mt-2 text-xs text-rose-400">{errFusion}</p>}
+              </Panel>
+            )}
 
             <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
               <Panel titulo="Visitas y referidos" icono={Activity} className="lg:col-span-7">

@@ -52,6 +52,6 @@ export async function listarComunicacionesCliente(
   telefono: string | undefined,
   patente: string
 ): Promise<ComunicacionesCliente> {
-  if (!(await puedeVerRecorrido())) return { correos: [], whatsapp: [], cobros: [] };
+  if (!(await puedeVerRecorrido())) return { correos: [], whatsapp: [], cobros: [], sms: [] };
   return dataAccess.listarComunicacionesCliente(clienteId, telefono, patente);
 }

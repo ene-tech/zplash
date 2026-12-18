@@ -41,7 +41,9 @@ export default function ModalRoot() {
   if (m.type === "perfil") return <PerfilModal data={m.data} />;
   if (m.type === "bulk") return <BulkModal />;
   if (m.type === "pago") return <PagoModal monto={m.monto} descripcion={m.descripcion} onConfirm={m.onConfirm} cliente={m.cliente} terminal={m.terminal} sinVenta={m.sinVenta} />;
-  if (m.type === "clienteInfo") return <ClienteInfoModal data={m.data} />;
+  // key: al pasar de una ficha a otra ("Ver ficha" de otra patente) se arma de
+  // cero; sin ella quedaban el cobro automático y los diálogos de la anterior.
+  if (m.type === "clienteInfo") return <ClienteInfoModal key={m.data.id} data={m.data} />;
   if (m.type === "empresa") return <EmpresaModal data={m.data} onGuardada={m.onGuardada} />;
   if (m.type === "producto") return <ProductoModal data={m.data} />;
   if (m.type === "proveedor") return <ProveedorModal data={m.data} />;

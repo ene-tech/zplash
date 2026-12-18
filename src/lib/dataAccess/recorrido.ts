@@ -3,15 +3,18 @@ import "server-only";
 import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
+  clientes,
   cobrosOneclick,
   conversacionesWhatsapp,
   correosAutomaticos,
   disparosReglaCorreo,
   disparosReglaWhatsapp,
+  mensajesSms,
   mensajesWhatsapp,
   suscripcionesOneclick,
 } from "@/db/schema";
 import { interesDeMensajes } from "@/lib/helpers/whatsapp";
+import { formatTelefono } from "@/lib/helpers/validadores";
 import type { ComunicacionPeriodo, ComunicacionesCliente, ConteoDisparos, ConversacionSinFicha } from "@/lib/helpers/recorrido";
 
 /**
@@ -219,8 +222,30 @@ export async function listarComunicacionesCliente(
   const filtroConversacion = telefono
     ? or(eq(conversacionesWhatsapp.clienteId, clienteId), eq(conversacionesWhatsapp.telefono, telefono))
     : eq(conversacionesWhatsapp.clienteId, clienteId);
+  // Correo y teléfono salen de la ficha en la base, no del navegador: así no se
+  // pueden pedir los mensajes de una dirección ajena.
+  const [ficha] = await db
+    .select({ email: clientes.email, telefono: clientes.telefono })
+    .from(clientes)
+    .where(eq(clientes.id, clienteId))
+    .limit(1);
+  // Algunos correos y SMS salen sin cliente_id (~1%, p. ej. comprobantes): se
+  // suman los que fueron a su dirección o número, solo si no están ligados a
+  // otra ficha (los de otra patente de la misma persona son de esa patente).
+  const correoLimpio = ficha?.email?.trim().toLowerCase();
+  const filtroCorreo = correoLimpio
+    ? or(
+        eq(correosAutomaticos.clienteId, clienteId),
+        and(isNull(correosAutomaticos.clienteId), sql`lower(${correosAutomaticos.para}) = ${correoLimpio}`)
+      )
+    : eq(correosAutomaticos.clienteId, clienteId);
+  // mensajes_sms guarda el número sin "+" (569XXXXXXXX).
+  const telefonoSms = formatTelefono(ficha?.telefono).replace(/\D/g, "");
+  const filtroSms = telefonoSms
+    ? or(eq(mensajesSms.clienteId, clienteId), and(isNull(mensajesSms.clienteId), eq(mensajesSms.telefono, telefonoSms)))
+    : eq(mensajesSms.clienteId, clienteId);
 
-  const [correos, whatsapp, cobros] = await Promise.all([
+  const [correos, whatsapp, cobros, sms] = await Promise.all([
     db
       .select({
         id: correosAutomaticos.id,
@@ -230,7 +255,7 @@ export async function listarComunicacionesCliente(
         error: correosAutomaticos.error,
       })
       .from(correosAutomaticos)
-      .where(eq(correosAutomaticos.clienteId, clienteId))
+      .where(filtroCorreo)
       .orderBy(desc(correosAutomaticos.creadoEn))
       .limit(200),
     db
@@ -260,6 +285,19 @@ export async function listarComunicacionesCliente(
       .where(or(eq(suscripcionesOneclick.clienteId, clienteId), eq(suscripcionesOneclick.patente, patente)))
       .orderBy(desc(cobrosOneclick.creadoEn))
       .limit(200),
+    db
+      .select({
+        id: mensajesSms.id,
+        fecha: mensajesSms.creadoEn,
+        texto: mensajesSms.texto,
+        estado: mensajesSms.estado,
+        campana: mensajesSms.campana,
+        error: mensajesSms.error,
+      })
+      .from(mensajesSms)
+      .where(filtroSms)
+      .orderBy(desc(mensajesSms.creadoEn))
+      .limit(200),
   ]);
 
   return {
@@ -273,5 +311,6 @@ export async function listarComunicacionesCliente(
       error: m.error || undefined,
     })),
     cobros,
+    sms: sms.map((m) => ({ ...m, error: m.error || undefined })),
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAppData } from "@/context/AppContext";
 import { listarComunicacionesCliente } from "@/lib/serverActions";
 import { ETIQUETA_ETAPA, construirRecorrido, fmtFecha, fmtHora, formatTelefono } from "@/lib/helpers";
@@ -13,7 +13,18 @@ const ICONO: Record<EventoRecorrido["tipo"], string> = {
   cobro: "💳",
   correo: "✉️",
   whatsapp: "💬",
+  sms: "📱",
 };
+
+// Nombre del medio, visible en cada mensaje: con los tres mezclados, el ícono
+// solo no alcanza para leer rápido por dónde salió cada cosa.
+const MEDIO: Partial<Record<EventoRecorrido["tipo"], string>> = {
+  correo: "Correo",
+  sms: "SMS",
+  whatsapp: "WhatsApp",
+};
+const MEDIOS = ["correo", "sms", "whatsapp"] as const;
+type Medio = (typeof MEDIOS)[number];
 
 const COLOR_ESTADO: Record<EventoRecorrido["estado"], string> = {
   ok: "var(--green)",
@@ -24,16 +35,18 @@ const COLOR_ESTADO: Record<EventoRecorrido["estado"], string> = {
 // Lo que le pasó al auto y a su plata (recorrido) va aparte de lo que le
 // dijimos (comunicaciones): mezclado en una sola lista, un cliente con muchos
 // mensajes tapaba las pasadas y los cobros, que es lo que se mira primero.
-const TIPO_COMUNICACION = new Set<EventoRecorrido["tipo"]>(["correo", "whatsapp"]);
+const TIPO_COMUNICACION = new Set<EventoRecorrido["tipo"]>(MEDIOS);
 
-const VACIO: ComunicacionesCliente = { correos: [], whatsapp: [], cobros: [] };
+const VACIO: ComunicacionesCliente = { correos: [], whatsapp: [], cobros: [], sms: [] };
 
 // La ficha monta este componente dos veces (una por pestaña) y las dos piden
 // lo mismo: se comparte el pedido solo mientras está en vuelo. Terminado, el
 // siguiente vuelve al servidor (un mensaje recién enviado tiene que aparecer).
 const pedidos = new Map<string, Promise<ComunicacionesCliente>>();
-function pedirComunicaciones(clienteId: string, telefono: string | undefined, patente: string) {
-  const clave = `${clienteId}|${telefono ?? ""}|${patente}`;
+// `email` no viaja (el servidor lo lee de la ficha): solo cuenta para volver
+// a pedir cuando cambia el correo de la ficha.
+function pedirComunicaciones(clienteId: string, telefono: string | undefined, patente: string, email: string | undefined) {
+  const clave = `${clienteId}|${telefono ?? ""}|${patente}|${email ?? ""}`;
   const enCurso = pedidos.get(clave);
   if (enCurso) return enCurso;
   const pedido = listarComunicacionesCliente(clienteId, telefono, patente);
@@ -45,7 +58,7 @@ function pedirComunicaciones(clienteId: string, telefono: string | undefined, pa
 
 /**
  * La línea de tiempo del cliente dentro de su ficha, en dos bloques: lo que
- * hizo (pasadas, compras, cobros) y lo que se le dijo (correos y WhatsApp),
+ * hizo (pasadas, compras, cobros) y lo que se le dijo (correos, SMS y WhatsApp),
  * cada uno agrupado por la etapa en la que estaba en ese momento. Responde la
  * pregunta que ninguna de las pantallas por canal (Historial Correo, Historial
  * WhatsApp, Mensajes) puede responder sola: qué le fue pasando a ESTE cliente
@@ -70,7 +83,7 @@ export function RecorridoCliente({
   useEffect(() => {
     let cancelado = false;
     const clienteId = cliente.id;
-    pedirComunicaciones(clienteId, formatTelefono(cliente.telefono) || undefined, cliente.patente)
+    pedirComunicaciones(clienteId, formatTelefono(cliente.telefono) || undefined, cliente.patente, cliente.email || undefined)
       .then((comunicaciones) => {
         if (!cancelado) setCargado({ clienteId, comunicaciones });
       })
@@ -80,7 +93,7 @@ export function RecorridoCliente({
     return () => {
       cancelado = true;
     };
-  }, [cliente.id, cliente.telefono, cliente.patente]);
+  }, [cliente.id, cliente.telefono, cliente.patente, cliente.email]);
 
   const eventos = useMemo(
     () =>
@@ -106,14 +119,57 @@ export function RecorridoCliente({
         />
       )}
       {mostrar !== "recorrido" && (
-        <Bloque
-          titulo="Comunicaciones"
+        <BloqueComunicaciones
+          key={cliente.id}
           eventos={eventos.filter((e) => TIPO_COMUNICACION.has(e.tipo))}
           cargando={cargando}
-          vacio="Todavía no se le mandó ningún correo ni WhatsApp."
         />
       )}
     </>
+  );
+}
+
+// Correo, SMS y WhatsApp juntos (lo más nuevo primero), con un filtro por
+// medio que dice cuántos hay de cada uno.
+function BloqueComunicaciones({ eventos, cargando }: { eventos: EventoRecorrido[]; cargando: boolean }) {
+  const [medio, setMedio] = useState<Medio | "todos">("todos");
+  const cuenta = (m: Medio) => eventos.filter((e) => e.tipo === m).length;
+  const visibles = medio === "todos" ? eventos : eventos.filter((e) => e.tipo === medio);
+  const opciones: { id: Medio | "todos"; label: string; n: number }[] = [
+    { id: "todos", label: "Todos", n: eventos.length },
+    ...MEDIOS.map((m) => ({ id: m, label: MEDIO[m] ?? m, n: cuenta(m) })),
+  ];
+  return (
+    <Bloque
+      titulo="Comunicaciones"
+      eventos={visibles}
+      cargando={cargando}
+      vacio={
+        medio === "todos" ? "Todavía no se le mandó ningún correo, SMS ni WhatsApp." : `No hay mensajes por ${MEDIO[medio]}.`
+      }
+      extra={
+        !cargando &&
+        eventos.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por medio">
+            {opciones.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={medio === o.id}
+                onClick={() => setMedio(o.id)}
+                className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                  medio === o.id
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {o.label} ({o.n})
+              </button>
+            ))}
+          </div>
+        )
+      }
+    />
   );
 }
 
@@ -122,15 +178,18 @@ function Bloque({
   eventos,
   cargando,
   vacio,
+  extra,
 }: {
   titulo: string;
   eventos: EventoRecorrido[];
   cargando: boolean;
   vacio: string;
+  extra?: ReactNode;
 }) {
   return (
     <div className="border-t border-border pt-3.5">
       <div className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">{titulo}</div>
+      {extra}
 
       {cargando ? (
         <p className="text-sm text-muted-foreground">Cargando…</p>
@@ -160,6 +219,11 @@ function Bloque({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="break-words">
+                      {MEDIO[e.tipo] && (
+                        <span className="mr-1.5 rounded bg-muted px-1 py-px text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          {MEDIO[e.tipo]}
+                        </span>
+                      )}
                       {e.tipo === "whatsapp" && (
                         <span className="mr-1 text-muted-foreground">{e.direccion === "entrante" ? "←" : "→"}</span>
                       )}

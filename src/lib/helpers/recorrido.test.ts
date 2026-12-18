@@ -161,6 +161,27 @@ describe("construirRecorrido", () => {
     // El 01-jul le vencía justo: el cobro sale con el cliente todavía por vencer.
     expect(cobro.etapa).toBe("por_vencer");
   });
+
+  it("suma los SMS como comunicación, con la campaña de detalle y el fallido como error", () => {
+    const eventos = construirRecorrido({
+      clienteId: "ABCD12",
+      ventas: [],
+      ingresos: [],
+      comunicaciones: {
+        correos: [{ id: "c1", fecha: ISO("2026-06-28"), asunto: "Tu plan vence", estado: "enviado" }],
+        whatsapp: [],
+        cobros: [],
+        sms: [
+          { id: "s1", fecha: ISO("2026-06-30"), texto: "Vuelve por $6.990", estado: "enviado", campana: "vuelve-nov" },
+          { id: "s2", fecha: ISO("2026-06-29"), texto: "Hola", estado: "fallido", campana: "lluvia", error: "sin saldo" },
+        ],
+      },
+    });
+
+    expect(eventos.map((e) => e.id)).toEqual(["sms-s1", "sms-s2", "correo-c1"]);
+    expect(eventos[0]).toMatchObject({ tipo: "sms", titulo: "Vuelve por $6.990", detalle: "Campaña vuelve-nov", estado: "ok" });
+    expect(eventos[1]).toMatchObject({ estado: "error", detalle: "sin saldo" });
+  });
 });
 
 // El estado de la palanca es lo que distingue "esta etapa está cubierta" de
