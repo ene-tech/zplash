@@ -97,7 +97,7 @@ export default function CanjeInstagram({ codigo }: { codigo: string }) {
   return (
     <>
       <h2>$2.000 de descuento por seguirnos</h2>
-      <p className="hint">Para tu Lavado Full Túnel o tu plan, pagando en la web.</p>
+      <p className="hint">Para tu Lavado Full Túnel, en la web o en el local, o para tu plan en la web.</p>
       <div className="card">
         <div className="field">
           <label htmlFor="ig-patente">Patente</label>

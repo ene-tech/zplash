@@ -31,7 +31,7 @@ import { enviarDmInstagram, perfilInstagram } from "./graph";
 // (/api/instagram/webhook), que revisa si la persona nos sigue y le manda su
 // link personal zplash.cl/ig/CODIGO. En el link pone su patente: si no tiene
 // ficha se registra, y si la ficha tiene el celular o el correo malos los
-// corrige. Recién ahí se crea el cupón de $2.000, solo web, por 15 días, y el
+// corrige. Recién ahí se crea el cupón de $2.000, web y local, por 15 días, y el
 // mismo código pasa a abrir el pago de un toque de /v/CODIGO.
 //
 // Una vez por cuenta de Instagram y una vez por patente (ver cuponesInstagram).
@@ -70,7 +70,7 @@ export const TEXTO_NO_SIGUE =
 
 export function textoLinkInstagram(codigo: string): string {
   return (
-    `¡Gracias por seguirnos! Activa aquí tus $2.000 de descuento para tu Lavado Full Túnel o tu plan, pagando en la web: ${urlLinkInstagram(codigo)}\n\n` +
+    `¡Gracias por seguirnos! Activa aquí tus $2.000 de descuento para tu Lavado Full Túnel, en la web o en el local, o para tu plan en la web: ${urlLinkInstagram(codigo)}\n\n` +
     `Vale ${DIAS_CUPON_INSTAGRAM} días desde que lo actives.`
   );
 }
@@ -376,7 +376,10 @@ async function activar(
         creadoPor: USUARIO,
         tipo: "descuento",
         patenteAsignada: patente,
-        canal: "web",
+        // Web y local (18-dic-2026): el link /v/CODIGO ofrece pagar en el
+        // local con el descuento ya cargado. En el mesón rebaja solo el Full
+        // Túnel, no el "sin aspirado" (ver cuponValeEnSoloTunel).
+        canal: "ambos",
         // El correo tipeado solo si se verificó; si no, el de la ficha.
         email: (faltan.email ? datos.email : ficha?.email) || null,
       });
