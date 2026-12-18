@@ -4,8 +4,10 @@ import { CheckCircle2, Gift } from "lucide-react";
 import ClienteHeader from "@/components/cliente/ClienteHeader";
 import FaqAccordion from "@/components/cliente/FaqAccordion";
 import RegistroSorteo from "@/components/cliente/RegistroSorteo";
-import { FondoPlan, NumeroLavados } from "@/components/cliente/planVisual";
+import { Russo_One } from "next/font/google";
+import { FondoPlan } from "@/components/cliente/planVisual";
 import * as PricingCard from "@/components/ui/pricing-card";
+import { cn } from "@/lib/utils";
 import { fmtCLP } from "@/lib/helpers";
 import {
   SORTEO_CIERRE_TEXTO,
@@ -30,7 +32,8 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-const LAVADOS = 100;
+// Misma letra que el número grande del Plan X5 (NumeroLavados en planVisual).
+const russo = Russo_One({ weight: "400", subsets: ["latin"], display: "swap" });
 
 export default function SorteoPage() {
   const abierto = sorteoAbierto();
@@ -96,8 +99,16 @@ export default function SorteoPage() {
 
           <PricingCard.Card className="max-w-sm border-[#E5AE00] ring-2 ring-[#FFC72C]">
             <PricingCard.Header className="bg-[#FFF8E1]">
-              <PricingCard.Plan className="mb-6 items-start justify-start gap-3">
-                <NumeroLavados lavados={LAVADOS} />
+              <PricingCard.Plan className="mb-6 flex-col items-start justify-start gap-3">
+                <span
+                  className={cn(
+                    russo.className,
+                    "relative z-10 -mt-12 -ml-1 block -skew-x-12 text-[44px] leading-[0.95] text-neutral-950 select-none",
+                  )}
+                  style={{ textShadow: "-3px 2px 0 #FFC72C" }}
+                >
+                  ¡Sorteamos {SORTEO_PREMIO}!
+                </span>
                 <PricingCard.PlanName>
                   <Gift className="text-[#B58500]" aria-hidden="true" />
                   <h2 className="m-0 text-base font-semibold text-neutral-900">Sorteo</h2>
