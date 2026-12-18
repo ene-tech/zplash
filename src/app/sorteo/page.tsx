@@ -91,7 +91,7 @@ export default function SorteoPage() {
           <p className="m-0 text-xs font-semibold tracking-[0.18em] text-[#FFC72C] uppercase">Sorteo · {SORTEO_FECHA_TEXTO}</p>
           <h1 className="m-0 mt-2 text-center text-3xl font-extrabold tracking-tight text-white">Sorteamos {SORTEO_PREMIO} Full Túnel</h1>
           <p className="m-0 mt-3 mb-16 text-center text-[15px] text-neutral-200">
-            Inscríbete gratis con tu patente. Sin compra, sin etiquetar a nadie.
+            Inscríbete gratis con tu patente.
           </p>
 
           <PricingCard.Card className="max-w-sm border-[#E5AE00] ring-2 ring-[#FFC72C]">
