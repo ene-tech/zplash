@@ -737,33 +737,18 @@ h4,
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-/* /sorteo: misma columna que el link SMS, con foto arriba. */
-.sorteo h2 {
-  font-size: 30px;
-  line-height: 1.1;
-}
-.sorteo .card {
+/* /sorteo: formulario dentro de la tarjeta dorada (estilo de la landing del plan). */
+.sorteo-form {
   width: 100%;
   display: grid;
   gap: 12px;
+  color: #262320;
 }
-.sorteo-foto {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: 12px;
-  overflow: hidden;
-  margin-top: 12px;
-}
-.sorteo-foto img {
-  object-fit: cover;
-}
-.sorteo-puntos {
+.sorteo-form .field {
   margin: 0;
-  padding-left: 20px;
-  display: grid;
-  gap: 8px;
-  font-size: 15px;
+}
+.sorteo-form .link-sms-alt {
+  color: #262320;
 }
 .sorteo-acepto {
   display: flex;

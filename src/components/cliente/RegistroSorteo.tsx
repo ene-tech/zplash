@@ -4,6 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { fmtCaducidad, fmtCLP } from "@/lib/helpers";
 import { trackRegistroMeta } from "@/lib/metaPixel";
+import { BOTON_PLAN } from "@/components/cliente/planEstilo";
+
+const BOTON_SORTEO = `${BOTON_PLAN} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`;
 // Formulario de /sorteo: datos → código del correo → listo. A qué correo va
 // el código y qué pasa con la ficha lo decide el servidor (ver
 // inscribirEnSorteo en @/lib/sorteo/registro); acá solo se muestra.
@@ -61,7 +64,7 @@ export default function RegistroSorteo() {
 
   if (listo) {
     return (
-      <div className="card link-sms-listo">
+      <div className="sorteo-form link-sms-listo">
         <h3>¡Ya estás participando!</h3>
         <dl>
           <div>
@@ -86,7 +89,7 @@ export default function RegistroSorteo() {
           <p className="hint">Tus datos de cliente no se cambiaron. Si quieres actualizarlos, pídelo en el local o en Mi Cuenta.</p>
         )}
         <p className="hint">Te enviamos la confirmación a {listo.email}.</p>
-        <Link href="/" className="btn link-sms-btn" style={{ textAlign: "center" }}>
+        <Link href="/" className={BOTON_SORTEO}>
           Conoce ZPlash
         </Link>
       </div>
@@ -95,7 +98,7 @@ export default function RegistroSorteo() {
 
   if (solicitud) {
     return (
-      <div className="card">
+      <div className="sorteo-form">
         <h3 style={{ marginTop: 0 }}>Revisa tu correo</h3>
         <p className="hint">
           {solicitud.alCorreoRegistrado
@@ -114,7 +117,7 @@ export default function RegistroSorteo() {
         </div>
         <button
           type="button"
-          className="btn link-sms-btn"
+          className={BOTON_SORTEO}
           disabled={enviando || codigo.length !== 6}
           onClick={() => enviar({ solicitudId: solicitud.id, codigoVerificacion: codigo })}
         >
@@ -134,7 +137,7 @@ export default function RegistroSorteo() {
 
   return (
     <form
-      className="card"
+      className="sorteo-form"
       onSubmit={(e) => {
         e.preventDefault();
         if (completo && !enviando) enviar();
@@ -186,7 +189,7 @@ export default function RegistroSorteo() {
           <Link href="/privacidad" target="_blank">política de privacidad</Link>.
         </span>
       </label>
-      <button type="submit" className="btn link-sms-btn" disabled={enviando || !completo}>
+      <button type="submit" className={BOTON_SORTEO} disabled={enviando || !completo}>
         {enviando ? "Enviando..." : "Registrarme"}
       </button>
       <div className="err" role="alert">

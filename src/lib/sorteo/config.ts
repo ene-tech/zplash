@@ -7,6 +7,7 @@ export const SORTEO_ID = "enero-2027";
 export const SORTEO_PREMIO = "100 lavados";
 /** Fecha del sorteo, en texto para clientes. */
 export const SORTEO_FECHA_TEXTO = "lunes 25 de enero de 2027";
+export const SORTEO_FECHA_CORTA = "lunes 25 de enero";
 /** Último instante para inscribirse: fin del 24-ene en Chile (horario de verano, UTC-3). */
 export const SORTEO_CIERRE = "2027-01-24T23:59:59-03:00";
 export const SORTEO_CIERRE_TEXTO = "domingo 24 de enero de 2027 a las 23:59";
