@@ -191,6 +191,10 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 const AppUiContext = createContext<AppUiContextValue | null>(null);
 const AppAccionesContext = createContext<AppAccionesContextValue | null>(null);
 
+// Evento de window que commit() dispara cuando la auditoría quedó grabada;
+// `detail` trae los registroId anotados.
+export const EVENTO_AUDITORIA_GUARDADA = "zplash:auditoria-guardada";
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(initialData);
   // commit() necesita leer y escribir el `data` más reciente de forma
@@ -521,7 +525,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } else if (auditoria.length) {
       // Best-effort: un fallo acá no revierte la escritura de negocio, que
       // ya se confirmó guardada (ver insertAuditoria en @/lib/serverActions).
-      insertAuditoria(auditoria);
+      // Al terminar avisa qué registros quedaron anotados: así lo que lee el
+      // log (p. ej. "Cambios de contacto" de la ficha) se actualiza cuando la
+      // fila ya existe, sin adivinar una espera.
+      const registros = auditoria.map((a) => a.registroId);
+      insertAuditoria(auditoria)
+        .then((ok) => {
+          if (ok) window.dispatchEvent(new CustomEvent(EVENTO_AUDITORIA_GUARDADA, { detail: registros }));
+        })
+        .catch(() => {});
     }
     return ok;
     // Deps: lee siempre lo último vía dataRef, solo necesita re-crearse si

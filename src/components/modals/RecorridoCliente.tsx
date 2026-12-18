@@ -28,6 +28,21 @@ const TIPO_COMUNICACION = new Set<EventoRecorrido["tipo"]>(["correo", "whatsapp"
 
 const VACIO: ComunicacionesCliente = { correos: [], whatsapp: [], cobros: [] };
 
+// La ficha monta este componente dos veces (una por pestaña) y las dos piden
+// lo mismo: se comparte el pedido solo mientras está en vuelo. Terminado, el
+// siguiente vuelve al servidor (un mensaje recién enviado tiene que aparecer).
+const pedidos = new Map<string, Promise<ComunicacionesCliente>>();
+function pedirComunicaciones(clienteId: string, telefono: string | undefined, patente: string) {
+  const clave = `${clienteId}|${telefono ?? ""}|${patente}`;
+  const enCurso = pedidos.get(clave);
+  if (enCurso) return enCurso;
+  const pedido = listarComunicacionesCliente(clienteId, telefono, patente);
+  pedidos.set(clave, pedido);
+  const soltar = () => pedidos.delete(clave);
+  pedido.then(soltar, soltar);
+  return pedido;
+}
+
 /**
  * La línea de tiempo del cliente dentro de su ficha, en dos bloques: lo que
  * hizo (pasadas, compras, cobros) y lo que se le dijo (correos y WhatsApp),
@@ -55,7 +70,7 @@ export function RecorridoCliente({
   useEffect(() => {
     let cancelado = false;
     const clienteId = cliente.id;
-    listarComunicacionesCliente(clienteId, formatTelefono(cliente.telefono) || undefined, cliente.patente)
+    pedirComunicaciones(clienteId, formatTelefono(cliente.telefono) || undefined, cliente.patente)
       .then((comunicaciones) => {
         if (!cancelado) setCargado({ clienteId, comunicaciones });
       })

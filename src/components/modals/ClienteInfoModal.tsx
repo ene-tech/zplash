@@ -82,6 +82,10 @@ const ENVIOS_CUPON: { canal: CanalEnvioCupon; label: string }[] = [
 
 export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
   const { data: appData, commit, aplicarLocal, patchUi, loadingHistorial } = useAppData();
+  // `c` es la copia con la que se abrió el modal; lo que se edita desde acá se
+  // lee de la fila viva de appData, que `commit` actualiza en el acto (así el
+  // check queda marcado apenas se aprieta, sin cerrar y reabrir la ficha).
+  const cliente = appData.clientes.find((x) => x.id === c.id) ?? c;
   const { inicio: inicioPeriodo, fin } = periodoPlan(c);
   // `fin` es exclusivo (inicio del ciclo siguiente); el período se muestra
   // hasta el día anterior, que es el que el cliente ve como vencimiento.
@@ -111,8 +115,8 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
   // apenas se genera con el atajo de más abajo, sin cerrar la ficha ni ir a
   // B2B/Tickets a buscarlo.
   const cuponesVigentes = useMemo(
-    () => cuponesVigentesDeCliente(appData.cupones, { patente: c.patente, email: c.email, rut: c.rut }),
-    [appData.cupones, c.patente, c.email, c.rut]
+    () => cuponesVigentesDeCliente(appData.cupones, { patente: c.patente, email: cliente.email, rut: c.rut }),
+    [appData.cupones, c.patente, cliente.email, c.rut]
   );
   const [enviandoCodigo, setEnviandoCodigo] = useState("");
   const [envios, setEnvios] = useState<Record<string, string>>({});
@@ -161,7 +165,7 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
   const dPatenteRef = useRef<HTMLInputElement>(null);
   const generarCupones = useGenerarCupones(
     { nombreRef, cantidadRef, caducidadRef, razonSocialRef, rutRef, direccionRef, giroRef },
-    { patente: c.patente, email: c.email }
+    { patente: c.patente, email: cliente.email }
   );
   // Emitido desde la ficha, el ticket le llega solo al cliente (WhatsApp y
   // correo) con beneficio, caducidad y condiciones, para que lo pueda usar o
@@ -172,7 +176,7 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
     for (const cup of nuevos ?? []) await enviarCodigo(cup.codigo, ["whatsapp", "correo"]);
     return nuevos;
   }
-  const crearDescuento = useCrearDescuento({ dNombreRef, dCaducidadRef, dPatenteRef }, { email: c.email });
+  const crearDescuento = useCrearDescuento({ dNombreRef, dCaducidadRef, dPatenteRef }, { email: cliente.email });
   const { setPatentesAbierto, setPatentesTexto } = generarCupones;
   const nCupones = appData.cupones.length;
 
@@ -283,8 +287,8 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
   // (los reembolsos recién hechos quedan arriba, como antes). No son ventas:
   // solo informan, sin monto ni acciones.
   const ticketsVencidos = useMemo(
-    () => ticketsVencidosDeCliente(appData.cupones, { patente: c.patente, email: c.email, rut: c.rut }),
-    [appData.cupones, c.patente, c.email, c.rut]
+    () => ticketsVencidosDeCliente(appData.cupones, { patente: c.patente, email: cliente.email, rut: c.rut }),
+    [appData.cupones, c.patente, cliente.email, c.rut]
   );
   // Próximo cobro de la tarjeta inscrita, como primera fila del historial.
   // Solo si está activa: el cron no cobra las suspendidas ni las canceladas.
@@ -325,11 +329,6 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
     }
   }
 
-  // `c` es la copia con la que se abrió el modal; lo que se edita desde acá se
-  // lee de la fila viva de appData, que `commit` actualiza en el acto (así el
-  // check queda marcado apenas se aprieta, sin cerrar y reabrir la ficha).
-  const cliente = appData.clientes.find((x) => x.id === c.id) ?? c;
-
   const cerrar = () => patchUi({ modal: null });
 
   useEffect(() => {
@@ -351,7 +350,7 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
   // reclamos de un cliente podían quedar pintados en la ficha del siguiente.
   const [libroCargado, setLibroCargado] = useState<{ email: string; rows: LibroComentario[] } | null>(null);
   useEffect(() => {
-    const email = c.email;
+    const email = cliente.email;
     if (!email) return;
     let obsoleto = false;
     obtenerLibroComentarios(email)
@@ -362,8 +361,8 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
     return () => {
       obsoleto = true;
     };
-  }, [c.email]);
-  const comentariosLibro = libroCargado && libroCargado.email === c.email ? libroCargado.rows : [];
+  }, [cliente.email]);
+  const comentariosLibro = libroCargado && libroCargado.email === cliente.email ? libroCargado.rows : [];
 
   // Comprobante real de Transbank (authorizationCode) para las ventas de
   // este cliente que tengan Webpay/Oneclick detrás — ver dataAccess/pagos.ts.
@@ -535,7 +534,7 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
   const varianteRenovacion: VarianteTile =
     suscripcion?.estado === "activa" ? "indigo" : suscripcion?.estado === "suspendida" || c.renovacionAutoWooDesde ? "amber" : "neutral";
   const tieneRenovacion = !!(suscripcion || c.renovacionAutoWooDesde);
-  const inicial = (c.nombre || "?").trim().charAt(0).toUpperCase() || "?";
+  const inicial = (cliente.nombre || "?").trim().charAt(0).toUpperCase() || "?";
   const claseInput =
     "h-8 rounded-lg border border-neutral-800 bg-neutral-900/90 px-2 text-sm text-neutral-200 placeholder:text-neutral-500 focus:border-neutral-600 focus:ring-1 focus:ring-neutral-600 focus:outline-none";
 
@@ -566,7 +565,7 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
             {inicial}
           </div>
           <div className="min-w-0 flex-1">
-            <DialogTitle className="break-words text-xl font-semibold tracking-tight text-white">{c.nombre}</DialogTitle>
+            <DialogTitle className="break-words text-xl font-semibold tracking-tight text-white">{cliente.nombre}</DialogTitle>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-400">
               {c.patente ? (
                 <span className="rounded-md border border-neutral-700 bg-neutral-900 px-2 py-0.5 font-mono font-semibold tracking-widest text-neutral-100">
@@ -579,7 +578,7 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                   formatTelefono): lo que se lee acá es lo que se le manda. */}
               <span className="inline-flex items-center gap-1">
                 <Phone className="size-3" />
-                {formatTelefono(c.telefono) || "Teléfono no disponible"}
+                {formatTelefono(cliente.telefono) || "Teléfono no disponible"}
               </span>
             </div>
           </div>
@@ -610,6 +609,18 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
             >
               <Icono className="size-4" />
               {label}
+              {/* El libro vive en esta pestaña: sin el contador, un reclamo
+                  quedaba oculto para quien no salía de la primera. */}
+              {id === "contacto" && comentariosLibro.length > 0 && (
+                <span
+                  title={`${comentariosLibro.length} en el libro de reclamos y sugerencias`}
+                  className="inline-flex min-w-5 items-center justify-center gap-1 rounded-full bg-rose-500/20 px-1.5 text-[11px] font-semibold text-rose-300"
+                >
+                  <BookOpen className="size-3" aria-hidden />
+                  {comentariosLibro.length}
+                  <span className="sr-only">en el libro de reclamos</span>
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -622,13 +633,13 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
           <div role="tabpanel" hidden={pestana !== "ficha"} className="space-y-4">
             <Panel titulo="Datos del cliente" icono={UserRound}>
               <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-                <Dato label="Nombre">{c.nombre}</Dato>
+                <Dato label="Nombre">{cliente.nombre}</Dato>
                 <Dato label="Patente">
                   {c.patente ? <span className="font-mono tracking-widest">{c.patente}</span> : "Sin auto (comprador de la tienda)"}
                 </Dato>
                 {/* Mismo formato +569XXXXXXXX con el que sale el WhatsApp (ver
                     formatTelefono): lo que se lee acá es lo que se le manda. */}
-                <Dato label="Teléfono">{formatTelefono(c.telefono) || "No disponible"}</Dato>
+                <Dato label="Teléfono">{formatTelefono(cliente.telefono) || "No disponible"}</Dato>
                 <Dato label="Correo">
                   <span className="break-all">{cliente.email || "No disponible"}</span>
                 </Dato>
@@ -844,7 +855,7 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                   Ticket de lavado
                 </Button>
                 {/* Mi Cuenta lista los códigos por el correo (ver cuponesDeLaCuentaWhere). */}
-                {!c.email?.trim() && (
+                {!cliente.email?.trim() && (
                   <span className="text-xs text-neutral-400">Sin correo en la ficha: el cupón no aparecerá en su Mi Cuenta</span>
                 )}
               </div>

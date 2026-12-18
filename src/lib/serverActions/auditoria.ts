@@ -13,8 +13,9 @@ export async function insertAuditoria(entradas: AuditoriaEntrada[]): Promise<boo
 }
 
 // Quién cambió el contacto de la ficha: lo ven los mismos perfiles que pueden
-// editarlo (el mesón, desde oct-2026, y el módulo Clientes).
-export async function obtenerCambiosContactoCliente(clienteId: string): Promise<CambioContactoCliente[]> {
-  if (!(await tieneModulo("operador")) && !(await tieneModulo("clientes"))) return [];
+// editarlo (el mesón, desde oct-2026, y el módulo Clientes). null = sin
+// permiso, para que la ficha lo diga en vez de aparentar que no hubo cambios.
+export async function obtenerCambiosContactoCliente(clienteId: string): Promise<CambioContactoCliente[] | null> {
+  if (!(await tieneModulo("operador")) && !(await tieneModulo("clientes"))) return null;
   return dataAccess.getCambiosContactoCliente(clienteId);
 }
