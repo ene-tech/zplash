@@ -6,6 +6,7 @@ import {
   PLANES,
   IDS_PROMOS_LAVADOS,
   PROMOS_LAVADOS,
+  UPGRADE_DESCUENTO_KEY,
   UPGRADE_PACK_KEY,
   esIdPromoLavados,
   formatRut,
@@ -47,9 +48,19 @@ const MAX_ITEMS = 20;
 // Cuenta (ver OfertaPlan.pagoVencido), que es el plan de siempre esperando
 // que lo paguen, sin promoción ni tarjeta inscrita de por medio.
 // "upgrade_pack" es el upgrade a Promo 4 Lavados de Mi Cuenta (ver
-// OfertaPlan.upgradePack): tickets, no plan, así que va por acá como los packs.
-type TipoPago = "renovacion" | "servicio" | "lavado_unico" | "aspirado" | "upgrade_pack" | IdPromoLavados;
-const TIPOS_VALIDOS = new Set<TipoPago>(["renovacion", "servicio", "lavado_unico", "aspirado", "upgrade_pack", ...IDS_PROMOS_LAVADOS]);
+// OfertaPlan.upgradePack) y "upgrade_descuento" el del lavado pagado con cupón
+// (ver OfertaPlan.upgradeDescuento): tickets, no plan, así que van por acá
+// como los packs.
+type TipoPago = "renovacion" | "servicio" | "lavado_unico" | "aspirado" | "upgrade_pack" | "upgrade_descuento" | IdPromoLavados;
+const TIPOS_VALIDOS = new Set<TipoPago>([
+  "renovacion",
+  "servicio",
+  "lavado_unico",
+  "aspirado",
+  "upgrade_pack",
+  "upgrade_descuento",
+  ...IDS_PROMOS_LAVADOS,
+]);
 const TIPOS_PLAN = new Set<TipoPago>(["renovacion"]);
 
 function generarBuyOrder(): string {
@@ -206,16 +217,19 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: "Esta promoción no está disponible" }, { status: 400 });
         }
         items.push({ tipo, servicioId: null, nombre: PROMOS_LAVADOS[tipo].key, monto, ...doc });
-      } else if (tipo === "upgrade_pack") {
+      } else if (tipo === "upgrade_pack" || tipo === "upgrade_descuento") {
         // Solo si la patente todavía califica (lavado único reciente, sin plan
-        // vigente, sin haberlo completado ya): recalculado acá, nunca se confía
-        // en la tarjeta que vio el cliente. Sin cupón, como los packs.
+        // vigente, sin haberlo completado ya): la elegibilidad Y el precio se
+        // recalculan acá contra la base, nunca se confía en la tarjeta que vio
+        // el cliente ni en nada que venga en el body. Sin cupón, como los packs.
         const cliente = await buscarClientePorPatente(patente);
-        const upgrade = cliente ? (await calcularOfertasPlanDeCliente(cliente)).upgradePack : undefined;
+        const ofertas = cliente ? await calcularOfertasPlanDeCliente(cliente) : undefined;
+        const upgrade = tipo === "upgrade_pack" ? ofertas?.upgradePack : ofertas?.upgradeDescuento;
         if (!upgrade) {
           return NextResponse.json({ error: "Esta promoción ya no está disponible, actualiza la página." }, { status: 400 });
         }
-        items.push({ tipo, servicioId: null, nombre: UPGRADE_PACK_KEY, monto: upgrade.precio, ...doc });
+        const nombre = tipo === "upgrade_pack" ? UPGRADE_PACK_KEY : UPGRADE_DESCUENTO_KEY;
+        items.push({ tipo, servicioId: null, nombre, monto: upgrade.precio, ...doc });
       } else if (tipo === "aspirado") {
         items.push({
           tipo,

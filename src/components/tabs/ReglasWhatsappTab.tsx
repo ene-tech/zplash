@@ -25,7 +25,8 @@ function resumenCondicion(r: ReglaWhatsapp): string {
     const espera = [r.delayDias ? `${r.delayDias} día(s)` : "", r.delayMinutos ? `${r.delayMinutos} min` : ""].filter(Boolean).join(" y ");
     const delay = espera ? `, ${espera} después` : ", de inmediato";
     const sinCupon = r.condicionExcluirConCupon ? ", salvo que la venta haya usado un cupón" : "";
-    return `Al vender "${tipo}"${planes}${delay}${sinCupon}`;
+    const soloUpgrade = r.condicionSoloSiUpgradeDisponible ? ", solo si al llegar la hora el upgrade sigue disponible" : "";
+    return `Al vender "${tipo}"${planes}${delay}${sinCupon}${soloUpgrade}`;
   }
   if (r.tipoEvento === "cobro_fallido") {
     const planes = r.condicionPlanes?.length ? ` del plan ${r.condicionPlanes.join(", ")}` : "";
@@ -90,6 +91,14 @@ function ReglaRow({ regla, puedeBorrar }: { regla: ReglaWhatsapp; puedeBorrar: b
     });
   };
 
+  const toggleSoloSiUpgradeDisponible = () => {
+    commit({
+      reglasWhatsapp: data.reglasWhatsapp.map((r) =>
+        r.id === regla.id ? { ...r, condicionSoloSiUpgradeDisponible: !r.condicionSoloSiUpgradeDisponible } : r
+      ),
+    });
+  };
+
   const borrar = () => {
     commit({ reglasWhatsapp: data.reglasWhatsapp.filter((r) => r.id !== regla.id) });
   };
@@ -121,9 +130,14 @@ function ReglaRow({ regla, puedeBorrar }: { regla: ReglaWhatsapp; puedeBorrar: b
           {regla.activa ? "Desactivar" : "Reactivar"}
         </button>
         {regla.tipoEvento === "venta_creada" && (
-          <button className="icon-btn" onClick={toggleExcluirConCupon}>
-            {regla.condicionExcluirConCupon ? "Volver a incluir ventas con cupón" : "Excluir ventas con cupón"}
-          </button>
+          <>
+            <button className="icon-btn" onClick={toggleExcluirConCupon}>
+              {regla.condicionExcluirConCupon ? "Volver a incluir ventas con cupón" : "Excluir ventas con cupón"}
+            </button>
+            <button className="icon-btn" onClick={toggleSoloSiUpgradeDisponible}>
+              {regla.condicionSoloSiUpgradeDisponible ? "Enviar aunque el upgrade ya no esté" : "Enviar solo si el upgrade sigue disponible"}
+            </button>
+          </>
         )}
         {puedeBorrar && (
           <button className="icon-btn" onClick={borrar}>
@@ -147,6 +161,7 @@ export default function ReglasWhatsappTab() {
   const diasAntesRef = useRef<HTMLInputElement>(null);
   const delayDiasRef = useRef<HTMLInputElement>(null);
   const [excluirConCupon, setExcluirConCupon] = useState(false);
+  const [soloSiUpgradeDisponible, setSoloSiUpgradeDisponible] = useState(false);
   const [accion, setAccion] = useState<AccionReglaWhatsapp>("cupon_descuento");
   const [cuponEsPorcentaje, setCuponEsPorcentaje] = useState(false);
   const cuponValorRef = useRef<HTMLInputElement>(null);
@@ -183,6 +198,7 @@ export default function ReglasWhatsappTab() {
       condicionTipoVenta: tipoEvento === "venta_creada" ? condicionTipoVentaRef.current?.value.trim() || undefined : undefined,
       condicionPlanes: planesElegidos.length ? planesElegidos : undefined,
       condicionExcluirConCupon: tipoEvento === "venta_creada" ? excluirConCupon : undefined,
+      condicionSoloSiUpgradeDisponible: tipoEvento === "venta_creada" ? soloSiUpgradeDisponible : undefined,
       condicionDiasAntesVencimiento:
         CON_DIAS.includes(tipoEvento) ? Number(diasAntesRef.current?.value || 0) : undefined,
       delayDias: tipoEvento === "venta_creada" ? Number(delayDiasRef.current?.value || 0) : 0,
@@ -210,6 +226,7 @@ export default function ReglasWhatsappTab() {
     if (cuponValidezDiasRef.current) cuponValidezDiasRef.current.value = "";
     setPlanesElegidos([]);
     setExcluirConCupon(false);
+    setSoloSiUpgradeDisponible(false);
   };
 
   return (
@@ -271,6 +288,14 @@ export default function ReglasWhatsappTab() {
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 400, marginTop: 22 }}>
               <input type="checkbox" checked={excluirConCupon} onChange={(e) => setExcluirConCupon(e.target.checked)} />
               No enviar si la venta usó un cupón de descuento
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 400, marginTop: 22 }}>
+              <input
+                type="checkbox"
+                checked={soloSiUpgradeDisponible}
+                onChange={(e) => setSoloSiUpgradeDisponible(e.target.checked)}
+              />
+              Enviar solo si al llegar la hora el upgrade del lavado sigue disponible
             </label>
           </div>
         )}

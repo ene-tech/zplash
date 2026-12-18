@@ -3,7 +3,7 @@
 import { useState, type ReactElement, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useAppData } from "@/context/AppContext";
-import { DIAS_PROMO_RECOMPRA_2, DIAS_PROMO_VIP, PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLAN_X3, PLANES, type PlanOneclick, PROMO_RECOMPRA_2_KEY, PROMO_VIP_KEY, TICKETS_UPGRADE_DESCUENTO, TICKETS_UPGRADE_PACK, TICKETS_VIP_PATENTE, finGarantia, fmtCaducidad, fmtCLP, fmtFecha, fmtHora, fmtVencimiento } from "@/lib/helpers";
+import { DIAS_PROMO_RECOMPRA_2, DIAS_PROMO_VIP, PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLAN_X3, PLANES, type PlanOneclick, PROMOS_LAVADOS, PROMO_RECOMPRA_2_KEY, PROMO_VIP_KEY, TICKETS_UPGRADE_DESCUENTO, TICKETS_UPGRADE_PACK, TICKETS_VIP_PATENTE, finGarantia, fmtCaducidad, fmtCLP, fmtFecha, fmtHora, fmtVencimiento } from "@/lib/helpers";
 import type { useOperadorFoundResult } from "./useOperadorFoundResult";
 
 // Lo que el operador tiene que contarle al cliente que todavía anda con el
@@ -221,7 +221,7 @@ export default function OperadorFoundOfertas(props: Props) {
           </div>
           <div className="msg">
             {c.nombre} pagó un Lavado Tunel / Uso Aspirado el {fmtFecha(props.upgradePack.lavado.fecha)}. Con {fmtCLP(props.upgradePack.precio)}{" "}
-            más se lleva {TICKETS_UPGRADE_PACK} lavados para esta patente, a usar en 30 días desde ese lavado.
+            más se lleva {TICKETS_UPGRADE_PACK} lavados para esta patente, a usar en {PROMOS_LAVADOS.promo_5_lavados.dias} días desde hoy.
           </div>
           <div className="price-row">
             <span className="new">+{fmtCLP(props.upgradePack.precio)}</span>
@@ -279,7 +279,7 @@ export default function OperadorFoundOfertas(props: Props) {
           <div className="msg">
             {c.nombre} pagó un lavado con descuento el {fmtFecha(props.upgradeDescuento.lavado.fecha)}. Con{" "}
             {fmtCLP(props.upgradeDescuento.precio)} más se lleva {TICKETS_UPGRADE_DESCUENTO} lavados para esta patente, a
-            usar en 30 días desde ese lavado.
+            usar en {PROMOS_LAVADOS.promo_2_lavados.dias} días desde hoy.
           </div>
           <div className="price-row">
             <span className="new">+{fmtCLP(props.upgradeDescuento.precio)}</span>

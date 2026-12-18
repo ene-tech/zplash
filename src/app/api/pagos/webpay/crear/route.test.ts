@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
-import { precioLavadoUnicoWeb, precioZonaAspirado } from "@/lib/helpers";
+import type { Cliente } from "@/types";
+import type { OfertaPlan } from "@/lib/helpers";
+import { PRECIO_UPGRADE_DESCUENTO, UPGRADE_DESCUENTO_KEY, precioLavadoUnicoWeb, precioZonaAspirado } from "@/lib/helpers";
 
 // Lo que se fija acá: el monto que va a Transbank lo calcula el servidor con
 // los precios de la base — un `monto` que venga en el body se ignora — y el
@@ -11,6 +13,7 @@ const PRECIOS = [
   { plan: "Uso Zona Aspirado Autoservicio", normal: 4990, promo: 0 },
 ];
 const insertados: unknown[] = [];
+const h = vi.hoisted(() => ({ cliente: null as Cliente | null, ofertas: {} as OfertaPlan }));
 vi.mock("@/db", () => ({
   getDb: () => ({
     // El select de precios se await-ea directo sobre from().
@@ -21,7 +24,8 @@ vi.mock("@/db", () => ({
 }));
 vi.mock("@/lib/rateLimit", () => ({ rateLimited: () => Promise.resolve(false), clienteIp: () => "1.1.1.1" }));
 vi.mock("@/lib/auth/clienteSession", () => ({ leerSesionCliente: () => Promise.resolve(null) }));
-vi.mock("@/lib/dataAccess/clientes", () => ({ buscarClientePorPatente: () => Promise.resolve(null) }));
+vi.mock("@/lib/dataAccess/clientes", () => ({ buscarClientePorPatente: () => Promise.resolve(h.cliente) }));
+vi.mock("@/lib/dataAccess/ofertasPlan", () => ({ calcularOfertasPlanDeCliente: () => Promise.resolve(h.ofertas) }));
 vi.mock("@/lib/dataAccess/config", () => ({ getConfig: () => Promise.resolve({ diasGraciaPagoAtrasado: 0 }) }));
 vi.mock("@/lib/pagos", () => ({ buscarCuponDescuentoPlan: () => Promise.resolve(null) }));
 const create = vi.fn<(buyOrder: string, sessionId: string, monto: number, url: string) => Promise<{ url: string; token: string }>>(() =>
@@ -41,6 +45,8 @@ describe("POST /api/pagos/webpay/crear", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     insertados.length = 0;
+    h.cliente = null;
+    h.ofertas = {};
   });
 
   it("ignora el monto que manda el cliente y cobra el precio de la base", async () => {
@@ -68,6 +74,34 @@ describe("POST /api/pagos/webpay/crear", () => {
       expect(res.status).toBe(400);
     }
     expect(create).not.toHaveBeenCalled();
+  });
+
+  // Upgrade del lavado con descuento en la web (18-dic-2026): el precio y la
+  // elegibilidad salen de calcularOfertasPlanDeCliente, igual que upgrade_pack.
+  describe("upgrade_descuento", () => {
+    const pedirUpgrade = (extra: Record<string, unknown> = {}) =>
+      pedir({ patente: "AB1234", telefono: "+56912345678", items: [{ tipo: "upgrade_descuento", ...extra }] });
+
+    it("cobra el precio del servidor e ignora el que mande el cliente", async () => {
+      h.cliente = { id: "c1", nombre: "Juan", patente: "AB1234", creadoEn: "2026-01-01T00:00:00.000Z" };
+      h.ofertas = { upgradeDescuento: { precio: PRECIO_UPGRADE_DESCUENTO, tickets: 2, vence: "2027-01-17T02:59:59.000Z" } };
+      const res = await pedirUpgrade({ monto: 1 });
+      expect(res.status).toBe(200);
+      expect(create.mock.calls[0][2]).toBe(PRECIO_UPGRADE_DESCUENTO);
+      // El nombre del ítem es el que /retorno convierte en el tipo de venta
+      // "Upgrade a Promo 2 Lavados (Descuento) (Web)".
+      expect(insertados[1]).toMatchObject([{ tipo: "upgrade_descuento", nombre: UPGRADE_DESCUENTO_KEY, monto: PRECIO_UPGRADE_DESCUENTO }]);
+    });
+
+    it("sin la oferta vigente (o sin ficha) no inicia el pago", async () => {
+      h.cliente = { id: "c1", nombre: "Juan", patente: "AB1234", creadoEn: "2026-01-01T00:00:00.000Z" };
+      // Solo le corresponde el de la Promo 4: no sirve para cobrar este.
+      h.ofertas = { upgradePack: { precio: 9990, tickets: 3, vence: "2027-01-17T02:59:59.000Z" } };
+      expect((await pedirUpgrade()).status).toBe(400);
+      h.cliente = null;
+      expect((await pedirUpgrade()).status).toBe(400);
+      expect(create).not.toHaveBeenCalled();
+    });
   });
 
   it("guarda el celular en formato canónico para que /retorno lo pase a la ficha", async () => {

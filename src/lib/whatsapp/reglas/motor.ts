@@ -2,7 +2,14 @@ import "server-only";
 
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { clientes, cupones as cuponesTabla, disparosReglaWhatsapp, ingresos as ingresosTabla, precios as preciosTabla } from "@/db/schema";
+import {
+  clientes,
+  cupones as cuponesTabla,
+  disparosReglaWhatsapp,
+  ingresos as ingresosTabla,
+  precios as preciosTabla,
+  ventas as ventasTabla,
+} from "@/db/schema";
 // Import directo a los submódulos de dataAccess (no al barrel @/lib/dataAccess)
 // para no crear un ciclo con dataAccess/ventas.ts, que llama a
 // evaluarReglasPorVenta (ver @/lib/whatsapp/reglas/disparadores) e importa
@@ -11,6 +18,7 @@ import { clienteFromRow } from "@/lib/dataAccess/clientes";
 import { getConfig } from "@/lib/dataAccess/config";
 import { cuponFromRow, cuponToRow } from "@/lib/dataAccess/cupones";
 import { preciosFromRows } from "@/lib/dataAccess/precios";
+import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import { marcarDisparoReglaWhatsapp, obtenerPlantillaWhatsapp } from "@/lib/dataAccess/whatsapp";
 import {
   HORAS_VENTANA_RECOMPRA_PACK,
@@ -27,6 +35,7 @@ import {
   fmtCLP,
   fmtVencimiento,
   generarCodigoCupon,
+  lavadosUpgradeDeVenta,
   normPlate,
   pasesRestantes,
   precioLavadoAdicional,
@@ -42,7 +51,7 @@ import { loteReferido } from "@/lib/referidos";
 import { enviarSms } from "@/lib/sms/enviar";
 import { conCodigoDescuento } from "@/lib/sms/texto";
 import { enviarMensajePlantilla } from "../enviar";
-import type { Cliente, Cupon, Ingreso, PlantillaWhatsapp, ReglaWhatsapp } from "@/types";
+import type { Cliente, Cupon, Ingreso, PlantillaWhatsapp, ReglaWhatsapp, Venta } from "@/types";
 
 export const MS_POR_DIA = 86_400_000;
 
@@ -358,8 +367,25 @@ const pideVariable = (plantilla: PlantillaWhatsapp, v: string) => plantilla.mens
 //   el límite es el mismo que ve el mesón.
 // - codigoTicketLibre: el libre de la última Promo 5 Tickets VIP de la patente,
 //   para la confirmación de esa compra.
-async function variablesCalculadas(plantilla: PlantillaWhatsapp, cliente: Cliente, ticketUsado?: string): Promise<Record<string, string>> {
+// - lavadosUpgrade: cuántos lavados suma el upgrade de la venta que disparó la
+//   regla ("3" con la Promo 4, "2" con la Promo 2 del lavado con descuento).
+//   Sale del MISMO cálculo que cobra el mesón y Mi Cuenta (ver
+//   lavadosUpgradeDeVenta), así el texto no promete otro número.
+async function variablesCalculadas(
+  plantilla: PlantillaWhatsapp,
+  cliente: Cliente,
+  ticketUsado?: string,
+  ventaOrigen?: Venta
+): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
+  if (pideVariable(plantilla, "lavadosUpgrade")) {
+    let lavados: number | undefined;
+    if (ventaOrigen) {
+      const ventasCliente = (await getDb().select().from(ventasTabla).where(eq(ventasTabla.clienteId, cliente.id))).map(ventaFromRow);
+      lavados = lavadosUpgradeDeVenta(cliente, ventasCliente, ventaOrigen, (await getConfig()).horasVentanaUpgradePlan);
+    }
+    out.lavadosUpgrade = lavados === undefined ? "" : String(lavados);
+  }
   if (["ticketsRestantes", "fechaVencimientoTickets", "resumenTickets", "resumenTicketsSms"].some((v) => pideVariable(plantilla, v))) {
     const filas = await getDb()
       .select()
@@ -440,7 +466,12 @@ export async function ejecutarAccionRegla(
   // Variables que arma quien dispara y que no salen del cliente (ej.
   // {{linkPago}} con el plan de una inscripción a medias, ver
   // procesarInscripcionesPendientes). Pisan a las calculadas.
-  variablesExtra?: Record<string, string>
+  variablesExtra?: Record<string, string>,
+  // La Venta que disparó la regla ("venta_creada", de inmediato desde
+  // dispararPorVenta o con espera desde procesarDisparosProgramados): la usa
+  // {{lavadosUpgrade}} para decir cuántos lavados suma el upgrade de ESE
+  // lavado, no de otro más nuevo (ver variablesCalculadas).
+  ventaOrigen?: Venta
 ): Promise<void> {
   // Cliente marcado "no recibe mensajes automáticos" en su ficha (ver
   // sinComunicacionAuto en @/db/schema/clientes). Se corta acá, el único
@@ -482,7 +513,7 @@ export async function ejecutarAccionRegla(
   const descuentoReferido = await descuentoReferidoSiLoPide(plantilla);
   const variables = {
     ...construirVariables({ cliente, monto: ventaMonto, montoOferta, diasValidez, patenteAnterior, descuentoReferido, cupon }),
-    ...(await variablesCalculadas(plantilla, cliente, ticketUsado)),
+    ...(await variablesCalculadas(plantilla, cliente, ticketUsado, ventaOrigen)),
     ...variablesExtra,
   };
   // "Te quedan  lavados" no se manda: el plan de este cliente no tiene tope

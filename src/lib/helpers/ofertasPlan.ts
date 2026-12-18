@@ -3,6 +3,7 @@ import { precioConCupon } from "./cupones";
 import { IDS_PROMOS_LAVADOS, PLANES, PLAN_X3, PROMOS_LAVADOS, precioPromoLavados, type IdPromoLavados } from "./precios";
 import { diasVencido, planStatus } from "./clientes";
 import { visitasPeriodoPlan, visitasUltimoPeriodoVencido } from "./ingresos";
+import { finDelDiaSantiago } from "./fechas";
 import {
   precioConHeredado,
   precioLavadoUnicoWeb,
@@ -12,9 +13,12 @@ import {
   precioPagoAtrasado,
   precioRenovacionLocal,
   precioReactivacionVencido,
+  precioUpgradeDescuento,
   precioUpgradePack,
+  TICKETS_UPGRADE_DESCUENTO,
   TICKETS_UPGRADE_PACK,
   tramoRenovacionVigente,
+  ventaUpgradeDescuentoElegible,
   ventaUpgradeElegible,
 } from "./precios";
 
@@ -35,8 +39,16 @@ export interface OfertaPlan {
   // hace poco y sigue sin plan vigente. No es una oferta de plan —no toca
   // plan ni vencimiento, son tickets— pero va acá porque nace de la misma
   // venta y sale en la misma tarjeta de Mi Cuenta. `vence` es el de los
-  // tickets: un mes desde ese lavado.
+  // tickets: un mes desde HOY, que es cuando se compran (ver
+  // cuponesPromoLavados), no desde el lavado.
   upgradePack?: { precio: number; tickets: number; vence: string };
+  // Upgrade del lavado con descuento (ver UPGRADE_DESCUENTO_KEY): lo mismo
+  // para el que pagó su lavado CON cupón, que no entra al de arriba — se lleva
+  // una Promo 2 Lavados entera. Mutuamente excluyentes por construcción (ver
+  // ventaUpgradeElegible vs ventaUpgradeDescuentoElegible: el mismo lavado o
+  // tiene cupón o no lo tiene). En la web desde el 18-dic-2026; antes solo
+  // en el mesón.
+  upgradeDescuento?: { precio: number; tickets: number; vence: string };
   // Plan vencido SIN tramo de reactivación que le calce: no es una promoción,
   // es el plan de siempre esperando que lo paguen. Existe para que un cliente
   // vencido nunca se quede sin botón de pago en Mi Cuenta — antes, pasada la
@@ -107,8 +119,10 @@ export function ofertaConCupon(
     o.renovacionAnticipada = { ...o.renovacionAnticipada, pPromo, ahorro: o.renovacionAnticipada.pNormal - pPromo };
   }
   if (o.reactivacion) o.reactivacion = { ...o.reactivacion, precio: precioConCupon(o.reactivacion.precio, cupon) };
-  // upgradePack no: como los packs de lavados, ya es una promoción y el cupón
-  // no se le resta (ver /api/pagos/webpay/crear).
+  // upgradePack/upgradeDescuento no: como los packs de lavados, ya son una
+  // promoción y el cupón no se les resta (ver /api/pagos/webpay/crear). En el
+  // upgradeDescuento sería además restar dos veces el mismo descuento: el
+  // lavado que lo origina ya se pagó con un cupón.
   if (o.pagoVencido) o.pagoVencido = { ...o.pagoVencido, precio: precioConCupon(o.pagoVencido.precio, cupon) };
   // El cupón es de un solo uso: rebaja el primer cobro del plan O el lavado
   // suelto (lo que el cliente elija pagar primero lo quema — ver
@@ -241,16 +255,30 @@ export function calcularOfertasPlan(
     }
   }
 
-  // Upgrade a Promo 4 Lavados: compró un "Lavado único" hace poco (ventana
+  // Upgrade del lavado único: compró uno hace poco (ventana
   // ConfigGlobal.horasVentanaUpgradePlan) y sigue sin plan vigente, el mismo
   // público al que el mesón le ofrece los packs. Precio fijo, no depende de
-  // lo que pagó por el lavado; $0 = apagado.
+  // lo que pagó por el lavado; $0 = apagado. Sin cupón completa la Promo 4
+  // Lavados; con cupón se lleva una Promo 2 Lavados entera.
+  //
+  // `vence` se calcula igual que lo emitirá cuponesPromoLavados al cobrar (fin
+  // del día de Chile a los 30 días de HOY), para que la tarjeta anuncie la
+  // misma fecha que después tienen los tickets.
   if (st.cls === "bad") {
+    const vencePack = (dias: number) => finDelDiaSantiago(new Date(Date.now() + dias * 86400000));
     const lavado = ventaUpgradeElegible(ventasCliente, cliente.id, config.horasVentanaUpgradePlan);
     const precio = precioUpgradePack(precios);
     if (lavado && precio > 0) {
-      const vence = new Date(new Date(lavado.fecha).getTime() + PROMOS_LAVADOS.promo_5_lavados.dias * 86400000).toISOString();
-      oferta.upgradePack = { precio, tickets: TICKETS_UPGRADE_PACK, vence };
+      oferta.upgradePack = { precio, tickets: TICKETS_UPGRADE_PACK, vence: vencePack(PROMOS_LAVADOS.promo_5_lavados.dias) };
+    }
+    const lavadoConCupon = ventaUpgradeDescuentoElegible(ventasCliente, cliente.id, config.horasVentanaUpgradePlan);
+    const precioDescuento = precioUpgradeDescuento(precios);
+    if (lavadoConCupon && precioDescuento > 0) {
+      oferta.upgradeDescuento = {
+        precio: precioDescuento,
+        tickets: TICKETS_UPGRADE_DESCUENTO,
+        vence: vencePack(PROMOS_LAVADOS.promo_2_lavados.dias),
+      };
     }
   }
 

@@ -248,6 +248,9 @@ export interface ReglaWhatsapp {
   // Solo aplica a tipoEvento="venta_creada" — ver comentario en
   // @/db/schema/whatsapp.
   condicionExcluirConCupon?: boolean;
+  // Solo manda el mensaje si la venta de origen todavía da derecho al upgrade
+  // del lavado único — ver comentario en @/db/schema/whatsapp.
+  condicionSoloSiUpgradeDisponible?: boolean;
   condicionDiasAntesVencimiento?: number;
   condicionPasadasMin?: number;
   condicionPasadasMax?: number;
