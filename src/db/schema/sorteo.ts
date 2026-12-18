@@ -4,17 +4,14 @@ import { clientes } from "./clientes";
 import { timestamptz } from "./shared";
 
 // Participantes de los sorteos de la web (ver @/lib/sorteo/registro). Una fila
-// por patente inscrita en zplash.cl/sorteo, con el correo confirmado con un
-// código de 6 dígitos. `sorteo` separa una edición de la siguiente.
+// por patente inscrita en zplash.cl/sorteo. `sorteo` separa una edición de
+// la siguiente.
 //
-// Una vez por patente y una vez por correo en cada sorteo: el correo
-// confirmado es lo que impide que una persona se inscriba con 50 patentes
-// inventadas para tener más números.
+// Una vez por patente y una vez por correo en cada sorteo.
 //
 // nombre/email/telefono son lo que escribió quien se inscribió (para avisarle
-// si gana), aunque la ficha del cliente no se haya tocado (ver `ficha`).
-// `email` es siempre el correo confirmado con el código. `numero` es el número
-// de participación que ve la persona.
+// si gana); si la patente o el correo ya eran de un cliente, son los de su
+// ficha. `numero` es el número de participación que ve la persona.
 export const sorteoParticipantes = pgTable(
   "sorteo_participantes",
   {
@@ -26,10 +23,8 @@ export const sorteoParticipantes = pgTable(
     nombre: text("nombre").notNull(),
     email: text("email").notNull(),
     telefono: text("telefono").notNull(),
-    // Cómo quedó la ficha: "nueva" (se creó acá), "dueno" (confirmó el correo
-    // de la ficha: se actualizaron nombre y celular), "actualizar" (ficha sin
-    // correo ni dueño: se le escribieron los tres datos) o "sin_cambios"
-    // (ficha con dueño sin correo: participa, la ficha queda como estaba).
+    // "nueva" (la ficha se creó acá) o "cliente" (ya existía y no se tocó).
+    // Hasta el 18-dic-2026, con código: "dueno", "actualizar", "sin_cambios".
     ficha: text("ficha").notNull(),
     // Cupón de primera vez emitido a la patente (solo si nunca había venido).
     cuponCodigo: text("cupon_codigo"),

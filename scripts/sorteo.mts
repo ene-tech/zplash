@@ -79,8 +79,8 @@ try {
     const porDia = await sql`
       select (creado_en at time zone 'America/Santiago')::date dia, count(*)::int inscritos,
         count(*) filter (where ficha = 'nueva')::int nuevas,
-        count(*) filter (where ficha in ('dueno', 'actualizar'))::int actualizadas,
-        count(*) filter (where ficha = 'sin_cambios')::int sin_cambios
+        count(*) filter (where ficha = 'cliente')::int clientes,
+        count(*) filter (where ficha in ('dueno', 'actualizar', 'sin_cambios'))::int con_codigo
       from sorteo_participantes where sorteo = ${SORTEO_ID} group by 1 order by 1`;
     console.table(porDia);
     const [cupones] = await sql`

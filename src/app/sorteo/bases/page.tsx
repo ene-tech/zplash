@@ -49,8 +49,7 @@ export default function BasesSorteoPage() {
       titulo: "4. Cómo participar",
       puntos: [
         <>
-          Inscribirse en <Link href="/sorteo">zplash.cl/sorteo</Link> con nombre, correo, celular y la patente de un vehículo, y confirmar el correo con el
-          código de 6 dígitos que se envía a ese correo.
+          Inscribirse en <Link href="/sorteo">zplash.cl/sorteo</Link> con nombre, correo, celular y la patente de un vehículo.
         </>,
         "Una participación por patente y una por correo. Cada inscripción recibe un número de participación.",
         "Las inscripciones con datos falsos, de terceros sin su consentimiento o hechas con medios automatizados quedan fuera del sorteo.",
@@ -81,12 +80,11 @@ export default function BasesSorteoPage() {
       titulo: "8. Datos personales",
       puntos: [
         <>
-          Los datos inscritos se usan para el sorteo, para avisar a los ganadores, para mantener al día la ficha de cliente de la patente y para enviar
+          Los datos inscritos se usan para el sorteo, para avisar a los ganadores, para crear la ficha de cliente de las patentes nuevas y para enviar
           novedades y promociones de ZPlash por correo y SMS. Puedes pedir que no te enviemos promociones o que borremos tus datos escribiendo a{" "}
           <a href={`mailto:${CORREO}`}>{CORREO}</a>. Más detalle en la <Link href="/privacidad">política de privacidad</Link>.
         </>,
-        "Si la patente ya tiene ficha en ZPlash con un correo registrado, el código se envía a ese correo y solo entonces se actualizan el nombre y el celular; el correo registrado no se cambia desde el sorteo.",
-        "Si la ficha no tiene un correo válido y no registra plan, compras ni tarjeta inscrita, se actualiza con el nombre, celular y correo confirmado en la inscripción. Si registra alguno de ellos, la patente participa y la ficha no se modifica.",
+        "Si la patente o el correo ya tienen ficha de cliente en ZPlash, la inscripción no modifica esa ficha: participa con el nombre, correo y celular registrados en ella. Si a la ficha le falta alguno de esos datos, se avisa por el medio de contacto registrado para completarlo en Mi Cuenta (zplash.cl/cliente) o en el local, y la patente participa cuando se inscribe con los datos completos.",
       ],
     },
     {

@@ -7,23 +7,24 @@ import { trackRegistroMeta } from "@/lib/metaPixel";
 import { BOTON_PLAN } from "@/components/cliente/planEstilo";
 
 const BOTON_SORTEO = `${BOTON_PLAN} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`;
-// Formulario de /sorteo: datos → código del correo → listo. A qué correo va
-// el código y qué pasa con la ficha lo decide el servidor (ver
-// inscribirEnSorteo en @/lib/sorteo/registro); acá solo se muestra.
+// Formulario de /sorteo: datos → listo, sin código. Si la patente o el correo
+// ya son de un cliente lo decide el servidor (ver inscribirEnSorteo en
+// @/lib/sorteo/registro); acá solo se muestra.
 
 type Respuesta =
   | {
       estado: "listo";
       participanteId: string;
       numero: number;
-      ficha: "nueva" | "actualizar" | "dueno" | "sin_cambios";
       email: string;
       cupon: { codigo: string; valor: number; fechaCaducidad: string } | null;
     }
-  | { estado: "codigo"; solicitudId: string; email: string; alCorreoRegistrado: boolean }
+  | { estado: "cliente"; participando: true; participanteId: string | null }
+  | { estado: "cliente"; participando: false; faltan: string[]; aviso: "correo" | "sms" | null }
   | { estado: "error"; error: string };
 
 type Listo = Extract<Respuesta, { estado: "listo" }>;
+type ClienteExistente = Extract<Respuesta, { estado: "cliente" }>;
 
 export default function RegistroSorteo() {
   const [nombre, setNombre] = useState("");
@@ -31,28 +32,27 @@ export default function RegistroSorteo() {
   const [telefono, setTelefono] = useState("+569");
   const [patente, setPatente] = useState("");
   const [acepto, setAcepto] = useState(false);
-  const [solicitud, setSolicitud] = useState<{ id: string; email: string; alCorreoRegistrado: boolean } | null>(null);
-  const [codigo, setCodigo] = useState("");
   const [listo, setListo] = useState<Listo | null>(null);
+  const [cliente, setCliente] = useState<ClienteExistente | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [err, setErr] = useState("");
 
-  async function enviar(extra: { solicitudId?: string; codigoVerificacion?: string } = {}) {
+  async function enviar() {
     setErr("");
     setEnviando(true);
     try {
       const res = await fetch("/api/sorteo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre, email, telefono, patente, acepto, ...extra }),
+        body: JSON.stringify({ nombre, email, telefono, patente, acepto }),
       });
       const data: Respuesta = await res.json();
       if (data.estado === "listo") {
         setListo(data);
         trackRegistroMeta(data.participanteId);
-      } else if (data.estado === "codigo") {
-        setSolicitud({ id: data.solicitudId, email: data.email, alCorreoRegistrado: data.alCorreoRegistrado });
-        setCodigo("");
+      } else if (data.estado === "cliente") {
+        setCliente(data);
+        if (data.participando && data.participanteId) trackRegistroMeta(data.participanteId);
       } else {
         setErr(data.error);
       }
@@ -85,9 +85,6 @@ export default function RegistroSorteo() {
             {fmtCaducidad(listo.cupon.fechaCaducidad)} (incluido).
           </p>
         )}
-        {listo.ficha === "sin_cambios" && (
-          <p className="hint">Tus datos de cliente no se cambiaron. Si quieres actualizarlos, pídelo en el local o en Mi Cuenta.</p>
-        )}
         <p className="hint">Te enviamos la confirmación a {listo.email}.</p>
         <Link href="/" className={BOTON_SORTEO}>
           Conoce ZPlash
@@ -96,39 +93,33 @@ export default function RegistroSorteo() {
     );
   }
 
-  if (solicitud) {
+  if (cliente) {
     return (
-      <div className="sorteo-form">
-        <h3 style={{ marginTop: 0 }}>Revisa tu correo</h3>
-        <p className="hint">
-          {solicitud.alCorreoRegistrado
-            ? "Esta patente ya está registrada en ZPlash. Para cuidar tus datos te mandamos un código de 6 dígitos al correo que tiene registrado. Si no es tuyo, pídele el código a quien lo use, o acércate al local."
-            : `Te mandamos un código de 6 dígitos a ${solicitud.email}. Si no lo ves, revisa spam o promociones.`}
-        </p>
-        <div className="field">
-          <input
-            value={codigo}
-            onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="Código"
-            aria-label="Código de 6 dígitos"
-          />
-        </div>
-        <button
-          type="button"
-          className={BOTON_SORTEO}
-          disabled={enviando || codigo.length !== 6}
-          onClick={() => enviar({ solicitudId: solicitud.id, codigoVerificacion: codigo })}
-        >
-          {enviando ? "Inscribiendo..." : "Confirmar y participar"}
-        </button>
-        <button type="button" className="link-sms-alt" disabled={enviando} onClick={() => setSolicitud(null)}>
-          Corregir mis datos
-        </button>
-        <div className="err" role="alert">
-          {err}
-        </div>
+      <div className="sorteo-form link-sms-listo">
+        <h3>Ya eres cliente de ZPlash</h3>
+        {cliente.participando ? (
+          <p className="hint">
+            Esta patente o este correo ya están registrados como cliente, y <strong>ya estás participando en el sorteo</strong>
+            {cliente.participanteId ? ". Te enviamos la confirmación al correo que tienes registrado." : "."} ¡Mucha suerte!
+          </p>
+        ) : (
+          <>
+            <p className="hint">
+              Esta patente o este correo ya están registrados como cliente. Para participar te falta completar{" "}
+              {cliente.faltan.length === 1
+                ? `tu ${cliente.faltan[0]}`
+                : `tu ${cliente.faltan.slice(0, -1).join(", tu ")} y tu ${cliente.faltan[cliente.faltan.length - 1]}`}{" "}
+              {cliente.faltan.includes("correo") ? "en el local o en Mi Cuenta" : "en Mi Cuenta"}. Cuando estén completos, vuelve a esta página e
+              inscríbete.
+            </p>
+            {cliente.aviso && (
+              <p className="hint">Te lo enviamos también por {cliente.aviso === "correo" ? "correo" : "SMS"} a tus datos registrados.</p>
+            )}
+            <Link href="/cliente" className={BOTON_SORTEO}>
+              Ir a Mi Cuenta
+            </Link>
+          </>
+        )}
       </div>
     );
   }

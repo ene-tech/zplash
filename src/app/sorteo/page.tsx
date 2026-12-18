@@ -39,7 +39,7 @@ export default function SorteoPage() {
     "Gratis y sin compra: solo inscribes tu patente.",
     `${SORTEO_GANADORES} ganadores, cada uno con 1 Lavado Full Túnel.`,
     `¿Primera vez en ZPlash? Te quedan al tiro ${fmtCLP(SORTEO_CUPON_VALOR)} de descuento para tu primer Lavado Full Túnel.`,
-    "¿Ya eres cliente? Participas igual y dejas tus datos al día.",
+    "¿Ya eres cliente? Inscríbete igual: participas con los datos que tienes registrados.",
   ];
 
   const preguntas = [
@@ -47,8 +47,8 @@ export default function SorteoPage() {
       q: "¿Cómo participo?",
       a: [
         "Deja tu nombre, correo, celular y patente en el formulario de esta página.",
-        "Te llega un código de 6 dígitos al correo: lo escribes y listo, recibes tu número de participación.",
-        "Si la patente ya está registrada en ZPlash, el código va al correo que tiene registrado, para cuidar tus datos.",
+        "Listo: con eso ya estás participando y te llega tu número de participación al correo.",
+        "Si la patente o el correo ya están registrados en ZPlash, participas con los datos que tienes registrados. Si a tu ficha le falta algún dato, te avisamos para que lo completes en Mi Cuenta.",
       ],
     },
     {
