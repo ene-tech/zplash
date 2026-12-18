@@ -25,6 +25,7 @@ import {
   uid,
 } from "@/lib/helpers";
 import type { Cliente } from "@/types";
+import { datosFaltantesSorteo, limpiarNombre, type DatoSorteo } from "./datosCompletos";
 import {
   SORTEO_CUPON_DIAS,
   SORTEO_CUPON_LOTE,
@@ -50,8 +51,10 @@ import {
 //    inscribirse con los datos registrados. Si coinciden, se le dice que ya es
 //    cliente. Si su ficha tiene nombre, correo y celular buenos, participa con
 //    ESOS datos (no los escritos) y se le confirma a su correo ("cliente").
-//    Si le falta alguno, no participa todavía: se le avisa por el medio que
-//    tenga bueno (correo, si no SMS) que complete sus datos en Mi Cuenta.
+//    Si le falta alguno, se le avisa por el medio que tenga bueno (correo, si
+//    no SMS) que complete sus datos en Mi Cuenta: todo cliente con los datos
+//    completos participa automáticamente (scripts/sorteo.mts lo suma al
+//    bolillero al sortear, ver ./datosCompletos).
 //
 // El descuento de primera vez va a la patente que nunca ha venido: sin ficha,
 // o con ficha sin visitas y sin dueño (un alta por WhatsApp que nunca lavó).
@@ -60,10 +63,9 @@ import {
 
 const USUARIO = "Sorteo";
 const MI_CUENTA = "https://zplash.cl/cliente";
-const URL_SORTEO = "https://zplash.cl/sorteo";
 
 type Modo = "nueva" | "cliente";
-type Dato = "nombre" | "correo" | "celular";
+type Dato = DatoSorteo;
 
 export interface EntradaSorteo {
   nombre: string;
@@ -91,14 +93,6 @@ function correoUsable(email: string | null | undefined): email is string {
   return !!email?.trim() && esEmailEnviable(email) && !esCorreoDeRelleno(email);
 }
 
-/** Solo letras: va al saludo de correos y a la ficha. */
-function limpiarNombre(nombre: string): string {
-  return nombre
-    .replace(/[^\p{L}\p{M}' -]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 60);
-}
 
 type Db = Pick<ReturnType<typeof getDb>, "select">;
 
@@ -121,13 +115,6 @@ function coincideConFicha(ficha: Cliente, email: string, telefono: string): bool
   return !!celular && celular === telefonoE164(telefono);
 }
 
-function datosFaltantes(ficha: Cliente): Dato[] {
-  const faltan: Dato[] = [];
-  if (limpiarNombre(ficha.nombre || "").length < 2) faltan.push("nombre");
-  if (!correoUsable(ficha.email)) faltan.push("correo");
-  if (!telefonoE164(ficha.telefono)) faltan.push("celular");
-  return faltan;
-}
 
 async function yaParticipa(db: Db, patente: string, email: string): Promise<"patente" | "correo" | null> {
   const [porPatente] = await db
@@ -165,15 +152,15 @@ async function avisarDatosFaltantes(ficha: Cliente, faltan: Dato[]): Promise<"co
       subject: `Completa tus datos para participar en el sorteo de ${SORTEO_PREMIO}`,
       html: envolverCorreoBase(
         "¡Hola{{nombre}}! Quisiste participar en el sorteo de **{{premio}}** de ZPlash con la patente **{{patente}}**, que ya está registrada como cliente.\n\n" +
-          "Para participar te falta completar {{faltan}} en Mi Cuenta: {{mi_cuenta}}\n\n" +
-          "Cuando los completes, vuelve a inscribirte en {{sorteo}} y quedas participando. Sorteamos el {{fecha_sorteo}}.",
+          "Para participar te falta completar {{faltan}} {{donde}}\n\n" +
+          "Apenas lo completes quedas participando automáticamente, no tienes que hacer nada más. Sorteamos el {{fecha_sorteo}}.",
         {
           nombre: primerNombre ? ` ${primerNombre}` : "",
           premio: SORTEO_PREMIO,
           patente: ficha.patente,
           faltan: listaDatos(faltan),
-          mi_cuenta: MI_CUENTA,
-          sorteo: URL_SORTEO,
+          // El nombre no se edita en Mi Cuenta.
+          donde: faltan.includes("nombre") ? "en el local." : `en Mi Cuenta: ${MI_CUENTA}`,
           fecha_sorteo: SORTEO_FECHA_TEXTO,
         }
       ),
@@ -184,7 +171,7 @@ async function avisarDatosFaltantes(ficha: Cliente, faltan: Dato[]): Promise<"co
   // con un correo nuevo (Mi Cuenta lo verifica) o se completa en el local.
   const envio = await enviarSms({
     telefono: celular!,
-    texto: `ZPlash: para participar en el sorteo de ${SORTEO_PREMIO} con la patente ${ficha.patente} completa ${listaDatos(faltan)} en ${MI_CUENTA} o en el local, y vuelve a inscribirte en ${URL_SORTEO}`,
+    texto: `ZPlash: para participar en el sorteo de ${SORTEO_PREMIO} con la patente ${ficha.patente} completa ${listaDatos(faltan)} ${faltan.includes("nombre") ? "en el local" : `en ${MI_CUENTA} o en el local`} y quedas participando`,
     campana: "sorteo-datos-faltantes",
     clienteId: ficha.id,
     enviadoPor: USUARIO,
@@ -218,7 +205,11 @@ export async function inscribirEnSorteo(entrada: EntradaSorteo): Promise<Resulta
   // Solo quien escribe el correo o el celular de la ficha la inscribe (y
   // recibe el aviso de datos faltantes): si no, cualquiera que sepa una
   // patente inscribe al dueño sin que lo sepa o le manda mensajes.
+  const faltan = datosFaltantesSorteo(ficha);
   if (!coincideConFicha(ficha, email, telefono)) {
+    // Con los datos completos ya participa sola (ver ./datosCompletos): se le
+    // dice, sin inscribirla desde acá ni mostrar sus datos.
+    if (!faltan.length) return { estado: "cliente", participando: true, participanteId: null };
     return {
       estado: "error",
       error:
@@ -226,7 +217,6 @@ export async function inscribirEnSorteo(entrada: EntradaSorteo): Promise<Resulta
     };
   }
 
-  const faltan = datosFaltantes(ficha);
   if (faltan.length) {
     // Ya pudo haber participado antes con los datos completos.
     if (await yaParticipa(getDb(), ficha.patente, "")) return { estado: "cliente", participando: true, participanteId: null };

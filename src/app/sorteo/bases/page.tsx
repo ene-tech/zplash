@@ -51,6 +51,7 @@ export default function BasesSorteoPage() {
         <>
           Inscribirse en <Link href="/sorteo">zplash.cl/sorteo</Link> con nombre, correo, celular y la patente de un vehículo.
         </>,
+        "También participan automáticamente, sin inscribirse, todos los clientes de ZPlash cuya ficha tenga nombre, correo y celular válidos el día del sorteo.",
         "Una participación por patente y una por correo. Cada inscripción recibe un número de participación.",
         "Las inscripciones con datos falsos, de terceros sin su consentimiento o hechas con medios automatizados quedan fuera del sorteo.",
       ],
@@ -85,7 +86,7 @@ export default function BasesSorteoPage() {
           novedades y promociones de ZPlash por correo y SMS. Puedes pedir que no te enviemos promociones o que borremos tus datos escribiendo a{" "}
           <a href={`mailto:${CORREO}`}>{CORREO}</a>. Más detalle en la <Link href="/privacidad">política de privacidad</Link>.
         </>,
-        "Si la patente o el correo ya tienen ficha de cliente en ZPlash, la inscripción no modifica esa ficha: solo se acepta si el correo o el celular inscritos coinciden con los registrados en ella, y participa con el nombre, correo y celular registrados. Si a la ficha le falta alguno de esos datos, se avisa por el medio de contacto registrado para completarlo en Mi Cuenta (zplash.cl/cliente) o en el local, y la patente participa cuando se inscribe con los datos completos.",
+        "Si la patente o el correo ya tienen ficha de cliente en ZPlash, la inscripción no modifica esa ficha: solo se acepta si el correo o el celular inscritos coinciden con los registrados en ella, y participa con el nombre, correo y celular registrados. Si a la ficha le falta alguno de esos datos, se avisa por el medio de contacto registrado para completarlo en Mi Cuenta (zplash.cl/cliente) o en el local; con los datos completos participa automáticamente.",
       ],
     },
     {

@@ -7,6 +7,10 @@
 //   ... scripts/sorteo.mts --sortear
 //     Simulacro del sorteo: muestra a quiénes elegiría. No escribe nada (y cada
 //     corrida elige distinto: el resultado que vale es el de --confirmar).
+//     Todo cliente con nombre, correo y celular buenos participa aunque no se
+//     haya inscrito (bases, decisión del 18-dic-2026): antes de elegir se suman
+//     al bolillero, uno por correo (la ficha con más visitas), con
+//     ficha = 'automatico'. Con --confirmar quedan guardados con su número.
 //
 //   ... scripts/sorteo.mts --sortear --confirmar
 //     El sorteo de verdad, una sola vez: elige SORTEO_GANADORES al azar
@@ -25,6 +29,8 @@ import crypto from "node:crypto";
 import { writeFileSync } from "node:fs";
 import postgres from "postgres";
 import { generarCodigoCupon } from "@/lib/helpers/cupones";
+import { formatTelefono } from "@/lib/helpers/validadores";
+import { datosFaltantesSorteo, limpiarNombre } from "@/lib/sorteo/datosCompletos";
 import {
   SORTEO_CUPON_LOTE,
   SORTEO_DIAS_CANJE,
@@ -80,6 +86,7 @@ try {
       select (creado_en at time zone 'America/Santiago')::date dia, count(*)::int inscritos,
         count(*) filter (where ficha = 'nueva')::int nuevas,
         count(*) filter (where ficha = 'cliente')::int clientes,
+        count(*) filter (where ficha = 'automatico')::int automaticos,
         count(*) filter (where ficha in ('dueno', 'actualizar', 'sin_cambios'))::int con_codigo
       from sorteo_participantes where sorteo = ${SORTEO_ID} group by 1 order by 1`;
     console.table(porDia);
@@ -96,12 +103,58 @@ try {
   }
 
   if (!Number.isInteger(cantidad) || cantidad < 1) throw new Error("--cantidad tiene que ser un entero positivo");
+
+  // Clientes con los datos completos que no se inscribieron: participan igual.
+  // Uno por correo y sin patentes ni correos que ya estén en el bolillero. Se
+  // suman una sola vez, en el sorteo principal: el del suplente no agrega a
+  // nadie (la foto de clientes es la del día del sorteo).
+  const [{ yaSumados }] = await sql<{ yaSumados: number }[]>`
+    select count(*)::int "yaSumados" from sorteo_participantes where sorteo = ${SORTEO_ID} and ficha = 'automatico'`;
+  const fichas = yaSumados ? [] : await sql<{ id: string; patente: string; nombre: string; email: string; telefono: string }[]>`
+    select c.id, c.patente, c.nombre, lower(trim(c.email)) email, c.telefono
+    from clientes c
+    where c.patente is not null and coalesce(c.non_grato, false) = false
+      and not exists (select 1 from sorteo_participantes p where p.sorteo = ${SORTEO_ID}
+        and (p.patente = c.patente or lower(p.email) = lower(trim(c.email))))
+    order by coalesce(c.visitas, 0) desc, c.creado_en`;
+  const vistos = new Set<string>();
+  const automaticos = fichas.filter((f) => {
+    if (datosFaltantesSorteo(f).length || vistos.has(f.email)) return false;
+    vistos.add(f.email);
+    return true;
+  });
+  console.log(`${automaticos.length} clientes con datos completos se suman automáticamente al bolillero.`);
+  if (confirmar && automaticos.length) {
+    await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtext(${"sorteo:" + SORTEO_ID}))`;
+      const [{ max }] = await tx<{ max: number }[]>`
+        select coalesce(max(numero), 0)::int max from sorteo_participantes where sorteo = ${SORTEO_ID}`;
+      const ahora = new Date();
+      const filas = automaticos.map((f, i) => ({
+        id: `auto-${SORTEO_ID}-${f.id}`,
+        sorteo: SORTEO_ID,
+        numero: max + i + 1,
+        patente: f.patente,
+        cliente_id: f.id,
+        nombre: limpiarNombre(f.nombre),
+        email: f.email,
+        telefono: formatTelefono(f.telefono),
+        ficha: "automatico",
+        creado_en: ahora,
+      }));
+      for (let i = 0; i < filas.length; i += 500) await tx`insert into sorteo_participantes ${tx(filas.slice(i, i + 500))}`;
+    });
+  }
   // Sin non grato: no pueden recibir premios.
-  const candidatos = await sql<Participante[]>`
+  const inscritos = await sql<Participante[]>`
     select p.id, p.numero, p.patente, p.nombre, p.email, p.telefono, p.cliente_id
     from sorteo_participantes p left join clientes c on c.id = p.cliente_id
     where p.sorteo = ${SORTEO_ID} and p.ganador_en is null and coalesce(c.non_grato, false) = false
     order by p.numero`;
+  // En el simulacro los automáticos no están guardados: entran sin número.
+  const candidatos: Participante[] = confirmar
+    ? inscritos
+    : [...inscritos, ...automaticos.map((f) => ({ id: "", numero: 0, patente: f.patente, nombre: f.nombre, email: f.email, telefono: f.telefono, cliente_id: f.id }))];
   console.log(`${candidatos.length} inscritos en el bolillero; se eligen ${cantidad}.`);
   const ganadores = elegir(candidatos, cantidad);
   console.table(ganadores.map((g) => ({ numero: g.numero, patente: g.patente, nombre: g.nombre, telefono: g.telefono, email: g.email })));

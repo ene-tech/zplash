@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { TELEFONO_FORMATO_MSG, fmtTelefono, formatTelefono, isValidEmail, isValidTelefono } from "@/lib/helpers";
+import { SORTEO_PREMIO } from "@/lib/sorteo/config";
 
 const BTN_CHICO = { marginTop: 0, padding: "6px 10px", fontSize: 12.5 } as const;
 
-async function enviar(body: Record<string, string>): Promise<{ ok: boolean; error?: string; solicitudId?: string }> {
+async function enviar(body: Record<string, string>): Promise<{ ok: boolean; error?: string; solicitudId?: string; sorteo?: boolean }> {
   try {
     const res = await fetch("/api/cliente/mi-cuenta/datos-contacto", {
       method: "POST",
@@ -43,6 +44,8 @@ function CampoTelefono({ telefono, onActualizado }: { telefono: string | null; o
   const [valor, setValor] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  // El celular completó la ficha: ya participa en el sorteo (ver datos-contacto).
+  const [sorteo, setSorteo] = useState(false);
 
   async function guardar() {
     const t = formatTelefono(valor);
@@ -59,12 +62,18 @@ function CampoTelefono({ telefono, onActualizado }: { telefono: string | null; o
       return;
     }
     setEditando(false);
+    setSorteo(!!r.sorteo);
     onActualizado();
   }
 
   return (
     <div>
       <Etiqueta>Teléfono</Etiqueta>
+      {sorteo && (
+        <div role="status" style={{ marginTop: 6, marginBottom: 8, fontSize: 14, fontWeight: 600, color: "var(--green)" }}>
+          ¡Gracias por completar tu información! Ya estás participando por {SORTEO_PREMIO} gratis.
+        </div>
+      )}
       {editando ? (
         <>
           <div className="field" style={{ marginTop: 6, marginBottom: 8 }}>

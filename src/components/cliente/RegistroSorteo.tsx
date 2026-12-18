@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { fmtCaducidad, fmtCLP } from "@/lib/helpers";
+import { fmtCaducidad, fmtCLP, telefonoE164 } from "@/lib/helpers";
 import { trackRegistroMeta } from "@/lib/metaPixel";
 import { BOTON_PLAN } from "@/components/cliente/planEstilo";
 
@@ -29,7 +29,7 @@ type ClienteExistente = Extract<Respuesta, { estado: "cliente" }>;
 export default function RegistroSorteo() {
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
-  const [telefono, setTelefono] = useState("+569");
+  const [telefono, setTelefono] = useState("");
   const [patente, setPatente] = useState("");
   const [acepto, setAcepto] = useState(false);
   const [listo, setListo] = useState<Listo | null>(null);
@@ -109,8 +109,8 @@ export default function RegistroSorteo() {
               {cliente.faltan.length === 1
                 ? `tu ${cliente.faltan[0]}`
                 : `tu ${cliente.faltan.slice(0, -1).join(", tu ")} y tu ${cliente.faltan[cliente.faltan.length - 1]}`}{" "}
-              {cliente.faltan.includes("correo") ? "en el local o en Mi Cuenta" : "en Mi Cuenta"}. Cuando estén completos, vuelve a esta página e
-              inscríbete.
+              {cliente.faltan.includes("nombre") ? "en el local" : cliente.faltan.includes("correo") ? "en el local o en Mi Cuenta" : "en Mi Cuenta"}. Apenas los completes quedas participando
+              automáticamente.
             </p>
             {cliente.aviso && (
               <p className="hint">Te lo enviamos también por {cliente.aviso === "correo" ? "correo" : "SMS"} a tus datos registrados.</p>
@@ -124,7 +124,7 @@ export default function RegistroSorteo() {
     );
   }
 
-  const completo = nombre.trim() && email.trim() && telefono.replace(/\D/g, "").length >= 11 && patente.trim() && acepto;
+  const completo = nombre.trim() && email.trim() && !!telefonoE164(telefono) && patente.trim() && acepto;
 
   return (
     <form
@@ -136,12 +136,21 @@ export default function RegistroSorteo() {
     >
       <div className="field">
         <label htmlFor="sorteo-nombre">Nombre</label>
-        <input id="sorteo-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" disabled={enviando} />
+        <input
+          id="sorteo-nombre"
+          name="name"
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+          autoComplete="name"
+          autoCapitalize="words"
+          disabled={enviando}
+        />
       </div>
       <div className="field">
         <label htmlFor="sorteo-email">Correo</label>
         <input
           id="sorteo-email"
+          name="email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -154,8 +163,11 @@ export default function RegistroSorteo() {
         <label htmlFor="sorteo-telefono">Celular</label>
         <input
           id="sorteo-telefono"
+          name="tel"
+          type="tel"
           value={telefono}
           onChange={(e) => setTelefono(e.target.value)}
+          placeholder="+56 9 1234 5678"
           inputMode="tel"
           autoComplete="tel"
           disabled={enviando}
@@ -165,7 +177,9 @@ export default function RegistroSorteo() {
         <label htmlFor="sorteo-patente">Patente</label>
         <input
           id="sorteo-patente"
+          name="patente"
           className="plate-input patente-cl-input"
+          autoComplete="off"
           value={patente}
           onChange={(e) => setPatente(e.target.value.toUpperCase())}
           placeholder="ABCD12"

@@ -13,6 +13,8 @@ import { origenValido } from "@/lib/csrf";
 import { enviarCorreoTransaccional } from "@/lib/mailing/proveedor";
 import { envolverCorreoBase } from "@/lib/mailing/plantillaBase";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
+import { datosFaltantesSorteo } from "@/lib/sorteo/datosCompletos";
+import { sorteoAbierto } from "@/lib/sorteo/config";
 import { TELEFONO_FORMATO_MSG, esCorreoDeRelleno, esEmailEnviable, formatTelefono, isValidTelefono, uid } from "@/lib/helpers";
 
 export const runtime = "nodejs";
@@ -56,9 +58,16 @@ export async function POST(request: NextRequest) {
     if (!telefono || !isValidTelefono(telefono)) {
       return NextResponse.json({ ok: false, error: TELEFONO_FORMATO_MSG }, { status: 400 });
     }
+    // Sorteo: todo cliente con nombre, correo y celular buenos participa solo.
+    // Si este celular completa una ficha que no lo estaba, se le dice.
+    const fichas = sorteoAbierto()
+      ? (await buscarClientesPorEmail(sesion.email)).filter((c) => sesion.clienteIds.includes(c.id) && !c.nonGrato)
+      : [];
+    const completaAntes = fichas.some((c) => !datosFaltantesSorteo(c).length);
     const ok = await cambiarTelefonoCuenta(sesion.email, sesion.clienteIds, telefono);
     if (!ok) return NextResponse.json({ ok: false, error: "No se pudo guardar el cambio" }, { status: 500 });
-    return NextResponse.json({ ok: true, telefono });
+    const sorteo = !completaAntes && fichas.some((c) => !datosFaltantesSorteo({ ...c, telefono }).length);
+    return NextResponse.json({ ok: true, telefono, sorteo });
   }
 
   if (esCuentaRevision(sesion.email)) {
