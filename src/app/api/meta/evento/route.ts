@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getDb } from "@/db";
+import { citaWebReciente } from "@/lib/dataAccess/agendaWeb";
 import { enviarEventoMeta } from "@/lib/metaCapi";
 import { montoCompraAprobada } from "@/lib/pagos/montoAprobado";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
@@ -20,11 +22,15 @@ export async function POST(request: NextRequest) {
     const nombre = body?.evento;
     const eventId = typeof body?.eventId === "string" ? body.eventId.slice(0, 64) : "";
     const url = typeof body?.url === "string" && /^https:\/\/(www\.)?zplash\.cl(\/|$)/.test(body.url) ? body.url.slice(0, 500) : "";
-    if ((nombre !== "Purchase" && nombre !== "InitiateCheckout" && nombre !== "Lead") || !eventId || !url) {
+    if ((nombre !== "Purchase" && nombre !== "InitiateCheckout" && nombre !== "Lead" && nombre !== "Schedule") || !eventId || !url) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
     // Lead solo por una inscripción real al sorteo (eventId = su id).
     if (nombre === "Lead" && !(await participanteReciente(eventId))) {
+      return NextResponse.json({ ok: false }, { status: 404 });
+    }
+    // Schedule solo por una hora agendada en la web (eventId = id de la cita).
+    if (nombre === "Schedule" && !(await citaWebReciente(getDb(), eventId))) {
       return NextResponse.json({ ok: false }, { status: 404 });
     }
 

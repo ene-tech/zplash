@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
-import { Calendar, MessageCircle } from "lucide-react";
+import { Calendar, CreditCard } from "lucide-react";
 import { fmtCLP } from "@/lib/helpers";
-import { obtenerContenidoServicio } from "@/lib/servicioContenido";
+import { obtenerContenidoServicio, IMAGEN_SERVICIO_GENERICA } from "@/lib/servicioContenido";
 import { getPreciosPublicos } from "@/lib/preciosPublicos";
 import ProductoHero from "@/components/cliente/ProductoHero";
 import ClienteHeader from "@/components/cliente/ClienteHeader";
-import { TAMANOS_VEHICULO, TAMANO_LABEL, TAMANO_DESCRIPCION } from "@/types";
-
-const WHATSAPP_URL = (nombre: string) =>
-  "https://wa.me/56957969446?text=" + encodeURIComponent(`Hola, quiero agendar el servicio "${nombre}" para mi auto`);
+import AgendarServicio from "@/components/cliente/AgendarServicio";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -39,41 +36,22 @@ export default async function ServicioLandingPage({ params }: { params: Promise<
         ) : (
           <>
             <ProductoHero
-              eyebrow="Detailing"
+              eyebrow={contenido.eyebrow ?? "Detailing"}
               titulo={servicio.nombre}
               descripcion={contenido.descripcion}
-              imagen="/fondo-producto.jpg"
+              imagen={contenido.imagen ?? IMAGEN_SERVICIO_GENERICA}
               videoUrl={contenido.videoUrl}
               features={[
-                { icon: <Calendar />, titulo: "Se agenda con horario", detalle: "Cuéntanos la patente de tu auto y coordinamos tu hora." },
-                { icon: <MessageCircle />, titulo: "Coordinación por WhatsApp", detalle: "Agenda directo por WhatsApp, sin llamadas." },
+                { icon: <Calendar />, titulo: "Elige tu hora en línea", detalle: "Ves las horas libres del local y eliges la que te acomode." },
+                { icon: <CreditCard />, titulo: "Agenda gratis, pagas en el local", detalle: "No pagas nada al agendar. Te confirmamos por SMS y te recordamos el día antes." },
               ]}
             >
-              {servicio.preciosTamano ? (
-                <div className="hours-table">
-                  {TAMANOS_VEHICULO.map((t) => (
-                    <div key={t} className="hours-row">
-                      <span className="dia">
-                        {TAMANO_LABEL[t]} · {TAMANO_DESCRIPCION[t]}
-                      </span>
-                      <span style={{ color: "var(--gold)", fontWeight: 700 }}>{fmtCLP(servicio.preciosTamano![t])}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="price-row" style={{ marginTop: 20, marginBottom: 16 }}>
+              {!servicio.preciosTamano && (
+                <div className="price-row" style={{ marginTop: 20, marginBottom: 0 }}>
                   <span className="new">{fmtCLP(servicio.precio)}</span>
                 </div>
               )}
-              <a
-                href={WHATSAPP_URL(servicio.nombre)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn"
-                style={{ textDecoration: "none", display: "inline-block" }}
-              >
-                Agendar por WhatsApp
-              </a>
+              <AgendarServicio servicioId={servicio.id} nombreServicio={servicio.nombre} porTamano={servicio.preciosTamano} />
             </ProductoHero>
           </>
         )}

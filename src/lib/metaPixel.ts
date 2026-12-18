@@ -107,7 +107,7 @@ export function detenerPixelMeta(): void {
 /** Copia del evento al servidor (/api/meta/evento → Conversions API). Con
  * sendBeacon porque sale justo antes de irse a Transbank y un fetch normal se
  * cancelaría con la navegación. Mismo eventId que el pixel: Meta los junta. */
-function copiaServidor(evento: "Purchase" | "InitiateCheckout" | "Lead", eventId: string): void {
+function copiaServidor(evento: "Purchase" | "InitiateCheckout" | "Lead" | "Schedule", eventId: string): void {
   try {
     const cuerpo = JSON.stringify({ evento, eventId, url: urlLimpia() });
     const blob = new Blob([cuerpo], { type: "application/json" });
@@ -157,4 +157,18 @@ export function trackRegistroMeta(participanteId: string): void {
     console.error("No se pudo registrar la inscripción en el pixel de Meta", error);
   }
   copiaServidor("Lead", participanteId);
+}
+
+/** Agendó una hora de un servicio adicional sin pagar (/servicios/[id]).
+ * `citaId` = id de la cita: el servidor solo lo manda si es una reserva web de
+ * las últimas 24 h. Con este evento se excluye del remarketing a quien ya
+ * agendó (los que vieron el anuncio o la página y no agendaron). */
+export function trackAgendaMeta(citaId: string): void {
+  if (!consentido) return;
+  try {
+    if (window.fbq && !urlConDatos()) window.fbq("track", "Schedule", {}, { eventID: citaId });
+  } catch (error) {
+    console.error("No se pudo registrar la cita en el pixel de Meta", error);
+  }
+  copiaServidor("Schedule", citaId);
 }

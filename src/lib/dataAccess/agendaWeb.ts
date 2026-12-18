@@ -1,0 +1,167 @@
+import "server-only";
+
+import { and, eq, gte, like, lt, ne, or, sql } from "drizzle-orm";
+import type { DbOrTx } from "@/db";
+import { bloqueosAgenda, citaServicios, citas, clientes, horariosAgenda, precios, preciosTamano, servicios } from "@/db/schema";
+import {
+  DIAS_AGENDA_WEB,
+  diasAgendaWeb,
+  horasLibresDelDia,
+  isoDesdeSantiago,
+  MAX_RESERVAS_WEB_POR_DIA,
+  MAX_RESERVAS_WEB_POR_PATENTE,
+  PREFIJO_CITA_SIN_PAGO,
+  sumarDiasYMD,
+} from "@/lib/agendaWeb";
+import { uid } from "@/lib/helpers";
+import { TAMANO_LABEL, TAMANOS_VEHICULO, type TamanoVehiculo } from "@/types";
+
+export const esTamano = (t: unknown): t is TamanoVehiculo => TAMANOS_VEHICULO.includes(t as TamanoVehiculo);
+
+/** Servicio activo con su precio y duración para el tamaño elegido. El precio
+ * por tamaño cae al precio plano si esa talla no está cargada (mismo criterio
+ * que precioServicioTamano). null = no se vende. */
+export async function servicioParaAgendar(db: DbOrTx, servicioId: string, tamano: TamanoVehiculo) {
+  const [s] = await db.select().from(servicios).where(eq(servicios.id, servicioId)).limit(1);
+  if (!s || !s.activo) return null;
+  const [plano] = await db.select({ normal: precios.normal }).from(precios).where(eq(precios.plan, s.id)).limit(1);
+  const [porTamano] = await db.select().from(preciosTamano).where(eq(preciosTamano.servicioId, s.id)).limit(1);
+  const precio = Number(porTamano?.[tamano] || 0) || Number(plano?.normal || 0);
+  const duracion = s.duracionTamano?.[tamano] || s.duracionMinutos;
+  if (precio <= 0 || duracion <= 0) return null;
+  // Sin precios por tamaño el cliente no elige tamaño (la página manda "m").
+  return { id: s.id, nombre: s.nombre, precio, duracion, eligeTamano: !!porTamano };
+}
+
+/** Horario, bloqueos y citas entre dos días (Chile), ambos incluidos. */
+async function agendaEntre(db: DbOrTx, desde: string, hasta: string) {
+  const [horarios, bloqueos, citasRango] = await Promise.all([
+    db.select().from(horariosAgenda),
+    db.select().from(bloqueosAgenda).where(and(gte(bloqueosAgenda.fecha, desde), lt(bloqueosAgenda.fecha, sumarDiasYMD(hasta, 1)))),
+    db
+      .select({
+        id: citas.id,
+        fechaHora: citas.fechaHora,
+        duracionMinutos: citas.duracionMinutos,
+        estado: citas.estado,
+        creadoEn: citas.creadoEn,
+      })
+      .from(citas)
+      .where(
+        and(
+          gte(citas.fechaHora, isoDesdeSantiago(desde, "00:00")),
+          lt(citas.fechaHora, isoDesdeSantiago(sumarDiasYMD(hasta, 1), "00:00")),
+          ne(citas.estado, "cancelada")
+        )
+      ),
+  ]);
+  return {
+    horarios,
+    bloqueos: bloqueos.map((b) => ({ ...b, horaInicio: b.horaInicio ?? undefined, horaFin: b.horaFin ?? undefined })),
+    citas: citasRango,
+  };
+}
+
+/** Días con al menos una hora libre para esta duración, de hoy a DIAS_AGENDA_WEB. */
+export async function disponibilidadWeb(db: DbOrTx, duracion: number, ahora = new Date()) {
+  const dias = diasAgendaWeb(ahora);
+  const agenda = await agendaEntre(db, dias[0], dias[DIAS_AGENDA_WEB - 1]);
+  return dias
+    .map((fecha) => ({ fecha, horas: horasLibresDelDia(fecha, duracion, agenda.horarios, agenda.bloqueos, agenda.citas, ahora) }))
+    .filter((d) => d.horas.length > 0);
+}
+
+/** ¿Sigue libre esa hora? Se llama con el candado de agenda tomado (ver
+ * webpay/crear), justo antes de reservarla. */
+export async function horaSigueLibre(db: DbOrTx, fecha: string, hora: string, duracion: number, ahora = new Date()) {
+  if (!diasAgendaWeb(ahora).includes(fecha)) return false;
+  const agenda = await agendaEntre(db, fecha, fecha);
+  return horasLibresDelDia(fecha, duracion, agenda.horarios, agenda.bloqueos, agenda.citas, ahora).includes(hora);
+}
+
+export type ResultadoReservaSinPago =
+  | { ok: true; citaId: string; fechaHora: string; clienteId: string | null }
+  | { ok: false; motivo: "ocupada" | "tope" | "tope_diario" };
+
+/**
+ * Reserva sin pago (decisión del usuario, 18-dic-2026): la cita queda
+ * "agendado" de inmediato, con origen "publico", y el servicio se cobra en el
+ * local como cualquier cita del mesón. Mismo candado que la reserva con pago
+ * (webpay/crear) para que dos personas no tomen la misma hora.
+ */
+export async function reservarSinPago(
+  db: DbOrTx,
+  r: {
+    servicioId: string;
+    tamano: TamanoVehiculo | null;
+    fecha: string;
+    hora: string;
+    duracion: number;
+    patente: string;
+    nombre: string;
+    telefono: string;
+  },
+  ahora = new Date()
+): Promise<ResultadoReservaSinPago> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('agenda_web'))`);
+    // Tope por patente y por celular: con un mismo celular no se toma toda la
+    // agenda cambiando de patente.
+    const futuras = await tx
+      .select({ patente: citas.patente, telefono: citas.telefono })
+      .from(citas)
+      .where(
+        and(
+          or(eq(citas.patente, r.patente), eq(citas.telefono, r.telefono)),
+          eq(citas.origen, "publico"),
+          eq(citas.estado, "agendado"),
+          gte(citas.fechaHora, ahora.toISOString())
+        )
+      );
+    if (
+      futuras.filter((c) => c.patente === r.patente).length >= MAX_RESERVAS_WEB_POR_PATENTE ||
+      futuras.filter((c) => c.telefono === r.telefono).length >= MAX_RESERVAS_WEB_POR_PATENTE
+    ) {
+      return { ok: false, motivo: "tope" } as const;
+    }
+    // Tope global del día: si alguien rota patentes, celulares e IPs, no llena
+    // la agenda ni gasta el saldo de SMS más allá de esto.
+    const [{ hoy }] = await tx
+      .select({ hoy: sql<number>`count(*)::int` })
+      .from(citas)
+      .where(and(like(citas.id, `${PREFIJO_CITA_SIN_PAGO}%`), sql`${citas.creadoEn} > now() - interval '24 hours'`));
+    if (hoy >= MAX_RESERVAS_WEB_POR_DIA) return { ok: false, motivo: "tope_diario" } as const;
+    if (!(await horaSigueLibre(tx, r.fecha, r.hora, r.duracion, ahora))) return { ok: false, motivo: "ocupada" } as const;
+
+    const [ficha] = await tx.select({ id: clientes.id }).from(clientes).where(eq(clientes.patente, r.patente)).limit(1);
+    const citaId = `${PREFIJO_CITA_SIN_PAGO}${uid()}`;
+    const fechaHora = isoDesdeSantiago(r.fecha, r.hora);
+    await tx.insert(citas).values({
+      id: citaId,
+      clienteId: ficha?.id ?? null,
+      patente: r.patente,
+      nombre: r.nombre,
+      telefono: r.telefono,
+      fechaHora,
+      duracionMinutos: r.duracion,
+      estado: "agendado",
+      notas: `Agendada en la web sin pago${r.tamano ? ` · tamaño ${TAMANO_LABEL[r.tamano]}` : ""} · se cobra en el local`,
+      origen: "publico",
+      creadoPor: "Web",
+    });
+    await tx.insert(citaServicios).values({ id: `${citaId}:${r.servicioId}`, citaId, servicioId: r.servicioId });
+    return { ok: true, citaId, fechaHora, clienteId: ficha?.id ?? null } as const;
+  });
+}
+
+/** ¿Es una reserva web real de las últimas 24 h? Para el evento Schedule de
+ * Meta (/api/meta/evento), que es público. */
+export async function citaWebReciente(db: DbOrTx, citaId: string): Promise<boolean> {
+  if (!citaId.startsWith(PREFIJO_CITA_SIN_PAGO)) return false;
+  const [fila] = await db
+    .select({ id: citas.id })
+    .from(citas)
+    .where(and(eq(citas.id, citaId), eq(citas.origen, "publico"), sql`${citas.creadoEn} > now() - interval '24 hours'`))
+    .limit(1);
+  return !!fila;
+}

@@ -7,7 +7,13 @@
 export interface ServicioContenido {
   descripcion: string;
   videoUrl?: string; // TODO: reemplazar por el video real del banner cuando esté listo
+  /** Foto propia del servicio en public/ (ej. "/servicios/chasis-grafitado-real.jpg"). Sin ella cae a la genérica. */
+  imagen?: string;
+  /** Rótulo chico sobre el título en /servicios/[id]. Sin él dice "Detailing". */
+  eyebrow?: string;
 }
+
+export const IMAGEN_SERVICIO_GENERICA = "/fondo-producto.jpg";
 
 export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
   "detailing-mediano": {
@@ -32,18 +38,26 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
     descripcion: "Lavado a presión del chasis y bajos del vehículo, sacando barro y tierra acumulada.",
   },
   "chasis-grafitado": {
+    eyebrow: "Cuidado del chasis",
+    imagen: "/servicios/chasis-grafitado-real.jpg",
     descripcion:
       "Levantamos el vehículo en elevador, lavamos los bajos con hidrolavadora y aplicamos una ducha química alcalina que retira barro, grasa y aceite, y luego una ducha química ácida que retira el óxido. Se termina con un enjuague.",
   },
   "ducha-grafitada": {
+    eyebrow: "Cuidado del chasis",
+    imagen: "/servicios/ducha-grafitada-antes-despues.jpg",
     descripcion:
       "Se agrega a un Lavado de Chasis: ducha grafitada de color negro que deja el chasis protegido contra la corrosión por 6 meses, y lubricación de los bujes de goma y los soportes bajo el motor y el chasis.",
   },
   "transformador-oxido-wurth": {
+    eyebrow: "Cuidado del chasis",
+    imagen: "/servicios/transformador-oxido-wurth.jpg",
     descripcion:
       "Para vehículos con principios de óxido. Se agrega a un Lavado de Chasis: aplicamos el recubrimiento transformador de óxido Würth, que convierte el óxido superficial en una capa protectora.",
   },
   "antigravilla-bajos": {
+    eyebrow: "Cuidado del chasis",
+    imagen: "/servicios/antigravilla-bajos.jpg",
     descripcion:
       "Se agrega a un Lavado de Chasis: aplicación de antigravilla y protector de bajos, que protege el chasis de los golpes de piedras y de la corrosión.",
   },

@@ -14,7 +14,7 @@ import { PIXEL_ID } from "@/lib/metaPixelId";
 const GRAPH = "https://graph.facebook.com/v21.0";
 
 export type EventoMeta = {
-  nombre: "Purchase" | "InitiateCheckout" | "Lead";
+  nombre: "Purchase" | "InitiateCheckout" | "Lead" | "Schedule";
   eventId: string;
   url: string;
   ip: string;
