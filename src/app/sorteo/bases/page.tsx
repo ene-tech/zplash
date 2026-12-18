@@ -1,0 +1,122 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import ClienteHeader from "@/components/cliente/ClienteHeader";
+import { fmtCLP } from "@/lib/helpers";
+import {
+  SORTEO_CIERRE_TEXTO,
+  SORTEO_CUPON_DIAS,
+  SORTEO_CUPON_VALOR,
+  SORTEO_DIAS_CANJE_TEXTO,
+  SORTEO_FECHA_TEXTO,
+  SORTEO_GANADORES,
+  SORTEO_LAVADOS_POR_GANADOR,
+  SORTEO_PREMIO,
+  SORTEO_PREMIO_VALIDO_HASTA_TEXTO,
+} from "@/lib/sorteo/config";
+
+// Bases del sorteo. Las exige la ley del consumidor para una promoción y la
+// política de promociones de Meta (el aviso de que Meta no participa).
+export const metadata: Metadata = { title: `Bases del sorteo de ${SORTEO_PREMIO} | ZPlash` };
+
+const CORREO = "contacto@zplash.cl";
+
+export default function BasesSorteoPage() {
+  const premio =
+    SORTEO_LAVADOS_POR_GANADOR === 1
+      ? `${SORTEO_GANADORES} ganadores, cada uno con 1 Lavado Full Túnel`
+      : `${SORTEO_GANADORES} ganadores, cada uno con ${SORTEO_LAVADOS_POR_GANADOR} Lavados Full Túnel`;
+
+  const secciones: { titulo: string; puntos: React.ReactNode[] }[] = [
+    {
+      titulo: "1. Organizador",
+      puntos: [
+        "Servicio e Inversiones Las Águilas SpA, RUT 76.969.928-7, que opera ZPlash Car Wash en Prieto Norte 71, Temuco, Chile (\"ZPlash\").",
+      ],
+    },
+    {
+      titulo: "2. Vigencia",
+      puntos: [`Las inscripciones están abiertas desde la publicación de estas bases hasta el ${SORTEO_CIERRE_TEXTO} (hora de Chile). El sorteo se realiza el ${SORTEO_FECHA_TEXTO}.`],
+    },
+    {
+      titulo: "3. Quiénes pueden participar",
+      puntos: [
+        "Personas naturales mayores de 18 años con domicilio en Chile.",
+        "No pueden participar los trabajadores de ZPlash ni sus familiares directos.",
+        "La participación es gratuita y no exige ninguna compra.",
+      ],
+    },
+    {
+      titulo: "4. Cómo participar",
+      puntos: [
+        <>
+          Inscribirse en <Link href="/sorteo">zplash.cl/sorteo</Link> con nombre, correo, celular y la patente de un vehículo, y confirmar el correo con el
+          código de 6 dígitos que se envía a ese correo.
+        </>,
+        "Una participación por patente y una por correo. Cada inscripción recibe un número de participación.",
+        "Las inscripciones con datos falsos, de terceros sin su consentimiento o hechas con medios automatizados quedan fuera del sorteo.",
+      ],
+    },
+    {
+      titulo: "5. Premio",
+      puntos: [
+        `${SORTEO_PREMIO} en total: ${premio}.`,
+        `El premio queda cargado a la patente inscrita y se usa en el local de ZPlash ${SORTEO_DIAS_CANJE_TEXTO}, hasta el ${SORTEO_PREMIO_VALIDO_HASTA_TEXTO} (incluido). Es personal, intransferible a otra patente y no se puede cambiar por dinero ni por otro servicio.`,
+      ],
+    },
+    {
+      titulo: "6. Sorteo y aviso a los ganadores",
+      puntos: [
+        "Los ganadores se eligen al azar entre todas las inscripciones válidas, con un sistema computacional que no permite intervención manual.",
+        "Se avisa a cada ganador por correo y por teléfono a los datos inscritos. Si un ganador no responde dentro de 7 días o no cumple estas bases, su premio se entrega a un suplente sorteado de la misma forma.",
+        "ZPlash puede publicar el resultado mostrando solo parte de la patente y el nombre de pila de los ganadores.",
+      ],
+    },
+    {
+      titulo: "7. Descuento de bienvenida",
+      puntos: [
+        `Las patentes que nunca han venido a ZPlash (sin visitas, compras, plan ni tarjeta inscrita) reciben al inscribirse ${fmtCLP(SORTEO_CUPON_VALOR)} de descuento para su primer Lavado Full Túnel, guardados en la patente, válidos por ${SORTEO_CUPON_DIAS} días desde la inscripción. Es independiente del resultado del sorteo.`,
+      ],
+    },
+    {
+      titulo: "8. Datos personales",
+      puntos: [
+        <>
+          Los datos inscritos se usan para el sorteo, para avisar a los ganadores, para mantener al día la ficha de cliente de la patente y para enviar
+          novedades y promociones de ZPlash por correo y SMS. Puedes pedir que no te enviemos promociones o que borremos tus datos escribiendo a{" "}
+          <a href={`mailto:${CORREO}`}>{CORREO}</a>. Más detalle en la <Link href="/privacidad">política de privacidad</Link>.
+        </>,
+        "Si la patente ya tiene ficha en ZPlash con un correo registrado, el código se envía a ese correo y solo entonces se actualizan el nombre y el celular; el correo registrado no se cambia desde el sorteo.",
+        "Si la ficha no tiene un correo válido y no registra plan, compras ni tarjeta inscrita, se actualiza con el nombre, celular y correo confirmado en la inscripción. Si registra alguno de ellos, la patente participa y la ficha no se modifica.",
+      ],
+    },
+    {
+      titulo: "9. Meta",
+      puntos: ["Esta promoción no está patrocinada, avalada, administrada ni asociada de ninguna manera a Meta, Facebook ni Instagram."],
+    },
+    {
+      titulo: "10. Aceptación",
+      puntos: [
+        "Inscribirse implica aceptar estas bases. ZPlash puede corregirlas por causa justificada, avisándolo en esta misma página, sin afectar a quienes ya están inscritos.",
+      ],
+    },
+  ];
+
+  return (
+    <div id="app">
+      <ClienteHeader titulo="Bases del sorteo" volverHref="/sorteo" />
+      <div className="content" style={{ maxWidth: 760 }}>
+        <h2 className="section-title">Bases del sorteo de {SORTEO_PREMIO}</h2>
+        {secciones.map((s) => (
+          <div className="card" key={s.titulo} style={{ marginBottom: 18 }}>
+            <h3>{s.titulo}</h3>
+            <ul className="faq-answer-list">
+              {s.puntos.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

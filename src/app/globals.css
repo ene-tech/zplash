@@ -737,6 +737,47 @@ h4,
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+/* /sorteo: misma columna que el link SMS, con foto arriba. */
+.sorteo h2 {
+  font-size: 30px;
+  line-height: 1.1;
+}
+.sorteo .card {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+}
+.sorteo-foto {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.sorteo-foto img {
+  object-fit: cover;
+}
+.sorteo-puntos {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+}
+.sorteo-acepto {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  cursor: pointer;
+}
+.sorteo-acepto input {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
 /* El mismo look en el campo donde el cliente escribe su patente. */
 .plate-input.patente-cl-input {
   background: #f7f7f2;

@@ -176,7 +176,7 @@ type Db = Pick<ReturnType<typeof getDb>, "select">;
  * escribirle datos, porque el correo abre Mi Cuenta con su historial, su plan
  * y su tarjeta. A esas fichas se les da el cupón sin tocarlas; los datos malos
  * los corrige el mesón o el propio cliente en "Mis datos". */
-async function fichaConDueno(db: Db, ficha: { id: string; patente?: string | null; vencimiento?: string | null }): Promise<boolean> {
+export async function fichaConDueno(db: Db, ficha: { id: string; patente?: string | null; vencimiento?: string | null }): Promise<boolean> {
   if (sigueVigenteHoy(ficha.vencimiento)) return true;
   const [venta] = await db.select({ id: ventas.id }).from(ventas).where(eq(ventas.clienteId, ficha.id)).limit(1);
   if (venta) return true;

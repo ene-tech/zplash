@@ -1,0 +1,150 @@
+// Sorteo de la web (zplash.cl/sorteo, ver src/lib/sorteo). Tres usos:
+//
+//   npx tsx --conditions=react-server --env-file=.env.local scripts/sorteo.mts
+//     Medición (solo lectura): inscritos por día, fichas nuevas/actualizadas,
+//     descuentos de primera vez emitidos y usados, y ventas de las fichas nuevas.
+//
+//   ... scripts/sorteo.mts --sortear
+//     Simulacro del sorteo: muestra a quiénes elegiría. No escribe nada (y cada
+//     corrida elige distinto: el resultado que vale es el de --confirmar).
+//
+//   ... scripts/sorteo.mts --sortear --confirmar
+//     El sorteo de verdad, una sola vez: elige SORTEO_GANADORES al azar
+//     (crypto, sin intervención) entre los inscritos que no han ganado, marca
+//     ganador_en y carga a cada patente SORTEO_LAVADOS_POR_GANADOR tickets
+//     "vale" que solo esa patente puede canjear, válidos hasta
+//     SORTEO_PREMIO_VALIDO_HASTA. Guarda la lista en scripts/sorteo-<id>-ganadores.json
+//     para avisarles.
+//
+//   ... scripts/sorteo.mts --anular NUMERO [--confirmar]
+//     Ganador que no respondió en 7 días (ver bases): vence al tiro sus
+//     tickets sin usar (fecha_caducidad = ahora; anulado_en no existe en
+//     producción) y, como sigue con ganador_en, queda fuera de los suplentes. Después,
+//     el suplente: --sortear --cantidad 1 --confirmar.
+import crypto from "node:crypto";
+import { writeFileSync } from "node:fs";
+import postgres from "postgres";
+import { generarCodigoCupon } from "@/lib/helpers/cupones";
+import {
+  SORTEO_CUPON_LOTE,
+  SORTEO_DIAS_CANJE,
+  SORTEO_GANADORES,
+  SORTEO_ID,
+  SORTEO_LAVADOS_POR_GANADOR,
+  SORTEO_PREMIO_VALIDO_HASTA,
+} from "@/lib/sorteo/config";
+
+const LOTE_PREMIO = `Sorteo ${SORTEO_ID} - Premio`;
+const args = process.argv.slice(2);
+const sortear = args.includes("--sortear");
+const confirmar = args.includes("--confirmar");
+const iCantidad = args.indexOf("--cantidad");
+const cantidad = iCantidad >= 0 ? Number(args[iCantidad + 1]) : SORTEO_GANADORES;
+
+const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 });
+
+type Participante = { id: string; numero: number; patente: string; nombre: string; email: string; telefono: string; cliente_id: string | null };
+
+/** Fisher-Yates con crypto.randomInt: cada inscrito tiene la misma probabilidad. */
+function elegir<T>(lista: T[], n: number): T[] {
+  const a = [...lista];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, n);
+}
+
+try {
+  const iAnular = args.indexOf("--anular");
+  if (iAnular >= 0) {
+    const numero = Number(args[iAnular + 1]);
+    const [p] = await sql<{ id: string; patente: string; ganador_en: Date | null }[]>`
+      select id, patente, ganador_en from sorteo_participantes where sorteo = ${SORTEO_ID} and numero = ${numero}`;
+    if (!p) throw new Error(`No hay participante N° ${args[iAnular + 1]} en ${SORTEO_ID}`);
+    if (!p.ganador_en) throw new Error(`N° ${numero} (${p.patente}) no es ganador`);
+    const tickets = await sql`
+      select codigo, usado from cupones where id like ${`sorteo-${SORTEO_ID}-${p.id}-%`}`;
+    console.table(tickets);
+    if (tickets.some((t) => t.usado)) console.log("Ojo: algún ticket ya se usó; ese no se puede anular.");
+    if (!confirmar) throw new Error("simulacro: no se anuló nada. Agregar --confirmar");
+    const anulados = await sql`
+      update cupones set fecha_caducidad = now()
+      where id like ${`sorteo-${SORTEO_ID}-${p.id}-%`} and usado = false and fecha_caducidad > now() returning codigo`;
+    console.log(`${anulados.length} ticket(s) de ${p.patente} anulados. Sortea el suplente con --sortear --cantidad 1 --confirmar`);
+    process.exit(0);
+  }
+
+  if (!sortear) {
+    const porDia = await sql`
+      select (creado_en at time zone 'America/Santiago')::date dia, count(*)::int inscritos,
+        count(*) filter (where ficha = 'nueva')::int nuevas,
+        count(*) filter (where ficha in ('dueno', 'actualizar'))::int actualizadas,
+        count(*) filter (where ficha = 'sin_cambios')::int sin_cambios
+      from sorteo_participantes where sorteo = ${SORTEO_ID} group by 1 order by 1`;
+    console.table(porDia);
+    const [cupones] = await sql`
+      select count(*)::int emitidos, count(*) filter (where usado)::int usados
+      from cupones where nombre_lote = ${SORTEO_CUPON_LOTE}`;
+    console.log("Descuentos de primera vez:", cupones);
+    const [ventas] = await sql`
+      select count(distinct p.cliente_id)::int compradores, coalesce(sum(coalesce(v.monto_cobrado, v.precio)), 0)::int monto
+      from sorteo_participantes p join ventas v on v.cliente_id = p.cliente_id and v.fecha >= p.creado_en
+      where p.sorteo = ${SORTEO_ID} and p.ficha = 'nueva'`;
+    console.log("Fichas nuevas que ya compraron (ventas desde la inscripción):", ventas);
+    process.exit(0);
+  }
+
+  if (!Number.isInteger(cantidad) || cantidad < 1) throw new Error("--cantidad tiene que ser un entero positivo");
+  // Sin non grato: no pueden recibir premios.
+  const candidatos = await sql<Participante[]>`
+    select p.id, p.numero, p.patente, p.nombre, p.email, p.telefono, p.cliente_id
+    from sorteo_participantes p left join clientes c on c.id = p.cliente_id
+    where p.sorteo = ${SORTEO_ID} and p.ganador_en is null and coalesce(c.non_grato, false) = false
+    order by p.numero`;
+  console.log(`${candidatos.length} inscritos en el bolillero; se eligen ${cantidad}.`);
+  const ganadores = elegir(candidatos, cantidad);
+  console.table(ganadores.map((g) => ({ numero: g.numero, patente: g.patente, nombre: g.nombre, telefono: g.telefono, email: g.email })));
+  if (!confirmar) throw new Error("simulacro: no se escribió nada. Agregar --confirmar para el sorteo de verdad");
+
+  const usados = new Set((await sql<{ codigo: string }[]>`select codigo from cupones`).map((r) => r.codigo));
+  const ahora = new Date();
+  const salida: (Participante & { tickets: string[] })[] = [];
+  await sql.begin(async (tx) => {
+    for (const g of ganadores) {
+      const [marcado] = await tx`update sorteo_participantes set ganador_en = ${ahora} where id = ${g.id} and ganador_en is null returning id`;
+      if (!marcado) throw new Error(`${g.patente} ya estaba marcado como ganador: alguien corrió el sorteo en paralelo`);
+      const tickets: string[] = [];
+      for (let i = 0; i < SORTEO_LAVADOS_POR_GANADOR; i++) {
+        const codigo = generarCodigoCupon(usados);
+        usados.add(codigo);
+        tickets.push(codigo);
+        await tx`insert into cupones ${tx({
+          id: `sorteo-${SORTEO_ID}-${g.id}-${i + 1}`,
+          codigo,
+          nombre_lote: LOTE_PREMIO,
+          valor: 0,
+          numero_lote: i + 1,
+          total_lote: SORTEO_LAVADOS_POR_GANADOR,
+          fecha_caducidad: new Date(SORTEO_PREMIO_VALIDO_HASTA),
+          usado: false,
+          creado_en: ahora,
+          creado_por: "sorteo",
+          tipo: "vale",
+          patente_asignada: g.patente,
+          // Intransferible: solo la patente ganadora lo canjea (ver bases).
+          patentes_autorizadas: tx.json([g.patente]),
+          // Solo de lunes a jueves (ver bases).
+          dias_semana: tx.json(SORTEO_DIAS_CANJE),
+          email: g.email,
+        })}`;
+      }
+      salida.push({ ...g, tickets });
+    }
+  });
+  const archivo = `scripts/sorteo-${SORTEO_ID}-ganadores-${ahora.toISOString().slice(0, 19).replace(/:/g, "")}.json`;
+  writeFileSync(archivo, JSON.stringify({ sorteadoEn: ahora.toISOString(), ganadores: salida }, null, 2));
+  console.log(`${salida.length} ganadores marcados y premios cargados (lote "${LOTE_PREMIO}"). Lista en ${archivo}`);
+} finally {
+  await sql.end();
+}

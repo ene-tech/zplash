@@ -107,7 +107,7 @@ export function detenerPixelMeta(): void {
 /** Copia del evento al servidor (/api/meta/evento → Conversions API). Con
  * sendBeacon porque sale justo antes de irse a Transbank y un fetch normal se
  * cancelaría con la navegación. Mismo eventId que el pixel: Meta los junta. */
-function copiaServidor(evento: "Purchase" | "InitiateCheckout", eventId: string): void {
+function copiaServidor(evento: "Purchase" | "InitiateCheckout" | "Lead", eventId: string): void {
   try {
     const cuerpo = JSON.stringify({ evento, eventId, url: urlLimpia() });
     const blob = new Blob([cuerpo], { type: "application/json" });
@@ -144,4 +144,17 @@ export function trackInicioPagoMeta(): void {
     console.error("No se pudo registrar el inicio de pago en el pixel de Meta", error);
   }
   copiaServidor("InitiateCheckout", eventId);
+}
+
+/** Se inscribió en el sorteo (/sorteo). `eventId` = id de la inscripción: el
+ * servidor solo lo manda si existe y es de las últimas 24 h. Con este evento
+ * Meta arma el público de quienes abrieron /sorteo y no terminaron. */
+export function trackRegistroMeta(participanteId: string): void {
+  if (!consentido) return;
+  try {
+    if (window.fbq && !urlConDatos()) window.fbq("track", "Lead", {}, { eventID: participanteId });
+  } catch (error) {
+    console.error("No se pudo registrar la inscripción en el pixel de Meta", error);
+  }
+  copiaServidor("Lead", participanteId);
 }
