@@ -45,7 +45,9 @@ import {
 //
 //  - Patente y correo que no son de ningún cliente → se crea la ficha con los
 //    datos escritos y participa ("nueva").
-//  - La patente, o si no el correo, ya es de un cliente → se le dice que ya es
+//  - La patente, o si no el correo, ya es de un cliente → solo sigue si el
+//    correo o el celular escritos son los de la ficha; si no, se le pide
+//    inscribirse con los datos registrados. Si coinciden, se le dice que ya es
 //    cliente. Si su ficha tiene nombre, correo y celular buenos, participa con
 //    ESOS datos (no los escritos) y se le confirma a su correo ("cliente").
 //    Si le falta alguno, no participa todavía: se le avisa por el medio que
@@ -111,6 +113,12 @@ async function buscarFicha(db: Db, patente: string, email: string): Promise<Clie
     .orderBy(desc(clientes.visitas))
     .limit(1);
   return porEmail ? clienteFromRow(porEmail) : null;
+}
+
+function coincideConFicha(ficha: Cliente, email: string, telefono: string): boolean {
+  if ((ficha.email || "").trim().toLowerCase() === email) return true;
+  const celular = telefonoE164(ficha.telefono);
+  return !!celular && celular === telefonoE164(telefono);
 }
 
 function datosFaltantes(ficha: Cliente): Dato[] {
@@ -205,6 +213,17 @@ export async function inscribirEnSorteo(entrada: EntradaSorteo): Promise<Resulta
     if (repetido === "patente") return { estado: "error", error: "Esta patente ya está participando en el sorteo. ¡Mucha suerte!" };
     if (repetido === "correo") return { estado: "error", error: "Este correo ya está participando con otra patente. Es una participación por persona." };
     return inscribir({ nombre, email, telefono, patente }, null);
+  }
+
+  // Solo quien escribe el correo o el celular de la ficha la inscribe (y
+  // recibe el aviso de datos faltantes): si no, cualquiera que sepa una
+  // patente inscribe al dueño sin que lo sepa o le manda mensajes.
+  if (!coincideConFicha(ficha, email, telefono)) {
+    return {
+      estado: "error",
+      error:
+        "Esta patente ya está registrada en ZPlash con otros datos de contacto. Para participar, inscríbela con el correo o el celular que tiene registrados, o actualízalos en el local.",
+    };
   }
 
   const faltan = datosFaltantes(ficha);

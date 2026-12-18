@@ -60,6 +60,7 @@ export default function BasesSorteoPage() {
       puntos: [
         `${SORTEO_PREMIO} en total: ${premio}.`,
         `El premio queda cargado a la patente inscrita y se usa en el local de ZPlash ${SORTEO_DIAS_CANJE_TEXTO}, hasta el ${SORTEO_PREMIO_VALIDO_HASTA_TEXTO} (incluido). Es personal, intransferible a otra patente y no se puede cambiar por dinero ni por otro servicio.`,
+        "El premio es para la patente inscrita y solo vale si esa patente es del participante o de un vehículo que usa con autorización de su dueño. Si gana una patente inscrita por otra persona, el premio no vale y se sortea un suplente.",
       ],
     },
     {
@@ -84,7 +85,7 @@ export default function BasesSorteoPage() {
           novedades y promociones de ZPlash por correo y SMS. Puedes pedir que no te enviemos promociones o que borremos tus datos escribiendo a{" "}
           <a href={`mailto:${CORREO}`}>{CORREO}</a>. Más detalle en la <Link href="/privacidad">política de privacidad</Link>.
         </>,
-        "Si la patente o el correo ya tienen ficha de cliente en ZPlash, la inscripción no modifica esa ficha: participa con el nombre, correo y celular registrados en ella. Si a la ficha le falta alguno de esos datos, se avisa por el medio de contacto registrado para completarlo en Mi Cuenta (zplash.cl/cliente) o en el local, y la patente participa cuando se inscribe con los datos completos.",
+        "Si la patente o el correo ya tienen ficha de cliente en ZPlash, la inscripción no modifica esa ficha: solo se acepta si el correo o el celular inscritos coinciden con los registrados en ella, y participa con el nombre, correo y celular registrados. Si a la ficha le falta alguno de esos datos, se avisa por el medio de contacto registrado para completarlo en Mi Cuenta (zplash.cl/cliente) o en el local, y la patente participa cuando se inscribe con los datos completos.",
       ],
     },
     {

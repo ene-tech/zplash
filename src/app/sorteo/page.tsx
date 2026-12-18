@@ -48,7 +48,7 @@ export default function SorteoPage() {
       a: [
         "Deja tu nombre, correo, celular y patente en el formulario de esta página.",
         "Listo: con eso ya estás participando y te llega tu número de participación al correo.",
-        "Si la patente o el correo ya están registrados en ZPlash, participas con los datos que tienes registrados. Si a tu ficha le falta algún dato, te avisamos para que lo completes en Mi Cuenta.",
+        "Si la patente o el correo ya están registrados en ZPlash, inscríbete con el correo o el celular que tienes registrados: participas con esos datos. Si a tu ficha le falta algún dato, te avisamos para que lo completes en Mi Cuenta.",
       ],
     },
     {
