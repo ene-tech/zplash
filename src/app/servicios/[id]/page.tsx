@@ -52,6 +52,7 @@ export default async function ServicioLandingPage({
           vehiculoInicial={vehiculoInicial}
           bajada={contenido.bajada ?? contenido.descripcion}
           puntos={contenido.puntos ?? [contenido.descripcion]}
+          regalo={contenido.regalo}
           fondo={contenido.fondo ?? { alto: imagen, ancho: imagen }}
         />
       </div>

@@ -1,0 +1,117 @@
+/* Siempre oscuro, en la web clara y en la app: por eso los colores van fijos. */
+.calendario {
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto 14px;
+  padding: 14px 12px;
+  border: 1px solid #262626;
+  border-radius: 18px;
+  background: #0a0a0a;
+  color: #fafafa;
+}
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.cabecera p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.mes {
+  text-transform: capitalize;
+}
+.raya {
+  width: 1px;
+  height: 14px;
+  background: #525252;
+}
+.cabecera button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #d4d4d4;
+  cursor: pointer;
+}
+.cabecera button:disabled {
+  color: #404040;
+  cursor: default;
+}
+.cabecera svg {
+  width: 18px;
+  height: 18px;
+}
+
+.grilla {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+  text-align: center;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+.semana {
+  padding: 6px 0 8px;
+  color: #a3a3a3;
+  font-size: 12px;
+}
+.otroMes,
+.dia {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 40px;
+}
+.otroMes {
+  color: #404040;
+}
+.dia {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dia span {
+  display: grid;
+  place-items: center;
+  width: min(34px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.dia:disabled {
+  color: #6b6b6b;
+  font-weight: 400;
+  cursor: default;
+}
+.dia[aria-pressed="true"] span {
+  background: #e5e5e5;
+  color: #171717;
+}
+/* Solo con mouse: en el celular el hover queda pegado y parece elegido. */
+@media (hover: hover) {
+  .dia:not(:disabled):not([aria-pressed="true"]):hover span,
+  .cabecera button:not(:disabled):hover {
+    background: #262626;
+  }
+}
+.dia:focus-visible {
+  outline: none;
+}
+.dia:focus-visible span,
+.cabecera button:focus-visible {
+  outline: 2px solid #ffc72c;
+  outline-offset: 2px;
+}

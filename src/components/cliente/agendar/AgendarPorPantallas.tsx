@@ -1,15 +1,15 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Gift } from "lucide-react";
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtCLP, ivaDeBruto, netoDeBruto } from "@/lib/helpers";
 import { textoDuracion } from "@/lib/agendaWeb";
 import { NO_ESTA, type VehiculoElegido } from "@/lib/vehiculos";
 import { TAMANO_DESCRIPCION, type TamanoVehiculo } from "@/types";
 import SelectorVehiculo from "@/components/cliente/SelectorVehiculo";
-import { DatosReserva, DetalleReservada, ElegirDiaHora, ErrorAgenda } from "./partes";
+import { DatosReserva, ElegirDiaHora, ErrorAgenda, fechaLarga, NotaReservada } from "./partes";
 import { useAgendarServicio } from "./useAgendarServicio";
 import css from "./AgendarPorPantallas.module.css";
 
@@ -21,6 +21,27 @@ const Puntos = ({ lista }: { lista: string[] }) => (
       <li key={p}>{p}</li>
     ))}
   </ul>
+);
+
+const Fila = ({ nombre, children }: { nombre: string; children: ReactNode }) => (
+  <div>
+    <dt>{nombre}</dt>
+    <dd>{children}</dd>
+  </div>
+);
+
+const Montos = ({ total }: { total: number }) => (
+  <>
+    <div className={css.corte}>
+      <dt>Neto</dt>
+      <dd>{fmtCLP(netoDeBruto(total))}</dd>
+    </div>
+    <Fila nombre="IVA (19%)">{fmtCLP(ivaDeBruto(total))}</Fila>
+    <div className={css.total}>
+      <dt>Total</dt>
+      <dd>{fmtCLP(total)}</dd>
+    </div>
+  </>
 );
 
 const PASOS = ["Tu auto", "Servicio", "Hora y datos"];
@@ -50,6 +71,7 @@ export default function AgendarPorPantallas({
   vehiculoInicial,
   bajada,
   puntos,
+  regalo,
   fondo,
 }: {
   servicio: Servicio;
@@ -61,6 +83,8 @@ export default function AgendarPorPantallas({
   bajada: string;
   /** Qué incluye el servicio, en viñetas. */
   puntos: string[];
+  /** Lo que se lleva gratis: se anuncia sobre el resumen final. */
+  regalo?: { titulo: string; detalle: string };
   fondo: { alto: string; ancho: string; pie?: string };
 }) {
   const [vehiculo, setVehiculo] = useState(vehiculoInicial);
@@ -167,56 +191,40 @@ export default function AgendarPorPantallas({
                 <div className={`${css.opcion} ${css.elegida}`}>
                   <Check className={css.incluido} aria-hidden />
                   <div>
-                    <p className={css.monto}>{fmtCLP(precioBase)}</p>
                     <p className={css.opcionNombre}>{servicio.nombre}</p>
                     <Puntos lista={puntos} />
+                    <p className={css.monto}>{fmtCLP(precioBase)}</p>
                   </div>
                 </div>
                 {adicional && (
                   <label className={`${css.opcion} ${css.sumable} ${conAdicional ? css.elegida : ""}`}>
                     <input type="checkbox" checked={conAdicional} onChange={(e) => setConAdicional(e.target.checked)} />
                     <div>
-                      <p className={css.monto}>+ {fmtCLP(precioDe(adicional))}</p>
                       <p className={css.opcionNombre}>Agregar {adicional.nombre}</p>
-                      <Puntos lista={adicional.puntos} />
-                      {adicional.producto && <p className={css.producto}>Aplicamos {adicional.producto.nombre}</p>}
+                      <div className={css.conEnvase}>
+                        <div>
+                          <Puntos lista={adicional.puntos} />
+                          {adicional.producto && <p className={css.producto}>Aplicamos {adicional.producto.nombre}</p>}
+                        </div>
+                        {adicional.producto && (
+                          <Image src={adicional.producto.foto} alt="" width={290} height={606} sizes="72px" className={css.envase} />
+                        )}
+                      </div>
+                      <p className={css.monto}>+ {fmtCLP(precioDe(adicional))}</p>
                     </div>
-                    {adicional.producto && (
-                      <Image src={adicional.producto.foto} alt="" width={290} height={606} sizes="72px" className={css.envase} />
-                    )}
                   </label>
                 )}
               </div>
 
               <h2 className={css.pregunta}>Resumen</h2>
               <dl className={css.resumen} aria-live="polite">
-                <div>
-                  <dt>Tu auto</dt>
-                  <dd>{nombreAuto}</dd>
-                </div>
-                <div>
-                  <dt>Servicio</dt>
-                  <dd>{nombreElegido}</dd>
-                </div>
+                <Fila nombre="Tu auto">{nombreAuto}</Fila>
+                <Fila nombre="Servicio">{nombreElegido}</Fila>
+                {/* Mientras carga, la agenda que hay es la de la opción anterior. */}
                 {(a.agenda || a.cargando) && (
-                  <div>
-                    <dt>Duración</dt>
-                    {/* Mientras carga, la agenda que hay es la de la opción anterior. */}
-                    <dd>{a.cargando || !a.agenda ? "Calculando…" : `${textoDuracion(a.agenda.duracion)} aprox.`}</dd>
-                  </div>
+                  <Fila nombre="Duración">{a.cargando || !a.agenda ? "Calculando…" : `${textoDuracion(a.agenda.duracion)} aprox.`}</Fila>
                 )}
-                <div className={css.corte}>
-                  <dt>Neto</dt>
-                  <dd>{fmtCLP(netoDeBruto(total))}</dd>
-                </div>
-                <div>
-                  <dt>IVA (19%)</dt>
-                  <dd>{fmtCLP(ivaDeBruto(total))}</dd>
-                </div>
-                <div className={css.total}>
-                  <dt>Total</dt>
-                  <dd>{fmtCLP(total)}</dd>
-                </div>
+                <Montos total={total} />
               </dl>
               <button type="button" className={`btn ${css.avanzar}`} onClick={() => irA(3)}>
                 Elegir hora
@@ -243,7 +251,28 @@ export default function AgendarPorPantallas({
 
           {a.reservada && (
             <>
-              <DetalleReservada reservada={a.reservada} />
+              {regalo && (
+                <div className={css.regalo}>
+                  <Gift aria-hidden />
+                  <div>
+                    <p className={css.regaloTitulo}>{regalo.titulo}</p>
+                    <p className={css.regaloDetalle}>{regalo.detalle}</p>
+                  </div>
+                </div>
+              )}
+              <h2 className={css.pregunta}>Resumen</h2>
+              <dl className={css.resumen}>
+                <Fila nombre="Día">{fechaLarga(a.reservada.fecha)}</Fila>
+                <Fila nombre="Hora">
+                  {a.reservada.hora}
+                  {a.reservada.termina && ` (listo cerca de las ${a.reservada.termina})`}
+                </Fila>
+                <Fila nombre="Dirección">Prieto Norte 71, Temuco</Fila>
+                <Fila nombre="Tu auto">{nombreAuto}</Fila>
+                <Fila nombre="Servicio">{a.reservada.servicio}</Fila>
+                <Montos total={a.reservada.precio} />
+              </dl>
+              <NotaReservada reservada={a.reservada} />
               <Link href="/" className={`btn ${css.avanzar}`}>
                 Volver al inicio
               </Link>

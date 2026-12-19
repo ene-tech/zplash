@@ -6,13 +6,11 @@ import { textoDuracion } from "@/lib/agendaWeb";
 import { minutosDesdeMedianoche } from "@/lib/agenda";
 import { CampoCelular } from "@/components/cliente/pagarForm/CampoCelular";
 import BloqueDelDia from "@/components/cliente/BloqueDelDia";
+import CalendarioDias from "./CalendarioDias";
 import IngresoCliente from "./IngresoCliente";
 import type { AgendaServicio } from "./useAgendarServicio";
 
-const etiquetaDia = (fecha: string) =>
-  new Date(`${fecha}T12:00:00Z`).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-
-const fechaLarga = (fecha: string) => {
+export const fechaLarga = (fecha: string) => {
   const s = new Date(`${fecha}T12:00:00Z`).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
@@ -44,21 +42,7 @@ export function ElegirDiaHora({ a, servicio }: { a: AgendaServicio; servicio: st
   }
   return (
     <>
-      {/* width 0 + minWidth 100%: la fila se desliza sin ensanchar la columna. */}
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 6, width: 0, minWidth: "100%" }}>
-        {agenda.dias.map((d) => (
-          <button
-            key={d.fecha}
-            type="button"
-            aria-pressed={a.fecha === d.fecha}
-            className={`service-btn ${a.fecha === d.fecha ? "selected" : ""}`}
-            style={{ flex: "0 0 auto", padding: "10px 14px", textAlign: "center", textTransform: "capitalize" }}
-            onClick={() => a.elegirDia(d.fecha)}
-          >
-            {etiquetaDia(d.fecha)}
-          </button>
-        ))}
-      </div>
+      <CalendarioDias disponibles={agenda.dias.map((d) => d.fecha)} elegido={a.fecha} onElegir={a.elegirDia} />
       <p style={{ color: "var(--gray)", fontSize: 13.5, margin: "8px 0 0" }}>
         Nos demoramos unas <strong style={{ color: "var(--white)" }}>{textoDuracion(agenda.duracion)}</strong>. Elige a qué hora traes el auto:
       </p>
@@ -281,10 +265,17 @@ export function DetalleReservada({ reservada }: { reservada: NonNullable<AgendaS
         <br />
         Prieto Norte 71, Temuco
       </p>
-      <p style={{ color: "var(--gray)", fontSize: 13.5, marginTop: 12 }}>
-        Pagas {fmtCLP(reservada.precio)} en el local. Te mandamos un SMS con los datos y otro el día anterior. Si necesitas cambiarla o
-        cancelarla, <EnlaceWhatsapp servicio={reservada.servicio}>escríbenos por WhatsApp</EnlaceWhatsapp>.
-      </p>
+      <NotaReservada reservada={reservada} />
     </>
+  );
+}
+
+/** Cómo se paga, qué avisos llegan y cómo cambiar la hora. */
+export function NotaReservada({ reservada }: { reservada: NonNullable<AgendaServicio["reservada"]> }) {
+  return (
+    <p style={{ color: "var(--gray)", fontSize: 13.5, marginTop: 12 }}>
+      Pagas {fmtCLP(reservada.precio)} en el local. Te mandamos un SMS con los datos y otro el día anterior. Si necesitas cambiarla o
+      cancelarla, <EnlaceWhatsapp servicio={reservada.servicio}>escríbenos por WhatsApp</EnlaceWhatsapp>.
+    </p>
   );
 }

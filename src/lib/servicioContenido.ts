@@ -19,6 +19,8 @@ export interface ServicioContenido {
   puntos?: string[];
   /** Producto que se aplica, con su foto en public/. */
   producto?: { nombre: string; foto: string };
+  /** Lo que se lleva gratis al agendar: anuncio sobre el resumen final (AgendarPorPantallas). */
+  regalo?: { titulo: string; detalle: string };
 }
 
 export const IMAGEN_SERVICIO_GENERICA = "/fondo-producto.jpg";
@@ -56,6 +58,11 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
       pie: "Foto: chasis con Ducha Grafitada, imagen referencial.",
     },
     puntos: ["Limpieza de grasas y aceites", "Limpieza de residuos férricos y óxidos"],
+    // El mesón lo da como pasada por el túnel de la cita del día (IDS_SERVICIOS_TUNEL_LIBRE).
+    regalo: {
+      titulo: "Tienes 1 lavado gratis con tu lavado de chasis",
+      detalle: "Es un Lavado Full Túnel y lo usas el día de tu hora, antes de retirar el auto.",
+    },
     descripcion:
       "Levantamos el vehículo en elevador, lavamos los bajos con hidrolavadora y aplicamos una ducha química alcalina que retira barro, grasa y aceite, y luego una ducha química ácida que retira el óxido. Se termina con un enjuague.",
   },
