@@ -142,9 +142,12 @@ export function visitasPeriodoPlan(
   ahora: Date = ahoraEnSantiago()
 ): number {
   const { inicio, fin } = periodoPlan(cliente, ahora);
-  // La pasada de garantía (repaso gratis del lavado anterior) no consume una
-  // pasada del plan.
-  return ingresos.filter((i) => i.clienteId === cliente.id && !i.esGarantia && new Date(i.fecha) >= inicio && new Date(i.fecha) < fin).length;
+  // Ni la garantía (repaso gratis del lavado anterior) ni el lavado que entró
+  // con un ticket consumen una pasada del plan: el ticket se pagó aparte o es
+  // un regalo (ver @/lib/helpers/fidelidad).
+  return ingresos.filter(
+    (i) => i.clienteId === cliente.id && !i.esGarantia && !i.viaCupon && new Date(i.fecha) >= inicio && new Date(i.fecha) < fin
+  ).length;
 }
 
 /**

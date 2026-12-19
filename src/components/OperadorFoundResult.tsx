@@ -13,9 +13,11 @@ import {
   planVigente,
   pasesIncluidos,
   plateEstadoCls,
+  DIAS_VENTANA_NIVEL,
 } from "@/lib/helpers";
 import type { Cliente, Ingreso } from "@/types";
 import { DetailList, DetailRow } from "@/components/DetailList";
+import NivelBadge from "@/components/NivelBadge";
 import { useOperadorFoundResult } from "@/components/operador/useOperadorFoundResult";
 import OperadorFoundOfertas from "@/components/operador/OperadorFoundOfertas";
 import AvisoContactoCliente from "@/components/operador/AvisoContactoCliente";
@@ -192,6 +194,18 @@ export default function OperadorFoundResult({
             c.vencimiento && <DetailRow label="Su plan venció el" value={fmtVencimiento(c.vencimiento)} />
           )}
           <DetailRow label="Visitas totales" value={c.visitas || 0} />
+          <DetailRow
+            label="Nivel"
+            value={
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <NivelBadge id={r.nivel.nivel.id} nombre={r.nivel.nivel.nombre} chico />
+                <span style={{ fontSize: 12, opacity: 0.75 }}>
+                  {r.nivel.pasadas === 1 ? "1 lavado" : `${r.nivel.pasadas} lavados`} en {DIAS_VENTANA_NIVEL} días{r.patentesCuenta > 1 ? ` entre sus ${r.patentesCuenta} patentes` : ""}
+                  {r.nivel.siguiente ? ` · ${r.nivel.faltaParaSubir === 1 ? "falta" : "faltan"} ${r.nivel.faltaParaSubir} para ${r.nivel.siguiente.nombre}` : ""}
+                </span>
+              </span>
+            }
+          />
           {/* Solo para planes con tope (X5): el ilimitado viejo no tiene qué contar. */}
           {r.planVigente && r.pasesQueQuedan !== null && (
             <DetailRow

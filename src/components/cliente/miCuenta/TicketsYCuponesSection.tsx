@@ -22,6 +22,31 @@ export interface CuponCuenta {
   patentesAutorizadas: string[];
   /** Solo en un Pack de Tickets web de este correo: se gestiona en PacksTicketsGestion. */
   loteId: string | null;
+  tipo: "vale" | "descuento";
+  /** El regalo de la tarjeta de fidelidad: un lavado o un producto Zuper. */
+  regaloFidelidad: boolean;
+  /** Lo canjea cualquier patente tipeando el código en el local. */
+  abierto: boolean;
+  /** Abierto, disponible y no "solo web": se puede regalar por WhatsApp. */
+  compartible: boolean;
+}
+
+/** Link de WhatsApp con el mensaje para regalar el código: wa.me sin número
+ * abre WhatsApp para que el cliente elija a quién mandárselo. */
+export function linkCompartir(c: CuponCuenta): string {
+  const regalo =
+    c.tipo === "descuento"
+      ? `${c.beneficio} en el Lavado Full Túnel de Zplash`
+      : c.regaloFidelidad
+        ?"un lavado gratis o un producto Zuper en Zplash, lo que prefieras"
+        : "un lavado gratis en Zplash";
+  const texto =
+    `¡Hola! Te regalo ${regalo} 🎁🚗\n` +
+    `Usa el código *${c.codigo}*: dilo al pagar en el local.\n` +
+    (c.patentesAutorizadas.length ? `Solo sirve para: ${c.patentesAutorizadas.join(", ")}.\n` : "") +
+    `Válido hasta el ${fmtCaducidad(c.fechaCaducidad)} (incluido).\n` +
+    `zplash.cl`;
+  return `https://wa.me/?text=${encodeURIComponent(texto)}`;
 }
 
 function estadoClase(estado: string): "ok" | "warn" | "bad" {
@@ -38,10 +63,14 @@ export function TicketsYCuponesSection({
   cupones,
   vehiculos,
   onAgregado,
+  enTarjetas = false,
 }: {
   cupones: CuponCuenta[];
   vehiculos: VehiculoSesion[];
   onAgregado: () => void;
+  /** App nativa: un ticket por tarjeta en vez de la tabla, que en el teléfono
+   * obligaba a deslizar de lado. */
+  enTarjetas?: boolean;
 }) {
   const [eliminando, setEliminando] = useState("");
   const sueltos = cupones.filter((c) => !c.loteId);
@@ -64,15 +93,70 @@ export function TicketsYCuponesSection({
     setEliminando("");
   }
 
+  const acciones = (c: CuponCuenta) => (
+    <span style={{ display: "inline-flex", gap: 8, marginLeft: enTarjetas ? 0 : 8 }}>
+      {enTarjetas && c.compartible && (
+        <a
+          href={linkCompartir(c)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn ghost"
+          style={{ marginTop: enTarjetas ? 0 : undefined, padding: "2px 8px", fontSize: 12 }}
+          aria-label={`Compartir ${c.codigo} por WhatsApp`}
+        >
+          Compartir
+        </a>
+      )}
+      {c.estado === "Caducado" && (
+        <button
+          type="button"
+          className="btn ghost"
+          style={{ marginTop: enTarjetas ? 0 : undefined, padding: "2px 8px", fontSize: 12 }}
+          onClick={() => eliminar(c.codigo)}
+          disabled={eliminando === c.codigo}
+          aria-label={`Eliminar ticket ${c.codigo}`}
+        >
+          {eliminando === c.codigo ? "..." : "Eliminar"}
+        </button>
+      )}
+    </span>
+  );
+
   return (
     <>
-      <PacksTicketsGestion cupones={cupones} vehiculos={vehiculos} onCambio={onAgregado} />
+      {/* En la app los packs van en la pestaña Tickets (GestionTicketsApp). */}
+      {!enTarjetas && <PacksTicketsGestion cupones={cupones} vehiculos={vehiculos} onCambio={onAgregado} />}
       <div style={{ marginBottom: 26 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>
           <h3 style={{ margin: 0 }}>Mis tickets y cupones</h3>
           <AgregarCupon vehiculos={vehiculos} onAgregado={onAgregado} />
         </div>
-        {sueltos.length > 0 ? (
+        {sueltos.length > 0 && enTarjetas ? (
+          <div style={{ display: "grid", gap: 10 }}>
+            {sueltos.map((c) => (
+              <article key={c.codigo} className={c.estado === "Disponible" ? "app-ticket" : "app-ticket apagado"}>
+                <div className="app-ticket-cuerpo">
+                  <strong>{c.beneficio}</strong>
+                  <span>
+                    {c.nombreLote}
+                    {c.totalLote > 1 && ` · N° ${c.numeroLote}/${c.totalLote}`}
+                  </span>
+                  <span>
+                    {c.fechaUso
+                      ? `Usado el ${new Date(c.fechaUso).toLocaleDateString("es-CL")}`
+                      : `Válido hasta el ${fmtCaducidad(c.fechaCaducidad)} (incluido)`}
+                  </span>
+                  {(c.patente || (c.abierto && c.estado === "Disponible")) && <span>{c.patente || "Cualquier patente"}</span>}
+                </div>
+                <div className="app-ticket-talon">
+                  <span className="app-ticket-codigo">{c.codigo}</span>
+                  <span className={`status-pill ${c.estado === "Disponible" ? "ok" : "warn"}`}>{c.estado}</span>
+                  {acciones(c)}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : sueltos.length > 0 ? (
           <div className="table-scroll">
             <table>
               <thead>
@@ -103,18 +187,7 @@ export function TicketsYCuponesSection({
                     </td>
                     <td>
                       <span className={`status-pill ${estadoClase(c.estado)}`}>{c.estado}</span>
-                      {c.estado === "Caducado" && (
-                        <button
-                          type="button"
-                          className="btn ghost"
-                          style={{ marginLeft: 8, padding: "2px 8px", fontSize: 12 }}
-                          onClick={() => eliminar(c.codigo)}
-                          disabled={eliminando === c.codigo}
-                          aria-label={`Eliminar ticket ${c.codigo}`}
-                        >
-                          {eliminando === c.codigo ? "..." : "Eliminar"}
-                        </button>
-                      )}
+                      {acciones(c)}
                     </td>
                     <td>{fmtCaducidad(c.fechaCaducidad)}</td>
                     <td>{c.patente || "-"}</td>

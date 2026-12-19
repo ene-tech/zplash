@@ -1,8 +1,5 @@
 "use server";
 
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { cupones } from "@/db/schema";
 import * as dataAccess from "@/lib/dataAccess";
 import {
   beneficioCupon,
@@ -29,19 +26,15 @@ export async function upsertCupones(rows: Cupon[]): Promise<boolean> {
   return dataAccess.upsertCupones(rows);
 }
 
-/** Regla de patentes vigente en la base de un ticket ([] = cualquier patente;
- * null = sin permiso o el código no existe). El dueño de un Pack de Tickets la
- * puede cambiar desde Mi Cuenta (/regla-patentes) mientras el mesón sigue con
- * la copia que cargó al abrir: el canje la consulta justo antes de validar
- * (ver conReglaVigente en @/components/operador/reglaVigente). */
-export async function reglaPatentesVigente(codigo: string): Promise<string[] | null> {
+/** El cupón como está ahora en la base (null = sin permiso o no existe). El
+ * mesón trabaja con la copia que cargó al abrir y la consulta justo antes de
+ * canjear (ver @/components/operador/reglaVigente). Con la `patente` que lo
+ * canjea, uno que quedó a medias vuelve sin usar: si no, el operador reintenta
+ * y al cliente le aparece gastado un ticket que nunca usó. */
+export async function cuponVigente(codigo: string, patente?: string): Promise<Cupon | null> {
   if (!(await tieneAlgunModulo(MODULOS_CREAN_CUPONES))) return null;
-  const [fila] = await getDb()
-    .select({ patentes: cupones.patentesAutorizadas })
-    .from(cupones)
-    .where(eq(cupones.codigo, codigo))
-    .limit(1);
-  return fila ? fila.patentes || [] : null;
+  const cupon = await dataAccess.obtenerCuponPorCodigo(codigo);
+  return cupon && patente && (await dataAccess.canjeQuedoAMedias(cupon, patente)) ? { ...cupon, usado: false } : cupon;
 }
 
 export async function deleteCupones(ids: string[]): Promise<boolean> {

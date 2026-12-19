@@ -1,4 +1,5 @@
 import Link from "next/link";
+import EnlaceInicio from "@/components/cliente/EnlaceInicio";
 
 // Botón "volver" de las páginas secundarias de la landing (fichas de
 // servicio, carrito, resultado de pago, Mi Cuenta): antes cada página
@@ -16,14 +17,26 @@ export default function VolverBoton({
   label: string;
   style?: React.CSSProperties;
 }) {
-  return (
-    <Link href={href} className="landing-back" style={style}>
+  const contenido = (
+    <>
       <span className="landing-back-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M15 5 L8 12 L15 19" />
         </svg>
       </span>
       {label}
+    </>
+  );
+  if (href === "/") {
+    return (
+      <EnlaceInicio className="landing-back" style={style}>
+        {contenido}
+      </EnlaceInicio>
+    );
+  }
+  return (
+    <Link href={href} className="landing-back" style={style}>
+      {contenido}
     </Link>
   );
 }

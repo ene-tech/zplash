@@ -1,8 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { useApp } from "@/context/AppContext";
 import { entregarPromoLavados, entregarPromoRecompra2, entregarPromoVip, entregarUpgradeDescuento, entregarUpgradePack, registrarIngreso, registrarIngresoCupon, registrarIngresoDetailing, registrarIngresoLavadoWeb } from "@/lib/logic";
-import { LAVADO_EXTRA_PLAN_TIPO, planStatus, MSG_TICKET_YA_PASO_HOY, PROMOS_LAVADOS, PROMO_RECOMPRA_2_KEY, PROMO_VIP_KEY, TICKETS_VIP_PATENTE, SOLO_TUNEL_KEY, patenteYaPasoHoy, TICKETS_UPGRADE_DESCUENTO, TICKETS_UPGRADE_PACK, precioSoloTunel, UPGRADE_DESCUENTO_KEY, UPGRADE_PACK_KEY, ZONA_ASPIRADO_KEY, precioZonaAspirado, marcarDescuentoUsado, patenteAutorizadaParaCupon, restriccionDeUso, precioPromoLavados, uid, uidVenta, ingresoConGarantia, type EstadoReingresoPlan, type IdPromoLavados } from "@/lib/helpers";
+import { LAVADO_EXTRA_PLAN_TIPO, diaCaja, normPlate, planStatus, MSG_TICKET_YA_PASO_HOY, PROMOS_LAVADOS, PROMO_RECOMPRA_2_KEY, PROMO_VIP_KEY, TICKETS_VIP_PATENTE, SOLO_TUNEL_KEY, patenteYaPasoHoy, TICKETS_UPGRADE_DESCUENTO, TICKETS_UPGRADE_PACK, precioSoloTunel, UPGRADE_DESCUENTO_KEY, UPGRADE_PACK_KEY, ZONA_ASPIRADO_KEY, precioZonaAspirado, marcarDescuentoUsado, patenteAutorizadaParaCupon, restriccionDeUso, precioPromoLavados, uid, uidVenta, ingresoConGarantia, type EstadoReingresoPlan, type IdPromoLavados } from "@/lib/helpers";
 import { upsertEmpresas } from "@/lib/serverActions";
 import { conReglaVigente } from "./reglaVigente";
 import type { AppData, Cita, Cliente, Cupon, PagoInfo, Venta } from "@/types";
@@ -25,6 +26,7 @@ export function useIngresoActions(
     // Solo el descuento de primera vez del bot (ver cuponValeEnSoloTunel).
     cuponSoloTunel: Cupon | undefined;
     precioSoloTunelFinal: number;
+    setTicketErr: (msg: string) => void;
   }
 ) {
   const { data, ui, commit, patchUi, aplicarLocal } = useApp();
@@ -68,7 +70,7 @@ export function useIngresoActions(
     }
     return ok;
   };
-  const { estadoIngreso, citaDetailingPendiente, lavadoWebPendiente, cuponDescuentoVigente, precioLavadoUnicoFinal, cuponSoloTunel, precioSoloTunelFinal } = opts;
+  const { estadoIngreso, citaDetailingPendiente, lavadoWebPendiente, cuponDescuentoVigente, precioLavadoUnicoFinal, cuponSoloTunel, precioSoloTunelFinal, setTicketErr } = opts;
 
   const hacerRegistro = async (esGarantia: boolean, cliente: Cliente) => {
     const patch = registrarIngreso(data, cliente, ui.perfilActual?.nombre, esGarantia);
@@ -478,30 +480,51 @@ export function useIngresoActions(
   // Canje sin código de un ticket que autoriza a esta patente (Promo 2
   // Lavados, Pack de Tickets con flota — ver ticketsVigentesDePatente): el
   // mismo registro que el canje por código del panel (registrarIngresoCupon).
+  const usandoTicketRef = useRef(false);
+  const pasoEnOtroEquipoRef = useRef(false);
   const usarTicket = async (cliente: Cliente, ticketEnMemoria: Cupon) => {
-    // La lista sale de la copia del mesón: el dueño del pack pudo haber sacado
-    // esta patente de la regla desde Mi Cuenta (ver conReglaVigente).
-    if (patenteYaPasoHoy(data.ingresos, cliente.patente)) {
-      setGuardarErr(MSG_TICKET_YA_PASO_HOY);
+    if (pasoEnOtroEquipoRef.current || patenteYaPasoHoy(data.ingresos, cliente.patente)) {
+      setTicketErr(MSG_TICKET_YA_PASO_HOY);
       return;
     }
-    const ticket = await conReglaVigente(ticketEnMemoria);
-    const restriccion = restriccionDeUso(ticket);
-    if (restriccion) {
-      setGuardarErr(restriccion);
-      return;
+    // Un segundo toque mientras se relee el ticket registraría dos ingresos.
+    if (usandoTicketRef.current) return;
+    usandoTicketRef.current = true;
+    setTicketErr("");
+    try {
+      // La lista sale de la copia del mesón: pudo usarse en otro equipo, o el
+      // dueño del pack sacar esta patente desde Mi Cuenta (ver conReglaVigente).
+      const ticket = await conReglaVigente(ticketEnMemoria, cliente.patente);
+      // Lo usó este mismo auto hoy, en otro equipo: su ingreso no está en la
+      // copia, y un segundo toque le quemaría otro ticket por la misma pasada.
+      pasoEnOtroEquipoRef.current =
+        ticket.usado &&
+        normPlate(ticket.patenteUso) === normPlate(cliente.patente) &&
+        !!ticket.fechaUso &&
+        diaCaja(ticket.fechaUso) === diaCaja(new Date().toISOString());
+      const noSirve = pasoEnOtroEquipoRef.current
+        ? MSG_TICKET_YA_PASO_HOY
+        : ticket.usado
+        ? "Ese ticket ya se usó en otro equipo. Si le quedan más, vuelve a tocar el botón"
+        : patenteAutorizadaParaCupon(ticket, cliente.patente)
+          ? restriccionDeUso(ticket)
+          : "Este ticket ya no está autorizado para esta patente: el dueño del pack cambió la regla";
+      if (noSirve) {
+        // Sin actualizar la copia, el botón sigue ofreciendo este mismo ticket.
+        aplicarLocal((d) => ({ cupones: d.cupones.map((x) => (x.id === ticket.id ? ticket : x)) }));
+        setTicketErr(noSirve);
+        return;
+      }
+      const ok = await commit(registrarIngresoCupon(data, cliente, ticket, ui.perfilActual?.nombre));
+      if (!ok) {
+        setTicketErr(ERROR_GUARDADO_INGRESO);
+        return;
+      }
+      clearPlate();
+      patchUi({ operResult: null });
+    } finally {
+      usandoTicketRef.current = false;
     }
-    if (!patenteAutorizadaParaCupon(ticket, cliente.patente)) {
-      setGuardarErr("Este ticket ya no está autorizado para esta patente: el dueño del pack cambió la regla");
-      return;
-    }
-    const ok = await commit(registrarIngresoCupon(data, cliente, ticket, ui.perfilActual?.nombre));
-    if (!ok) {
-      setGuardarErr(ERROR_GUARDADO_INGRESO);
-      return;
-    }
-    clearPlate();
-    patchUi({ operResult: null });
   };
 
   return {

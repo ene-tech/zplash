@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/context/AppContext";
 import Topbar from "@/components/Topbar";
 import {
   brutoDeNeto,
+  findClient,
   fmtCLP,
   isValidPatente,
   ivaDeBruto,
@@ -14,8 +15,8 @@ import {
   stockPorDestino,
   uidVenta,
 } from "@/lib/helpers";
-import { cotizarVentaPos, registrarVentaPos, type VentaPosInput } from "@/lib/serverActions";
-import { rebajaDescuento, type LineaPos } from "@/lib/logic";
+import { clientePorPatente, cotizarVentaPos, registrarVentaPos, type VentaPosInput } from "@/lib/serverActions";
+import { descuentoDeCarrito, rebajaDescuento, type LineaPos } from "@/lib/logic";
 import { anularPosIntegrado } from "@/lib/posIntegrado";
 import type { Cliente, DatosFacturacion, PagoInfo, Producto } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -38,8 +39,10 @@ export default function PosView() {
   // "invitado" (el que pasa a comprar y no está registrado) o "cliente" (el
   // del lavado). Es una decisión explícita y no un campo que se puede saltar:
   // sin ese dato, un programa de puntos o precios VIP no tiene de dónde
-  // agarrarse.
-  const [modoCliente, setModoCliente] = useState<"invitado" | "cliente">("invitado");
+  // agarrarse. Parte en "cliente" para que el cajero siempre pregunte: con
+  // "invitado" de entrada, ninguna de las primeras 974 ventas quedó a nombre de
+  // alguien.
+  const [modoCliente, setModoCliente] = useState<"invitado" | "cliente">("cliente");
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [buscaCliente, setBuscaCliente] = useState("");
   // Guard anti doble cobro propio: el `guardando` global solo cubre commit()
@@ -65,7 +68,7 @@ export default function PosView() {
   // pintar la rebaja mientras se arma el carrito. El cobro lo vuelve a
   // validar y lo quema dentro de la transacción de la venta.
   const [codigoDescuento, setCodigoDescuento] = useState("");
-  const [descuento, setDescuento] = useState<{ codigo: string; beneficio: string; valor: number; esPorcentaje: boolean } | null>(null);
+  const [descuento, setDescuento] = useState<{ id: string; codigo: string; beneficio: string; valor: number; esPorcentaje: boolean } | null>(null);
   const [validandoCodigo, setValidandoCodigo] = useState(false);
   const buscadorRef = useRef<HTMLInputElement>(null);
 
@@ -123,6 +126,35 @@ export default function PosView() {
       .map((x) => x.c);
   }, [data.clientes, qCliente, buscaCliente, cliente, modoCliente]);
 
+  // Quien se registró en el túnel o en la web después de abrir la caja no está
+  // en memoria: se trae por su patente. Así aparece en la lista, y "+ Nuevo
+  // cliente" avisa que ya existe en vez de fallar al guardar.
+  const patenteSinFicha =
+    modoCliente === "cliente" && !cliente && isValidPatente(buscaCliente) && !findClient(data.clientes, buscaCliente)
+      ? normPlate(buscaCliente)
+      : "";
+  useEffect(() => {
+    if (!patenteSinFicha) return;
+    let vivo = true;
+    clientePorPatente(patenteSinFicha)
+      .then((c) => {
+        if (vivo && c) aplicarLocal((actual) => ({ clientes: [c, ...actual.clientes.filter((x) => x.id !== c.id)] }));
+      })
+      .catch((error) => console.error("No se pudo buscar la patente en la base", error));
+    return () => {
+      vivo = false;
+    };
+  }, [patenteSinFicha, aplicarLocal]);
+
+  // Elegido el comprador, lo que sigue es escanear: sin el foco en el buscador,
+  // lo que manda el lector de códigos se pierde. Con setTimeout porque el
+  // diálogo de "+ Nuevo cliente" devuelve el foco por su cuenta al cerrarse.
+  useEffect(() => {
+    if (!cliente) return;
+    const t = setTimeout(() => buscadorRef.current?.focus());
+    return () => clearTimeout(t);
+  }, [cliente]);
+
   const agregar = (p: Producto) => {
     setErr("");
     setCarrito((prev) => {
@@ -158,7 +190,7 @@ export default function PosView() {
   const subtotal = carrito.reduce((s, l) => s + (l.cantidad || 0) * (l.precioUnitario || 0), 0);
   // Mismo cálculo que armarVentaPos; el monto que se cobra de verdad lo
   // confirma el servidor antes de abrir el pago.
-  const rebaja = rebajaDescuento(descuento, subtotal);
+  const rebaja = rebajaDescuento(descuento && descuentoDeCarrito(descuento, carrito), subtotal);
   const total = subtotal - rebaja;
   const unidades = carrito.reduce((s, l) => s + (l.cantidad || 0), 0);
   const empresa = data.empresas.find((e) => e.id === empresaId);
@@ -205,8 +237,8 @@ export default function PosView() {
       if (r.descuento) {
         // Se guarda la regla (monto fijo o %), no el monto: así la rebaja se
         // recalcula sola si el carrito cambia después de aplicar el código.
-        const { beneficio, valor, esPorcentaje } = r.descuento;
-        setDescuento({ codigo, beneficio, valor, esPorcentaje });
+        const { id, beneficio, valor, esPorcentaje } = r.descuento;
+        setDescuento({ id, codigo, beneficio, valor, esPorcentaje });
         setCodigoDescuento(codigo);
       }
     } catch (error) {
@@ -280,7 +312,7 @@ export default function PosView() {
       setEmpresaId(SIN_EMPRESA);
       setCliente(null);
       setBuscaCliente("");
-      setModoCliente("invitado");
+      setModoCliente("cliente");
       quitarDescuento();
       toast.success(`Venta registrada · ${fmtCLP(r.venta.precio)}`);
       buscadorRef.current?.focus();
@@ -385,8 +417,8 @@ export default function PosView() {
               setModoCliente("invitado");
               setCliente(null);
               setBuscaCliente("");
-              setDescuento(null);
               setErr("");
+              buscadorRef.current?.focus();
             }}
           >
             Invitado
@@ -406,13 +438,9 @@ export default function PosView() {
                 <strong>
                   {cliente.nombre} · {cliente.patente || "sin auto"}
                 </strong>
-                <button
-                  className="btn ghost"
-                  onClick={() => {
-                    setCliente(null);
-                    setDescuento(null);
-                  }}
-                >
+                {/* El código de descuento se queda: si no le sirve al nuevo
+                    cliente, el servidor lo rechaza antes de cobrar (abrirPago). */}
+                <button className="btn ghost" onClick={() => setCliente(null)}>
                   Cambiar
                 </button>
               </>

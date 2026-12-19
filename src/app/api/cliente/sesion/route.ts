@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { leerSesionCliente } from "@/lib/auth/clienteSession";
 import { getClientesByIds } from "@/lib/dataAccess/clientes";
-import { planStatus, requiereValidacionX5 } from "@/lib/helpers";
+import { esNombreVacio, planStatus, requiereValidacionX5 } from "@/lib/helpers";
 import type { SesionCliente } from "@/lib/sesionCliente";
 
 export const runtime = "nodejs";
@@ -16,6 +16,7 @@ export async function GET() {
   const respuesta: SesionCliente = {
     email: sesion.email,
     telefono: clientesEncontrados.find((c) => c.telefono)?.telefono || null,
+    nombre: clientesEncontrados.find((c) => !esNombreVacio(c.nombre))?.nombre || null,
     vehiculos: clientesEncontrados.map((c) => {
       const estado = planStatus(c);
       return {

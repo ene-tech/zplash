@@ -15,6 +15,17 @@
 // sobrantes o tildes. Eso es adivinar la dirección del cliente, y un error ahí
 // le manda su correo a otra persona.
 
+/** Nombre que ve el cliente como remitente, en los correos del buzón y en los
+ * automáticos. */
+export const NOMBRE_REMITENTE = "ZPlash Car Wash";
+
+/** Deja la dirección de `from` ("x@y.cl" o "Nombre <x@y.cl>") con
+ * NOMBRE_REMITENTE, sin importar el nombre que traiga. */
+export function remitenteConNombre(from: string): string {
+  const direccion = /<([^<>]+)>/.exec(from)?.[1] ?? from;
+  return `${NOMBRE_REMITENTE} <${direccion.trim()}>`;
+}
+
 /** trim (incluye NBSP y tabs) + minúsculas. Los espacios internos quedan y
  * motivoEmailInvalido los rechaza. */
 export function normalizarEmail(email: string | null | undefined): string {

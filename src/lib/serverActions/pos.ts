@@ -20,9 +20,12 @@ import {
   fmtCLP,
   generarCodigoCupon,
   generarFolioTraspaso,
+  isValidPatente,
   marcarDescuentoUsado,
   MODULOS_EDITAN_VENTAS,
   movimientoContableDesdeVenta,
+  normPlate,
+  PREFIJO_VALE_TIENDA,
   PREFIJO_VENTA_REEMBOLSO,
   stockPorDestino,
   TIPO_VENTA_PRODUCTOS,
@@ -32,13 +35,13 @@ import {
 import {
   armarDevolucionPos,
   armarVentaPos,
-  PREFIJO_VALE_TIENDA,
+  descuentoDeCarrito,
   resolverDescuentoPos,
   type LineaDevolucion,
   type LineaPos,
 } from "@/lib/logic";
 import { sesionActual, tieneAlgunModulo } from "@/lib/session";
-import type { Cupon, DatosFacturacion, MovimientoContable, Producto, Venta, VentaItem } from "@/types";
+import type { Cliente, Cupon, DatosFacturacion, MovimientoContable, Producto, Venta, VentaItem } from "@/types";
 
 export interface VentaPosInput {
   lineas: LineaPos[];
@@ -198,7 +201,7 @@ async function prepararVentaPos(db: DbOrTx, input: VentaPosInput, sesion: Sesion
     nombre: input.nombre,
     notas: input.notas,
     datosFactura: input.datosFactura,
-    descuento: cupon,
+    descuento: cupon && descuentoDeCarrito(cupon, input.lineas),
   });
   if ("error" in armado) throw new RechazoVenta(armado.error);
   return { ...armado, cupon, patente, ids };
@@ -214,8 +217,16 @@ async function abrirVentaPos(): Promise<{ sesion: Sesion; fecha: string } | { er
   return { sesion, fecha };
 }
 
+/** La ficha de una patente, leída de la base: la caja busca sobre lo que cargó
+ * al abrir, y ahí no está quien se registró después en el túnel o en la web. */
+export async function clientePorPatente(patente: string): Promise<Cliente | null> {
+  const sesion = await sesionActual();
+  if (!sesion || !sesion.modulos.includes("pos") || !isValidPatente(patente)) return null;
+  return dataAccess.buscarClientePorPatente(normPlate(patente));
+}
+
 export type CotizacionPos =
-  | { ok: true; bruto: number; total: number; descuento?: { codigo: string; beneficio: string; monto: number; valor: number; esPorcentaje: boolean } }
+  | { ok: true; bruto: number; total: number; descuento?: { id: string; codigo: string; beneficio: string; monto: number; valor: number; esPorcentaje: boolean } }
   | { ok: false; error: string };
 
 /** Total que va a cobrar registrarVentaPos, calculado igual que ella pero sin
@@ -241,6 +252,7 @@ export async function cotizarVentaPos(input: VentaPosInput): Promise<CotizacionP
       total: v.venta.precio,
       descuento: v.cupon
         ? {
+            id: v.cupon.id,
             codigo: v.cupon.codigo,
             beneficio: beneficioCupon(v.cupon),
             monto: bruto - v.venta.precio,

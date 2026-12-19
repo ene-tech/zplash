@@ -6,6 +6,7 @@ import { leerSesionCliente } from "@/lib/auth/clienteSession";
 import { getClientesByIds } from "@/lib/dataAccess/clientes";
 import { patenteYaFueReferida } from "@/lib/dataAccess/cupones";
 import { generarCodigoCupon, normPlate, uid } from "@/lib/helpers";
+import { esRegaloFidelidad } from "@/lib/helpers/fidelidad";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { referidorDeLote } from "@/lib/referidos";
 
@@ -66,6 +67,15 @@ export async function POST(request: NextRequest) {
     // que ya tiene dueño no se toca por ningún camino.
     if (cupon.email && cupon.email.trim().toLowerCase() !== email) {
       return NextResponse.json({ ok: false, error: "Ese código ya está en otra cuenta" }, { status: 409 });
+    }
+    // Un regalo de fidelidad sin correo lo ganó una cuenta que se eliminó. Con
+    // el correo de esta pasaría por uno suyo, y al llenar su tarjeta no le
+    // saldría el propio (ver regalosPorEmitir en @/lib/regaloFidelidad).
+    if (esRegaloFidelidad(cupon) && !cupon.email) {
+      return NextResponse.json(
+        { ok: false, error: "Ese regalo no se guarda en la cuenta: dinos el código al llegar al local." },
+        { status: 409 }
+      );
     }
 
     // normPlate y no la patente "tal cual la ficha": todo lo que se compara y

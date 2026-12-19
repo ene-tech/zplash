@@ -21,5 +21,7 @@ export interface SesionCliente {
   email: string;
   // El de la primera ficha que tenga uno (se editan todas juntas desde "Mis datos").
   telefono: string | null;
+  // Ídem: el de la primera ficha con un nombre de verdad.
+  nombre: string | null;
   vehiculos: VehiculoSesion[];
 }

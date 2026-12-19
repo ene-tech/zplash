@@ -6,6 +6,9 @@ import { getPreciosPublicos } from "@/lib/preciosPublicos";
 import ProductoHero from "@/components/cliente/ProductoHero";
 import ClienteHeader from "@/components/cliente/ClienteHeader";
 import AgendarServicio from "@/components/cliente/AgendarServicio";
+import { ADICIONALES_AGENDA_WEB } from "@/lib/agendaWeb";
+import { vehiculoDesdeUrl } from "@/lib/vehiculos";
+import { TAMANOS_VEHICULO } from "@/types";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -18,10 +21,21 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export default async function ServicioLandingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ServicioLandingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<"tamano" | "marca" | "modelo", string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  // ?marca=Toyota&modelo=Hilux (o ?tamano=m si su auto no está en la lista):
+  // viene de la portada con el auto ya elegido.
+  const q = await searchParams;
+  const vehiculoInicial = vehiculoDesdeUrl({ ...q, tamano: TAMANOS_VEHICULO.find((x) => x === q.tamano) ?? null });
   const precios = await getPreciosPublicos();
   const servicio = precios.servicios.find((s) => s.id === id);
+  const adicional = precios.servicios.find((s) => ADICIONALES_AGENDA_WEB[id]?.includes(s.id));
   const contenido = obtenerContenidoServicio(id);
 
   return (
@@ -51,7 +65,10 @@ export default async function ServicioLandingPage({ params }: { params: Promise<
                   <span className="new">{fmtCLP(servicio.precio)}</span>
                 </div>
               )}
-              <AgendarServicio servicioId={servicio.id} nombreServicio={servicio.nombre} porTamano={servicio.preciosTamano} />
+              <AgendarServicio servicioId={servicio.id} nombreServicio={servicio.nombre} porTamano={servicio.preciosTamano}
+                vehiculoInicial={vehiculoInicial}
+                adicional={adicional}
+              />
             </ProductoHero>
           </>
         )}

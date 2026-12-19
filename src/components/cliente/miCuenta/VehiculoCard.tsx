@@ -14,6 +14,7 @@ import { WHATSAPP_SUSCRIPCIONES, WHATSAPP_SUSCRIPCIONES_URL } from "@/lib/whatsa
 import { AvisoPasaAX5 } from "@/components/cliente/AvisoPasaAX5";
 import { useOfertaPlan, type TarjetaGuardada, type TipoOfertaPlan } from "@/components/cliente/miCuenta/useOfertaPlan";
 import { redirigirAInscripcionOneclick } from "@/lib/webpayClient";
+import { LavadosApp } from "@/components/cliente/miCuenta/PiezasApp";
 import Patente from "@/components/cliente/Patente";
 
 type Accion = "cambio" | "quitar" | "eliminar-plan" | null;
@@ -57,7 +58,7 @@ export function VehiculoCard({
   onVerOpciones,
 }: {
   v: VehiculoSesion;
-  // App nativa (ver MiCuentaTab): "estado" va en Inicio (sin las tarjetas de
+  // App nativa (ver MiCuentaTab): "estado" va en Cuenta (sin las tarjetas de
   // compra, con un botón a Comprar) y "ofertas" en Comprar (solo la venta).
   // La web sigue con "completa".
   vista?: "completa" | "estado" | "ofertas";
@@ -182,11 +183,12 @@ export function VehiculoCard({
   }
 
   return (
-    <div className="vehicle-card">
+    <div className={vista === "estado" ? `vehicle-card app-hero ${v.estado.cls}` : "vehicle-card"}>
       <div className="cabecera">
         <div className="cabecera-id">
           <Patente patente={v.patente} />
-          <span className="plan-inline">{v.plan}</span>
+          {/* En la app "Sin plan" ya lo dice la píldora y acá se cortaba. */}
+          {!(vista === "estado" && v.plan === v.estado.label) && <span className="plan-inline">{v.plan}</span>}
         </div>
         <div className="cabecera-acciones">
           <span className={`status-pill ${v.estado.cls}`}>{v.estado.label}</span>
@@ -229,31 +231,21 @@ export function VehiculoCard({
       {/* Solo planes con tope (X5): el server manda `lavados` únicamente para
           esos (ver pasesIncluidos). Con el plan vencido el ciclo ya no corre,
           así que el contador confunde más de lo que informa. */}
-      {lavados && v.estado.cls !== "bad" && (
+      {lavados && v.estado.cls !== "bad" && vista === "estado" && <LavadosApp {...lavados} />}
+      {lavados && v.estado.cls !== "bad" && vista !== "estado" && (
         <div style={{ color: "var(--gray)", fontSize: 12.5, marginTop: 4 }}>
           Llevas <strong style={{ color: "var(--white)" }}>{lavados.usados} de {lavados.incluidos}</strong> lavados de este período
           {lavados.usados >= lavados.incluidos ? ` — vuelves a tener ${lavados.incluidos} el ${fmtFecha(lavados.reponeEl)}` : ` (se reponen el ${fmtFecha(lavados.reponeEl)})`}
         </div>
       )}
 
-      {/* En la app (Inicio) el descuento se muestra como cupón disponible —
+      {/* En la app (Cuenta) el descuento se muestra como cupón disponible —
           ej. el que manda la regla "cerca del local" por push— y no como nota
           de precio, porque la tarjeta ya no tiene los precios debajo. */}
       {descuento && vista === "estado" && (
-        <div
-          style={{
-            display: "flex",
-            gap: 12,
-            alignItems: "center",
-            marginTop: 10,
-            padding: "10px 12px",
-            borderRadius: 10,
-            border: "1.5px dashed var(--green)",
-            background: "rgba(46, 154, 79, 0.1)",
-          }}
-        >
-          <div style={{ fontSize: 20, fontWeight: 900, color: "var(--green)", whiteSpace: "nowrap" }}>{descuento.beneficio.replace(/ de descuento$/, "")}</div>
-          <div style={{ fontSize: 12.5, lineHeight: 1.4 }}>
+        <div className="app-cupon">
+          <div className="app-cupon-valor">{descuento.beneficio.replace(/ de descuento$/, "")}</div>
+          <div className="app-cupon-detalle">
             {descuento.soloPlanX3 ? `de descuento en tu primer mes del ${PLAN_X3}` : "de descuento en el Lavado Full Túnel"}
             {descuento.fechaCaducidad && <>, válido hasta el {fmtCaducidad(descuento.fechaCaducidad)} (incluido)</>}.{" "}
             {descuento.soloPlanX3

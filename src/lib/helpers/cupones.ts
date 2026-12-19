@@ -1,6 +1,7 @@
 import type { Cliente, Cupon, Venta } from "@/types";
 import { findClient } from "./clientes";
 import { diaCaja, finDelDiaSantiago, fmtCaducidad, fmtFecha } from "./fechas";
+import { esRegaloFidelidad } from "./fidelidad";
 import {
   DIAS_PROMO_VIP,
   HORAS_VENTANA_RECOMPRA_PACK,
@@ -206,6 +207,11 @@ export function montoDescuento(cupon: Pick<Cupon, "esPorcentaje" | "valor">, pre
   return cupon.esPorcentaje ? Math.round((precioBase * cupon.valor) / 100) : cupon.valor;
 }
 
+/** Lote de los vales a favor que emite una devolución de la tienda
+ * (registrarDevolucionPos): `Devolución <fecha>`. Es plata del cliente: se usa
+ * cuando él entrega el código, nunca solo con leer la patente. */
+export const PREFIJO_VALE_TIENDA = "Devolución ";
+
 /** Cupón "descuento" sin usar, vigente y atado a esta patente: el que se aplica
  * con solo leer la patente, sin que nadie tipee un código. Si hay varios, el
  * que vence antes (si no, un cupón lejano tapa a uno que caduca mañana).
@@ -232,6 +238,7 @@ export function cuponDescuentoDePatente(
         c.patenteAsignada === patente &&
         new Date(c.fechaCaducidad) > ahora &&
         cuponValeEnCanal(c, canal) &&
+        !c.nombreLote.startsWith(PREFIJO_VALE_TIENDA) &&
         // Uno que hoy no sirve (todavía no empieza o no es su día) no rebaja
         // ningún cobro; el mesón lo avisa aparte (descuentoNoUsableHoy).
         !restriccionDeUso(c, ahora) &&
@@ -658,7 +665,8 @@ export function cuponDelLoteUsadoPorPatente(
  * Distinto de valorCupon (@/components/tabs/ventaEmpresa/useCuponesList), que
  * es la vista del admin y muestra lo que costó el cupón: un "vale" de un pack
  * pagado sigue siendo un lavado gratis para quien lo canjea. */
-export function beneficioCupon(c: Pick<Cupon, "tipo" | "valor" | "esPorcentaje">): string {
+export function beneficioCupon(c: Pick<Cupon, "tipo" | "valor" | "esPorcentaje"> & { id?: string }): string {
+  if (esRegaloFidelidad(c)) return "Lavado gratis o un producto Zuper";
   if (c.tipo !== "descuento") return "Lavado gratis";
   return c.esPorcentaje ? `${c.valor}% de descuento` : `${fmtCLP(c.valor)} de descuento`;
 }

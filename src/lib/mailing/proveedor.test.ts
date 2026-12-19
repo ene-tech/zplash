@@ -105,6 +105,7 @@ describe("enviarCorreoTransaccional", () => {
     expect(r).toEqual({ ok: true });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://email.us-east-1.amazonaws.com/v2/email/outbound-emails");
+    expect(JSON.parse(String(init.body)).FromEmailAddress).toBe("ZPlash Car Wash <no-reply@zplash.cl>");
     expect(JSON.parse(String(init.body)).Destination.ToAddresses).toEqual(["cliente@gmail.com"]);
     expect((init.headers as Record<string, string>).authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/us-east-1\/ses\/aws4_request/);
     expect(registrarCorreoAutomatico).toHaveBeenCalledWith(expect.objectContaining({ para: "cliente@gmail.com", estado: "enviado", proveedorId: "ses-123" }));

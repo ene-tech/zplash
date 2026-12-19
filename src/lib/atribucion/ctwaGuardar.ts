@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { atribucionCampana, clientes, conversacionesWhatsapp, ventas } from "@/db/schema";
+import { TIPO_VENTA_PRODUCTOS } from "@/lib/helpers";
 import { enviarPurchaseCtwa } from "@/lib/metaCapiMensajeria";
 import type { OrigenCliente, ReferralAnuncioWhatsapp, Venta } from "@/types";
 import { esPrimeraVentaAtribuida, fichasPorTelefono, filaAtribucionCtwa, patchAtribucionCliente } from "./ctwa";
@@ -186,10 +187,12 @@ export async function atribuirVentasCtwa(filas: Venta[]): Promise<void> {
 async function atribuirUnaVenta(venta: Venta, ficha: FichaAtribuida): Promise<void> {
   const db = getDb();
   // Solo las del cliente desde el clic: las de antes no se tocan ni compiten.
+  // Las de la tienda tampoco: no pasan por insertVentas, así que nunca se
+  // atribuyen, y una botella comprada antes dejaba sin anuncio al primer lavado.
   const otras = await db
     .select({ id: ventas.id, fecha: ventas.fecha })
     .from(ventas)
-    .where(and(eq(ventas.clienteId, ficha.id), gte(ventas.fecha, ficha.metaAtribuidoEn)));
+    .where(and(eq(ventas.clienteId, ficha.id), gte(ventas.fecha, ficha.metaAtribuidoEn), ne(ventas.tipo, TIPO_VENTA_PRODUCTOS)));
   if (!esPrimeraVentaAtribuida(venta, ficha.metaAtribuidoEn, otras)) return;
 
   await db

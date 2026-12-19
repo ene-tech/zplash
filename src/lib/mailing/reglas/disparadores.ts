@@ -239,6 +239,8 @@ export async function evaluarReglasCorreoPorTopeIlimitado(ingresosNuevos: Ingres
         .where(
           and(
             eq(ingresosTabla.clienteId, cliente.id),
+            // El lavado con ticket no es una pasada del plan (ver visitasPeriodoPlan).
+            eq(ingresosTabla.viaCupon, false),
             gte(ingresosTabla.fecha, inicio.toISOString()),
             lt(ingresosTabla.fecha, fin.toISOString())
           )

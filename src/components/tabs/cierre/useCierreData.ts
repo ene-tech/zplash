@@ -203,8 +203,9 @@ export function useCierreData() {
     // Cliente con tipoDocumento="Factura" en su ficha), acá el dato es un
     // snapshot por venta que llega directo del checkout — ver
     // pagosWebpayItems y aplicarPagoAprobado/aplicarPagoPackEmpresa.
+    // En $0 (la cubrió un regalo o un vale) no hay nada que facturar.
     const facturasEmpresaPeriodo = ventasPeriodo
-      .filter((v) => v.tipoDocumento === "Factura" && !sigueDocumentoDeFicha(v) && !v.facturaEmitida)
+      .filter((v) => v.tipoDocumento === "Factura" && !sigueDocumentoDeFicha(v) && !v.facturaEmitida && v.precio !== 0)
       .map((v) => ({ ...v, correoDestino: correoDestino(v.id) }));
 
     // Lo que hay que facturarle a cada cliente con Factura en el período, por

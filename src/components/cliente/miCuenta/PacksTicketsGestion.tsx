@@ -19,14 +19,24 @@ function estadoClase(estado: string): "ok" | "warn" | "bad" {
 }
 
 const editable = (c: CuponCuenta) => c.estado === "Disponible";
-const textoRegla = (patentes: string[]) => (patentes.length ? patentes.join(", ") : "Cualquier patente");
+export const textoRegla = (patentes: string[]) => (patentes.length ? patentes.join(", ") : "Cualquier patente");
 
 /** Resumen de la regla de un lote: la de sus tickets sin usar si todos tienen la misma. */
-function reglaDelLote(tickets: CuponCuenta[]): string {
+export function reglaDelLote(tickets: CuponCuenta[]): string {
   const vivos = tickets.filter(editable);
   if (!vivos.length) return "Sin tickets disponibles";
   const reglas = new Set(vivos.map((t) => textoRegla(t.patentesAutorizadas)));
   return reglas.size === 1 ? [...reglas][0] : "Distinta según el ticket";
+}
+
+/** Tickets de los packs gestionables, agrupados por compra y en orden. */
+export function agruparLotes(cupones: CuponCuenta[]): [string, CuponCuenta[]][] {
+  const lotes = new Map<string, CuponCuenta[]>();
+  for (const c of cupones) {
+    if (!c.loteId) continue;
+    lotes.set(c.loteId, [...(lotes.get(c.loteId) || []), c]);
+  }
+  return [...lotes].map(([id, tickets]) => [id, tickets.sort((a, b) => a.numeroLote - b.numeroLote)]);
 }
 
 async function descargarInforme(nombreLote: string, tickets: CuponCuenta[]) {
@@ -56,7 +66,7 @@ async function descargarInforme(nombreLote: string, tickets: CuponCuenta[]) {
   XLSX.writeFile(wb, `Informe ${archivo}.xlsx`);
 }
 
-function EditorRegla({
+export function EditorRegla({
   titulo,
   inicial,
   objetivo,
@@ -274,12 +284,8 @@ export function PacksTicketsGestion({
   vehiculos: VehiculoSesion[];
   onCambio: () => void;
 }) {
-  const lotes = new Map<string, CuponCuenta[]>();
-  for (const c of cupones) {
-    if (!c.loteId) continue;
-    lotes.set(c.loteId, [...(lotes.get(c.loteId) || []), c]);
-  }
-  if (!lotes.size) return null;
+  const lotes = agruparLotes(cupones);
+  if (!lotes.length) return null;
 
   return (
     <div style={{ marginBottom: 26 }}>
@@ -287,11 +293,11 @@ export function PacksTicketsGestion({
       <p style={{ color: "var(--gray)", fontSize: 13.5, margin: "0 0 12px" }}>
         Decide qué patentes pueden usar cada ticket y descarga el informe de uso de cada lote.
       </p>
-      {[...lotes].map(([loteId, tickets]) => (
+      {lotes.map(([loteId, tickets]) => (
         <LoteCard
           key={loteId}
           loteId={loteId}
-          tickets={[...tickets].sort((a, b) => a.numeroLote - b.numeroLote)}
+          tickets={tickets}
           vehiculos={vehiculos}
           onCambio={onCambio}
         />

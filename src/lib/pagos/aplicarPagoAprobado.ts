@@ -58,6 +58,8 @@ export async function visitasPeriodoActual(db: DbOrTx, cliente: { id: string; fe
     .where(
       and(
         eq(ingresos.clienteId, cliente.id),
+        // El lavado con ticket no es una pasada del plan (ver visitasPeriodoPlan).
+        eq(ingresos.viaCupon, false),
         gte(ingresos.fecha, inicio.toISOString()),
         lt(ingresos.fecha, fin.toISOString())
       )

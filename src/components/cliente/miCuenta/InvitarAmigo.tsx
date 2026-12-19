@@ -46,7 +46,7 @@ export function InvitarAmigo({
       <ContadorReferidos patentes={resumen ? [] : patentes} referidos={referidos} total={resumen ? patentes : undefined} />
       <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "4px 0 14px" }}>
         <Billete etiqueta="Regalas" valor={valor} />
-        <span aria-hidden style={{ fontSize: 22, fontWeight: 800, color: "#1f7a3d" }}>
+        <span aria-hidden style={{ fontSize: 22, fontWeight: 800, color: "var(--green)" }}>
           →
         </span>
         <Billete etiqueta="Ganas" valor={valor} />
@@ -89,7 +89,7 @@ export function InvitarAmigo({
         style={{
           fontSize: 14,
           fontWeight: 600,
-          color: "#1f7a3d",
+          color: "var(--green)",
           background: "rgba(46, 154, 79, 0.1)",
           borderRadius: 8,
           padding: "8px 12px",
@@ -170,7 +170,7 @@ function ContadorReferidos({
             }}
           >
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "#1f7a3d" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "var(--green)" }}>
                 {total ? "Llevas ganado" : `Descuento acumulado${patentes.length > 1 ? ` · ${p}` : ""}`}
               </div>
               <div style={{ fontSize: 13, opacity: 0.75 }}>
@@ -179,7 +179,7 @@ function ContadorReferidos({
                   : `${r.llegaron} ${r.llegaron === 1 ? "amigo invitado" : "amigos invitados"} · ${r.usaron} ya ${r.usaron === 1 ? "usó" : "usaron"} su descuento`}
               </div>
             </div>
-            <div style={{ fontSize: 28, fontWeight: 900, color: "#1f7a3d", lineHeight: 1 }}>{fmtCLP(r.acumulado)}</div>
+            <div style={{ fontSize: 28, fontWeight: 900, color: "var(--green)", lineHeight: 1 }}>{fmtCLP(r.acumulado)}</div>
           </div>
         );
       })}

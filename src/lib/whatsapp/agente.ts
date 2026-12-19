@@ -13,6 +13,7 @@ import { invitarDescuentoPrimeraVez } from "@/lib/whatsapp/router";
 // Sin la caché de Next (getPreciosPublicos): el agente también corre en el
 // script de prueba, fuera de Next, y 4 consultas no pesan al lado de Claude.
 import { leerPreciosPublicos } from "@/lib/preciosPublicos";
+import { textoCatalogoVehiculos } from "@/lib/vehiculos";
 import type { Cliente, ConversacionWhatsapp } from "@/types";
 
 // Agente conversacional con Claude para el WhatsApp del negocio (sep-2026).
@@ -273,7 +274,7 @@ Resolver lo que pregunta quien escribe. Usa consultar_vehiculos para saber quié
 # Qué incluye cada cosa
 - El Lavado Full Túnel (único o del plan): lavamos toda la parte exterior del vehículo con hidrolavadora y túnel en menos de 5 minutos. Después el cliente puede usar gratis, sin límite de tiempo, nuestras 15 estaciones de aspirado en formato autoservicio para limpiar el interior: cada una tiene aspiradora 360, pistola de aire comprimido para sopletear el interior y máquina para limpiar los pisos de goma. Cuando pregunten qué incluye o cuánto vale el lavado, cuéntalo así, partiendo por el precio (ej. "Vale $9.990. Lavamos toda la parte exterior…").
 - La "Zona Aspirado Autoservicio" con precio propio es solo para quien quiere aspirar sin lavar.
-- El Lavado de Chasis con Ducha Química (para retirar barro y óxido): levantamos el auto en elevador, hacemos un aseo superficial con hidrolavadora y aplicamos un producto alcalino que retira el barro, la grasa y el aceite. Luego una segunda ducha química ácida retira el contaminante ferroso (óxido, etc.) y se enjuaga. Su precio va por tamaño en dos tramos: S y M pagan lo mismo, y L y XL pagan lo mismo; si no sabes el tamaño del auto, da los dos tramos así ("S/M $X, L/XL $Y"), nunca uno solo para XL. Después del lavado de chasis se pueden agregar, cada uno con su precio (en Precios vigentes): la Ducha Grafitada (ducha negra que lo deja protegido contra la corrosión por 6 meses, y se lubrican los bujes de goma y los soportes bajo el motor y el chasis); el Recubrimiento Transformador de Óxido Würth, para autos con principios de óxido; y la Antigravilla y Protector de Bajos. El lavado de chasis toma alrededor de 1 hora, y cada adicional suma alrededor de 1 hora más, y está disponible todos los días, sin reserva: solo hay que llegar. Cuando pregunten en qué consiste, cuéntalo así, y si preguntan cuándo se puede hacer o cómo agendar, di que está disponible todos los días y que basta con llegar.
+- El Lavado de Chasis con Ducha Química (para retirar barro y óxido): levantamos el auto en elevador, hacemos un aseo superficial con hidrolavadora y aplicamos un producto alcalino que retira el barro, la grasa y el aceite. Luego una segunda ducha química ácida retira el contaminante ferroso (óxido, etc.) y se enjuaga. Su precio va por tamaño en dos tramos: S y M pagan lo mismo, y L y XL pagan lo mismo. S/M son los city car, hatchback, sedanes, SUV chicos (ej. Groove, Creta, Kicks, Jimny) y furgones chicos (ej. Kangoo, Partner, Berlingo); L/XL son los SUV medianos y grandes (ej. RAV4, Tucson), las camionetas pick-up, las vans y los furgones grandes. Si te dicen el modelo, búscalo en Tamaño por modelo y da solo el precio de su tramo; si el modelo no está ahí y no es claro de qué tramo es, o no sabes qué auto es, da los dos tramos así ("S/M $X, L/XL $Y"), nunca uno solo para XL. Después del lavado de chasis se pueden agregar, cada uno con su precio (en Precios vigentes): la Ducha Grafitada (ducha negra que lo deja protegido contra la corrosión por 6 meses, y se lubrican los bujes de goma y los soportes bajo el motor y el chasis); el Recubrimiento Transformador de Óxido Würth, para autos con principios de óxido; y la Antigravilla y Protector de Bajos. El lavado de chasis toma alrededor de 1 hora, y cada adicional suma alrededor de 1 hora más, y está disponible todos los días, sin reserva: solo hay que llegar. Cuando pregunten en qué consiste, cuéntalo así, y si preguntan cuándo se puede hacer o cómo agendar, di que está disponible todos los días y que basta con llegar.
 - Si el precio de un cliente tiene un motivo (motivoDelPrecio en consultar_vehiculos), explícalo con ese motivo y no con otro.
 
 # Reglas
@@ -301,6 +302,9 @@ ${textosBotWhatsapp.horarioUbicacion}
 
 # Precios vigentes (CLP)
 ${JSON.stringify(precios)}
+
+# Tamaño por modelo (para el precio del lavado de chasis)
+${textoCatalogoVehiculos()}
 
 # Políticas del servicio (las que acepta el cliente)
 ${politicas}`;

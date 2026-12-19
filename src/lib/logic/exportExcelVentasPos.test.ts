@@ -52,9 +52,9 @@ describe("esVentaDeTienda", () => {
 describe("filasResumenPos", () => {
   it("dice cuánto vendió cada vendedor, neto de sus devoluciones", () => {
     const ventas = [
-      venta("v1", TIPO_VENTA_PRODUCTOS, "2026-10-15T15:00:00Z"),
-      venta("v2", TIPO_VENTA_PRODUCTOS, "2026-10-15T17:00:00Z", { creadoPor: "Luis", metodoPago: "tarjeta" }),
-      venta("reembolso-v1-1", TIPO_VENTA_REEMBOLSO, "2026-10-15T18:00:00Z"),
+      venta("v1", TIPO_VENTA_PRODUCTOS, "2026-10-15T15:00:00Z", { precio: 2000 }),
+      venta("v2", TIPO_VENTA_PRODUCTOS, "2026-10-15T17:00:00Z", { precio: 5000, creadoPor: "Luis", metodoPago: "tarjeta" }),
+      venta("reembolso-v1-1", TIPO_VENTA_REEMBOLSO, "2026-10-15T18:00:00Z", { precio: -1000 }),
     ];
     const items = [
       item("v1", 0, "A", 2, 1000),
@@ -74,14 +74,58 @@ describe("filasResumenPos", () => {
       ["Ana", 1000],
     ]);
   });
+
+  it("suma lo cobrado, no el precio de lista: regalo, descuento y vale a favor", () => {
+    const ventas = [
+      // Pagada entera con el regalo de la tarjeta.
+      venta("v1", TIPO_VENTA_PRODUCTOS, "2026-12-20T15:00:00Z", { precio: 0, metodoPago: undefined }),
+      // Dos productos y un vale de $2.000: se reparte en proporción.
+      venta("v2", TIPO_VENTA_PRODUCTOS, "2026-12-20T16:00:00Z", { precio: 8000 }),
+      // Devolución con vale a favor: no sale plata de la caja.
+      venta("reembolso-v9-1", TIPO_VENTA_REEMBOLSO, "2026-12-20T17:00:00Z", { precio: 0, metodoPago: undefined }),
+    ];
+    const items = [
+      item("v1", 0, "A", 1, 7990),
+      item("v2", 0, "A", 1, 7000),
+      item("v2", 1, "B", 1, 3000),
+      item("reembolso-v9-1", 0, "B", -1, 3000),
+    ];
+    expect(filasResumenPos(ventas, items, "2026-12-20")[4]).toEqual(["Total vendido (neto de devoluciones)", 8000]);
+
+    const filas = filasVentasPos(ventas, items);
+    expect(filas.slice(2, 5)).toEqual([
+      ["A", "Producto A", 2, 5600],
+      ["B", "Producto B", 0, 2400],
+      ["", "Total", 2, 8000],
+    ]);
+    const i = filas.findIndex((f) => f[0] === "Fecha");
+    expect(filas.slice(i + 1).map((f) => [f[1], f[11], f[12]])).toEqual([
+      ["v1", 7990, 0],
+      ["v2", 7000, 5600],
+      ["v2", 3000, 2400],
+      ["reembolso-v9-1", -3000, 0],
+    ]);
+  });
+
+  it("el redondeo del descuento no descuadra la venta", () => {
+    const ventas = [venta("v1", TIPO_VENTA_PRODUCTOS, "2026-12-20T15:00:00Z", { precio: 2000 })];
+    const items = [item("v1", 0, "A", 1, 1000), item("v1", 1, "B", 1, 1000), item("v1", 2, "C", 1, 1000)];
+    const filas = filasVentasPos(ventas, items);
+    expect(filas.slice(2, 6)).toEqual([
+      ["A", "Producto A", 1, 667],
+      ["B", "Producto B", 1, 667],
+      ["C", "Producto C", 1, 666],
+      ["", "Total", 3, 2000],
+    ]);
+  });
 });
 
 describe("filasVentasPos", () => {
   it("resume por producto neto de devoluciones y detalla cada línea", () => {
     const ventas = [
-      venta("v2", TIPO_VENTA_PRODUCTOS, "2026-10-15T17:00:00Z", { creadoPor: "Luis", metodoPago: "tarjeta" }),
-      venta("v1", TIPO_VENTA_PRODUCTOS, "2026-10-15T15:00:00Z"),
-      venta("reembolso-v1-1", TIPO_VENTA_REEMBOLSO, "2026-10-15T18:00:00Z"),
+      venta("v2", TIPO_VENTA_PRODUCTOS, "2026-10-15T17:00:00Z", { precio: 1000, creadoPor: "Luis", metodoPago: "tarjeta" }),
+      venta("v1", TIPO_VENTA_PRODUCTOS, "2026-10-15T15:00:00Z", { precio: 7000 }),
+      venta("reembolso-v1-1", TIPO_VENTA_REEMBOLSO, "2026-10-15T18:00:00Z", { precio: -1000 }),
     ];
     const items = [
       item("v1", 0, "A", 2, 1000),

@@ -2,21 +2,27 @@
 
 import { useMemo, useState } from "react";
 import { useApp } from "@/context/AppContext";
-import { fmtCaducidad, fmtCLP, fmtFecha, fmtHora } from "@/lib/helpers";
+import { beneficioCupon, fmtCaducidad, fmtCLP, fmtFecha, fmtHora } from "@/lib/helpers";
 import { desgloseVenta, indexarCuponesPorCodigo } from "@/lib/helpers/desgloseVenta";
+import { esRegaloFidelidad } from "@/lib/helpers/fidelidad";
+import type { Cupon } from "@/types";
+import { buscarCuponVigente } from "./reglaVigente";
 
 // Consulta de un código de descuento/ticket para el cliente que llega diciendo
 // "me llegó un descuento": dice si sigue disponible, o cuándo (día y hora), con
-// qué patente y quién lo usó. Solo lee lo que ya está cargado en el mesón
-// (cupones, ventas, ingresos), no registra nada.
+// qué patente y quién lo usó. El código se lee de la base (pudo emitirse o
+// usarse en la tienda después de abrir el mesón); sus ventas e ingresos, de lo
+// ya cargado. No registra nada.
 export default function ConsultaCodigo() {
   const { data } = useApp();
   const [texto, setTexto] = useState("");
   const [buscado, setBuscado] = useState("");
+  const [enBase, setEnBase] = useState<Cupon>();
+  const [consultando, setConsultando] = useState(false);
 
   const cuponesPorCodigo = useMemo(() => indexarCuponesPorCodigo(data.cupones), [data.cupones]);
   const codigo = buscado.trim().toUpperCase();
-  const cupon = codigo ? cuponesPorCodigo.get(codigo) : undefined;
+  const cupon = codigo ? (enBase ?? cuponesPorCodigo.get(codigo)) : undefined;
 
   // Usos registrados con ese código: las ventas dicen cuánto pagó; los
   // ingresos cubren los vales/tickets, que no generan venta.
@@ -42,7 +48,15 @@ export default function ConsultaCodigo() {
       : [];
   const listaUsos = [...usos, ...usoDelCupon];
 
-  const consultar = () => setBuscado(texto);
+  const consultar = async () => {
+    const nuevo = texto.trim().toUpperCase();
+    if (!nuevo || consultando) return;
+    setConsultando(true);
+    const encontrado = await buscarCuponVigente(nuevo);
+    setEnBase(encontrado);
+    setBuscado(nuevo);
+    setConsultando(false);
+  };
 
   return (
     <div className="scan-panel" style={{ marginTop: 20 }}>
@@ -60,8 +74,8 @@ export default function ConsultaCodigo() {
         }}
       />
       <br />
-      <button className="btn ghost" style={{ marginTop: 10 }} onClick={consultar} disabled={!texto.trim()}>
-        Consultar
+      <button className="btn ghost" style={{ marginTop: 10 }} onClick={consultar} disabled={!texto.trim() || consultando}>
+        {consultando ? "Consultando…" : "Consultar"}
       </button>
 
       {codigo && !cupon && <div className="err" style={{ marginTop: 12 }}>No existe ningún código {codigo}.</div>}
@@ -73,7 +87,9 @@ export default function ConsultaCodigo() {
           </div>
           <div>
             {cupon.tipo === "vale"
-              ? "Lavado de regalo (ticket)"
+              ? esRegaloFidelidad(cupon)
+                ? beneficioCupon(cupon)
+                : "Lavado de regalo (ticket)"
               : cupon.esPorcentaje
                 ? `${cupon.valor}% de descuento`
                 : `${fmtCLP(cupon.valor)} de descuento`}

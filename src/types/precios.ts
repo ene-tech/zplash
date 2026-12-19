@@ -16,7 +16,7 @@ export const TAMANO_LABEL: Record<TamanoVehiculo, string> = { s: "S", m: "M", l:
  * lo hace con text-transform en CSS, no cambiando este string. */
 export const TAMANO_DESCRIPCION: Record<TamanoVehiculo, string> = {
   s: "Auto pequeño / Hatchback / City car",
-  m: "Sedán mediano / Familiar compacto",
+  m: "Sedán mediano / Familiar compacto / SUV chica / Furgón chico",
   l: "SUV mediana / Pick-up cabina simple o doble",
   xl: "Pick-up grande, van o furgón / SUV de 3 filas de asientos",
 };
@@ -28,7 +28,7 @@ export const TAMANO_DESCRIPCION: Record<TamanoVehiculo, string> = {
  * en el selector de tamaño de DetailingTab. */
 export const TAMANO_EJEMPLOS: Record<TamanoVehiculo, string> = {
   s: "Suzuki Alto, Chevrolet Aveo, Kia Picanto, Hyundai Atos, Chery QQ",
-  m: "Nissan Tiida, Renault Express, Toyota Corolla, Chevrolet Sail, Hyundai Accent",
+  m: "Nissan Tiida, Renault Express, Toyota Corolla, Chevrolet Sail, Hyundai Accent, Chevrolet Groove, Hyundai Creta, Renault Kangoo",
   l: "Toyota Hilux, Toyota RAV4, Ford Ranger, Chevrolet S10, Nissan X-Trail, Mazda CX-5",
   xl: "Ford F-150, Chevrolet Silverado, Toyota Hiace, Hyundai H1, furgones y autos de 3 filas de asientos",
 };

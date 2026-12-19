@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, inArray, like, or } from "drizzle-orm";
+import { and, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { citaServicios, citas, cupones, ingresos, precios, servicios, suscripcionesOneclick, ventas } from "@/db/schema";
+import { citaServicios, citas, clientes, cupones, ingresos, precios, servicios, suscripcionesOneclick, ventas } from "@/db/schema";
 import { leerSesionCliente } from "@/lib/auth/clienteSession";
 import { aceptoPoliticas, getClientesByIds } from "@/lib/dataAccess/clientes";
 import { getConfig } from "@/lib/dataAccess/config";
@@ -11,8 +11,10 @@ import {
   ESTADOS_TARJETA_VIVA,
   beneficioCupon,
   calcularOfertasPlan,
+  correoDeCuenta,
   esCuponSoloX3,
   estadoCupon,
+  estadoNivel,
   inicioProximoPeriodoPlan,
   ofertaConCupon,
   pasesIncluidos,
@@ -20,10 +22,12 @@ import {
   visitasPeriodoPlan,
   type OfertaPlan,
 } from "@/lib/helpers";
+import { esRegaloFidelidad, tarjetaFidelidad } from "@/lib/helpers/fidelidad";
 import { ingresoFromRow } from "@/lib/dataAccess/ingresos";
 import { buscarCuponesDescuentoPlan, yaTieneTicketReactivacion } from "@/lib/pagos";
 import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import { loteReferido, premioAcumulado, referidosDePatente } from "@/lib/referidos";
+import { emitirRegalosFidelidad } from "@/lib/regaloFidelidad";
 import { esTicketGestionable, loteIdDeTicket } from "@/lib/ticketsGestion";
 import type { Cupon } from "@/types";
 
@@ -54,24 +58,39 @@ async function cuponesDeLaCuenta(email: string, clienteIds: string[]) {
     .where(and(cuponesDeLaCuentaWhere(email, clienteIds), eq(cupones.ocultoEnCuenta, false)))
     .orderBy(desc(cupones.creadoEn));
   const emailSesion = email.trim().toLowerCase();
-  return filas.map(cuponFromRow).map((c) => ({
-    codigo: c.codigo,
-    nombreLote: c.nombreLote,
-    numeroLote: c.numeroLote,
-    totalLote: c.totalLote,
-    estado: estadoCupon(c).label,
-    beneficio: beneficioCupon(c),
-    // patenteUso solo existe una vez canjeado; hasta entonces se muestra la
-    // patente a la que quedó atado el descuento (null = lo puede usar cualquiera).
-    patente: c.patenteUso || c.patenteAsignada || null,
-    fechaUso: c.fechaUso || null,
-    fechaCaducidad: c.fechaCaducidad,
-    patentesAutorizadas: c.patentesAutorizadas || [],
-    // Solo un Pack de Tickets web cuyo dueño es este correo (no un ticket de
-    // flota que se ve por patente) se gestiona desde acá: ver /regla-patentes.
-    loteId:
-      esTicketGestionable(c) && (c.email || "").trim().toLowerCase() === emailSesion ? loteIdDeTicket(c.id) : null,
-  }));
+  return filas.map(cuponFromRow).map((c) => {
+    const estado = estadoCupon(c).label;
+    // Abierto = lo canjea cualquier patente tipeando el código en el mesón (ver
+    // resolverDescuento y patenteAutorizadaParaCupon): el cliente lo usa en
+    // otro auto suyo o se lo regala a alguien por WhatsApp.
+    const abierto = c.tipo === "descuento" ? !c.patenteAsignada : !c.patentesAutorizadas?.length;
+    return {
+      codigo: c.codigo,
+      nombreLote: c.nombreLote,
+      numeroLote: c.numeroLote,
+      totalLote: c.totalLote,
+      estado,
+      beneficio: beneficioCupon(c),
+      // patenteUso solo existe una vez canjeado; hasta entonces se muestra la
+      // patente a la que quedó atado el descuento (null = lo puede usar cualquiera).
+      patente: c.patenteUso || c.patenteAsignada || null,
+      fechaUso: c.fechaUso || null,
+      fechaCaducidad: c.fechaCaducidad,
+      patentesAutorizadas: c.patentesAutorizadas || [],
+      // Solo un Pack de Tickets web cuyo dueño es este correo (no un ticket de
+      // flota que se ve por patente) se gestiona desde acá: ver /regla-patentes.
+      loteId:
+        esTicketGestionable(c) && (c.email || "").trim().toLowerCase() === emailSesion ? loteIdDeTicket(c.id) : null,
+      tipo: c.tipo,
+      regaloFidelidad: esRegaloFidelidad(c),
+      abierto,
+      // Uno "solo web" no se comparte: la web no pide código, así que quien lo
+      // reciba no tendría dónde usarlo. Tampoco uno con condiciones que el mesón
+      // exige (días, fecha de inicio, clientes nuevos) y el mensaje no dice.
+      compartible:
+        abierto && estado === "Disponible" && c.canal !== "web" && !c.validoDesde && !c.diasSemana?.length && !c.soloClientesNuevos,
+    };
+  });
 }
 
 export async function GET() {
@@ -83,10 +102,12 @@ export async function GET() {
   // politicasAceptadas va por email y no por patente, así que también hay que
   // devolverlo en el early return de abajo: una cuenta sin vehículos igual
   // tiene que poder aceptar las políticas.
-  const [clientesEncontrados, politicasOk, cuponesCuenta] = await Promise.all([
+  const correo = correoDeCuenta(sesion.email);
+  const [clientesEncontrados, politicasOk, cuponesCuenta, fichasCorreo] = await Promise.all([
     getClientesByIds(sesion.clienteIds),
     aceptoPoliticas(sesion.email),
     cuponesDeLaCuenta(sesion.email, sesion.clienteIds),
+    correo ? getDb().select({ id: clientes.id }).from(clientes).where(sql`lower(trim(${clientes.email})) = ${correo}`) : [],
   ]);
   const patentes = clientesEncontrados.map((c) => c.patente);
   if (!patentes.length) {
@@ -106,6 +127,12 @@ export async function GET() {
   }
 
   const db = getDb();
+
+  // Los rewards suman todas las fichas del correo, igual que el regalo (ver
+  // emitirRegalosFidelidad) y el mesón (fichasDeLaCuenta). La sesión solo trae
+  // las que había al entrar: le falta el auto registrado después en el mesón y
+  // la ficha sin auto de la tienda.
+  const idsCuenta = [...new Set([...sesion.clienteIds, ...fichasCorreo.map((f) => f.id)])];
 
   const [comprasRows, citasRows, tarjetasRows, ventasClienteRows, ingresosClienteRows, config, preciosRows, cuponesReferidosRows] = await Promise.all([
     db
@@ -130,9 +157,9 @@ export async function GET() {
     // A diferencia de comprasRows (recortado a LIMITE_COMPRAS y solo para
     // mostrar el historial), estas dos van completas y por clienteId — las
     // usa calcularOfertasPlan más abajo para las promociones de plan (ver
-    // @/lib/helpers/ofertasPlan).
-    db.select().from(ventas).where(inArray(ventas.clienteId, sesion.clienteIds)),
-    db.select().from(ingresos).where(inArray(ingresos.clienteId, sesion.clienteIds)),
+    // @/lib/helpers/ofertasPlan), ficha por ficha, y los rewards, sumadas.
+    db.select().from(ventas).where(inArray(ventas.clienteId, idsCuenta)),
+    db.select().from(ingresos).where(inArray(ingresos.clienteId, idsCuenta)),
     getConfig(),
     db.select().from(precios),
     // Programa de referidos por patente: sus premios (para el saldo acumulado)
@@ -171,6 +198,18 @@ export async function GET() {
   const preciosMap = preciosFromRows(preciosRows);
   const ventasPorCliente = ventasClienteRows.map(ventaFromRow);
   const ingresosPorCliente = ingresosClienteRows.map(ingresoFromRow);
+  const fidelidad = tarjetaFidelidad(ingresosPorCliente);
+  // Respaldo: el regalo lo emite la pasada que llena la tarjeta (ver
+  // insertIngresos). Si esa vez falló, o el correo llegó a la ficha (o se
+  // corrigió) después de lavar, se emite o se trae acá.
+  const regalosNuevos =
+    fidelidad.completas > cuponesCuenta.filter((c) => c.regaloFidelidad).length
+      ? await emitirRegalosFidelidad(sesion.clienteIds).catch((error) => {
+          console.error("Error emitiendo regalos de fidelidad", error);
+          return 0;
+        })
+      : 0;
+  const cuponesAlDia = regalosNuevos ? await cuponesDeLaCuenta(sesion.email, sesion.clienteIds) : cuponesCuenta;
   const ofertas: Record<string, OfertaPlan> = {};
   // Por patente con oferta de plan vencido (reactivación o pagoVencido, que
   // son excluyentes): todavía le queda el lavado full túnel gratis de la promo
@@ -255,7 +294,13 @@ export async function GET() {
     ofertas,
     ticketsReactivacion,
     lavados,
-    cupones: cuponesCuenta,
+    // Rewards de la app: por cuenta (correo), sumando todas sus patentes.
+    rewards: {
+      nivel: estadoNivel(ingresosPorCliente),
+      fidelidad,
+      regaloDisponible: cuponesAlDia.some((c) => c.regaloFidelidad && c.estado === "Disponible"),
+    },
+    cupones: cuponesAlDia,
     // Cupón que se está aplicando a las tarjetas de plan de cada patente, para
     // que el cliente vea de dónde sale el precio más bajo y no parezca un error.
     // Si la patente solo tiene el descuento del primer mes del X3, se anuncia

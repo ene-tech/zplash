@@ -24,6 +24,9 @@ import { LibroComentarios } from "@/components/cliente/miCuenta/LibroComentarios
 import { PromoModal } from "@/components/cliente/miCuenta/PromoModal";
 import { InvitarAmigo, type ReferidosPatente } from "@/components/cliente/miCuenta/InvitarAmigo";
 import { EliminarCuenta } from "@/components/cliente/miCuenta/EliminarCuenta";
+import { Aparece, BarraPestanas, SaludoApp, type Pestana } from "@/components/cliente/miCuenta/PiezasApp";
+import { RewardsApp, type Rewards } from "@/components/cliente/miCuenta/RewardsApp";
+import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
 import Patente from "@/components/cliente/Patente";
 
 interface Tarjeta {
@@ -106,6 +109,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   // que es lo que dispara el cobro que lo emite.
   const [ticketsReactivacion, setTicketsReactivacion] = useState<Record<string, boolean>>({});
   const [lavados, setLavados] = useState<Record<string, LavadosPeriodo>>({});
+  const [rewards, setRewards] = useState<Rewards | null>(null);
   // undefined = todavía no llega la respuesta de /api/cliente/mi-cuenta. Sin
   // ese tercer estado el aviso de políticas parpadea en cada carga para quien
   // ya aceptó.
@@ -126,6 +130,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             ofertas: Record<string, OfertaPlan>;
             ticketsReactivacion: Record<string, boolean>;
             lavados: Record<string, LavadosPeriodo>;
+            rewards?: Rewards;
             cupones: CuponCuenta[];
             descuentos: Record<string, { codigo: string; beneficio: string; fechaCaducidad?: string; soloWeb?: boolean; soloPlanX3?: boolean }>;
             politicasAceptadas: boolean;
@@ -141,6 +146,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
           setOfertas(data.ofertas || {});
           setTicketsReactivacion(data.ticketsReactivacion || {});
           setLavados(data.lavados || {});
+          setRewards(data.rewards || null);
           setCupones(data.cupones || []);
           setDescuentos(data.descuentos || {});
           setPoliticasAceptadas(data.politicasAceptadas);
@@ -155,8 +161,8 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
     cargarMiCuenta();
   }, [sesion, cargarMiCuenta]);
 
-  // Dentro de la app nativa Mi Cuenta se reparte en 4 pestañas (Inicio,
-  // Comprar, Invita, Cuenta) con barra abajo; la web sigue en una sola página.
+  // Dentro de la app nativa Mi Cuenta se reparte en 5 pestañas (Inicio,
+  // Comprar, Tickets, Invita, Cuenta) con barra abajo; la web sigue en una sola página.
   const nativa = useSyncExternalStore(sinCambios, enAppNativa, () => false);
   const [pestana, setPestana] = useState<Pestana>("inicio");
   const [patenteComprar, setPatenteComprar] = useState("");
@@ -337,7 +343,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   const invitar = (resumen: boolean) => (
     <InvitarAmigo patentes={sesion.vehiculos.map((v) => v.patente)} valor={descuentoReferido} referidos={referidos} resumen={resumen} />
   );
-  const datosContacto = <DatosContactoSection email={sesion.email} telefono={sesion.telefono} onActualizado={refrescar} />;
+  const datosContacto = <DatosContactoSection email={sesion.email} nombre={sesion.nombre} telefono={sesion.telefono} onActualizado={refrescar} />;
   const tickets = <TicketsYCuponesSection cupones={cupones} vehiculos={sesion.vehiculos} onAgregado={cargarMiCuenta} />;
 
   if (nativa) {
@@ -347,14 +353,14 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
       <div className="app-tabs-contenido">
         {pestana === "inicio" && (
           <>
+            <SaludoApp nombre={sesion.nombre} />
             {avisosArriba}
-            <h3 style={{ marginBottom: 12 }}>Tus vehículos</h3>
-            {sesion.vehiculos.length > 0 ? (
-              <div style={{ display: "grid", gap: 14, marginBottom: 26 }}>{sesion.vehiculos.map((v) => vehiculoCard(v, "estado"))}</div>
-            ) : (
-              sinVehiculos
+            {sesion.vehiculos.length === 0 && sinVehiculos}
+            {rewards && (
+              <Aparece>
+                <RewardsApp {...rewards} />
+              </Aparece>
             )}
-            {tickets}
           </>
         )}
         {pestana === "comprar" && (
@@ -382,6 +388,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             {vCompra ? vehiculoCard(vCompra, "ofertas") : sinVehiculos}
           </>
         )}
+        {pestana === "tickets" && <GestionTicketsApp cupones={cupones} vehiculos={sesion.vehiculos} onCambio={cargarMiCuenta} />}
         {pestana === "invita" &&
           (descuentoReferido > 0 && sesion.vehiculos.length > 0 ? (
             invitar(true)
@@ -398,14 +405,12 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
               <AgregarPatente onAgregado={refrescar} />
             </div>
             {sesion.vehiculos.length > 0 && (
-              <div className="card" style={{ marginBottom: 26, display: "grid", gap: 8 }}>
-                {sesion.vehiculos.map((v) => (
-                  <div key={v.patente} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <Patente patente={v.patente} />
-                    <span style={{ color: "var(--gray)", fontSize: 13 }}>{v.plan}</span>
-                  </div>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, marginBottom: 26 }}>
+                {sesion.vehiculos.map((v, i) => (
+                  <Aparece key={v.patente} orden={i}>
+                    {vehiculoCard(v, "estado")}
+                  </Aparece>
                 ))}
-                <div style={{ color: "var(--gray)", fontSize: 12 }}>Para cambiar o quitar una patente, usa el menú ⋮ de su tarjeta en Inicio.</div>
               </div>
             )}
             {resto}
@@ -471,63 +476,5 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
       </div>
       </main>
     </div>
-  );
-}
-
-type Pestana = "inicio" | "comprar" | "invita" | "cuenta";
-
-const PESTANAS: { id: Pestana; nombre: string; icono: React.ReactNode }[] = [
-  { id: "inicio", nombre: "Inicio", icono: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /> },
-  {
-    id: "comprar",
-    nombre: "Comprar",
-    icono: (
-      <>
-        <circle cx="9" cy="20" r="1.5" />
-        <circle cx="18" cy="20" r="1.5" />
-        <path d="M2 3h3l3 12h11l2-8H6" />
-      </>
-    ),
-  },
-  {
-    id: "invita",
-    nombre: "Invita",
-    icono: (
-      <>
-        <rect x="3" y="8" width="18" height="13" rx="1" />
-        <path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1" />
-      </>
-    ),
-  },
-  {
-    id: "cuenta",
-    nombre: "Cuenta",
-    icono: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
-      </>
-    ),
-  },
-];
-
-function BarraPestanas({ actual, onCambiar }: { actual: Pestana; onCambiar: (p: Pestana) => void }) {
-  return (
-    <nav className="app-tabs-barra" aria-label="Secciones">
-      {PESTANAS.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          className={p.id === actual ? "on" : undefined}
-          aria-current={p.id === actual ? "page" : undefined}
-          onClick={() => onCambiar(p.id)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden>
-            {p.icono}
-          </svg>
-          {p.nombre}
-        </button>
-      ))}
-    </nav>
   );
 }

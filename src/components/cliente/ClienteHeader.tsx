@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import CarritoBadge from "@/components/cliente/CarritoBadge";
+import EnlaceInicio from "@/components/cliente/EnlaceInicio";
 
 // Header compartido de todas las páginas de cliente fuera de la landing
 // (/cliente, /servicios/*, /cliente/detailing) — antes cada página repetía
@@ -30,9 +31,9 @@ export default function ClienteHeader({
             </svg>
           </Link>
         )}
-        <Link href="/" aria-label="Ir al inicio">
+        <EnlaceInicio aria-label="Ir al inicio">
           <Image src="/logo-oscuro.png" alt="ZPlash" width={606} height={151} className="logo-principal logo-recortado" priority />
-        </Link>
+        </EnlaceInicio>
         <span className="mode">{titulo}</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
