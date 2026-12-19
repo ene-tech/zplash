@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { fmtCLP } from "@/lib/helpers";
 import { textoDuracion } from "@/lib/agendaWeb";
 import { minutosDesdeMedianoche } from "@/lib/agenda";
 import { CampoCelular } from "@/components/cliente/pagarForm/CampoCelular";
 import BloqueDelDia from "@/components/cliente/BloqueDelDia";
+import IngresoCliente from "./IngresoCliente";
 import type { AgendaServicio } from "./useAgendarServicio";
 
 const etiquetaDia = (fecha: string) =>
@@ -88,9 +90,75 @@ export function ElegirDiaHora({ a, servicio }: { a: AgendaServicio; servicio: st
   );
 }
 
-/** Resumen de la hora, datos del cliente y código por SMS. Solo con hora elegida. */
+const ESTILO_CHIP = { padding: "11px 14px", textAlign: "center", fontWeight: 700 } as const;
+
+/** Autos de la cuenta, o escribir la patente de otro. */
+function ElegirPatente({ a }: { a: AgendaServicio }) {
+  // El formulario se vuelve a montar al cambiar de día u hora: parte de lo ya escrito.
+  const [otra, setOtra] = useState(!!a.patente && !a.autosCuenta.includes(a.patente));
+  const campo = (
+    <input
+      id="agendar-patente"
+      value={a.patente}
+      onChange={(e) => a.cambiarPatente(e.target.value.toUpperCase())}
+      placeholder="AB1234"
+      autoCapitalize="characters"
+      maxLength={8}
+    />
+  );
+  if (!a.autosCuenta.length) {
+    return (
+      <div className="field" style={{ marginTop: 14 }}>
+        <label htmlFor="agendar-patente">Patente *</label>
+        {campo}
+      </div>
+    );
+  }
+  return (
+    <div className="field" style={{ marginTop: 14 }}>
+      <label htmlFor={otra ? "agendar-patente" : undefined}>¿Qué auto traes? *</label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: otra ? 10 : 0 }}>
+        {a.autosCuenta.map((p) => {
+          const elegido = !otra && a.patente === p;
+          return (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={elegido}
+              className={`service-btn ${elegido ? "selected" : ""}`}
+              style={ESTILO_CHIP}
+              onClick={() => {
+                setOtra(false);
+                a.cambiarPatente(p);
+              }}
+            >
+              {p}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          aria-pressed={otra}
+          className={`service-btn ${otra ? "selected" : ""}`}
+          style={ESTILO_CHIP}
+          onClick={() => {
+            setOtra(true);
+            a.cambiarPatente("");
+          }}
+        >
+          Otro auto
+        </button>
+      </div>
+      {otra && campo}
+    </div>
+  );
+}
+
+/** Resumen de la hora y, según si es cliente o es nuevo, ingreso a la cuenta o
+ * datos con código por SMS. Solo con hora elegida. */
 export function DatosReserva({ a, servicio }: { a: AgendaServicio; servicio: string }) {
-  const { agenda, fecha, horaValida, comprobante, enviando, err } = a;
+  const { agenda, fecha, horaValida, enviando, tipo, cuenta } = a;
+  const listoParaDatos = tipo === "nuevo" || !!cuenta;
   if (!agenda || !fecha || !horaValida) return null;
   return (
     <>
@@ -101,17 +169,43 @@ export function DatosReserva({ a, servicio }: { a: AgendaServicio; servicio: str
         <br />
         Total: <strong>{fmtCLP(agenda.precio)}</strong>
       </p>
-      <div className="field" style={{ marginTop: 14 }}>
-        <label htmlFor="agendar-patente">Patente *</label>
-        <input
-          id="agendar-patente"
-          value={a.patente}
-          onChange={(e) => a.setPatente(e.target.value.toUpperCase())}
-          placeholder="AB1234"
-          autoCapitalize="characters"
-          maxLength={8}
-        />
+      <div role="group" aria-label="¿Ya eres cliente?" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 16 }}>
+        {(
+          [
+            ["actual", "Ya soy cliente"],
+            ["nuevo", "Soy nuevo"],
+          ] as const
+        ).map(([t, texto]) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={tipo === t}
+            className={`service-btn ${tipo === t ? "selected" : ""}`}
+            style={ESTILO_CHIP}
+            disabled={enviando}
+            onClick={() => a.cambiarTipo(t)}
+          >
+            {texto}
+          </button>
+        ))}
       </div>
+      {tipo === "actual" && !cuenta && <IngresoCliente alIngresar={a.alIngresar} />}
+      {listoParaDatos && <FormularioDatos a={a} />}
+    </>
+  );
+}
+
+function FormularioDatos({ a }: { a: AgendaServicio }) {
+  const { agenda, comprobante, enviando, err, cuenta, tipo } = a;
+  if (!agenda) return null;
+  return (
+    <>
+      {cuenta && (
+        <p style={{ color: "var(--gray)", fontSize: 13.5, margin: "14px 0 0", overflowWrap: "anywhere" }}>
+          Reservas con tu cuenta {cuenta.email}
+        </p>
+      )}
+      <ElegirPatente key={tipo} a={a} />
       <div className="field" style={{ marginTop: 14 }}>
         <label htmlFor="agendar-nombre">Nombre *</label>
         <input id="agendar-nombre" value={a.nombre} onChange={(e) => a.setNombre(e.target.value)} autoComplete="name" maxLength={80} />
@@ -148,10 +242,11 @@ export function DatosReserva({ a, servicio }: { a: AgendaServicio; servicio: str
         </div>
       )}
       <button type="button" className="btn" style={{ marginTop: 16, width: "100%" }} onClick={() => a.reservar()} disabled={enviando || a.cargando}>
-        {comprobante ? (enviando ? "Confirmando..." : "Confirmar hora") : enviando ? "Enviando código..." : "Agendar hora gratis"}
+        {comprobante ? (enviando ? "Confirmando..." : "Confirmar hora") : enviando ? (a.sinCodigo ? "Agendando..." : "Enviando código...") : "Agendar hora gratis"}
       </button>
       <p style={{ color: "var(--gray)", fontSize: 12.5, marginTop: 10 }}>
-        No pagas nada ahora: pagas {fmtCLP(agenda.precio)} en el local, con boleta o factura. Te mandamos un código por SMS para confirmar.
+        No pagas nada ahora: pagas {fmtCLP(agenda.precio)} en el local, con boleta o factura.
+        {!a.sinCodigo && " Te mandamos un código por SMS para confirmar."}
       </p>
     </>
   );

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isValidPatente, normPlate } from "@/lib/helpers";
+import { formatTelefono, isValidPatente, normPlate } from "@/lib/helpers";
 import { hhmmDeMinutos, type JornadaWeb } from "@/lib/agendaWeb";
 import { minutosDesdeMedianoche } from "@/lib/agenda";
 import { trackAgendaMeta } from "@/lib/metaPixel";
 import { CELULAR_INICIAL, errorCelular } from "@/components/cliente/pagarForm/CampoCelular";
+import { useSesionCliente } from "@/hooks/useSesionCliente";
+import type { SesionCliente } from "@/lib/sesionCliente";
 import type { TamanoVehiculo } from "@/types";
 
 type Dia = { fecha: string; horas: string[]; jornada: JornadaWeb | null };
@@ -39,6 +41,10 @@ export function useAgendarServicio({
   // Con su día: si la agenda nueva obliga a cambiar de día, la hora no se
   // traspasa sola al otro (el cliente reservaría un día que no eligió).
   const [elegida, setElegida] = useState<{ fecha: string; hora: string } | null>(null);
+  // "actual" entra a su cuenta y reserva con sus datos; "nuevo" los escribe y
+  // confirma el celular por SMS. null = todavía no elige.
+  const [tipo, setTipo] = useState<"actual" | "nuevo" | null>(null);
+  const { sesion, refrescar } = useSesionCliente();
   const [patente, setPatente] = useState("");
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState(CELULAR_INICIAL);
@@ -49,6 +55,23 @@ export function useAgendarServicio({
   const [comprobante, setComprobante] = useState<string | null>(null);
   const [codigo, setCodigo] = useState("");
   const [reservada, setReservada] = useState<{ servicio: string; fecha: string; hora: string; termina: string | null; precio: number } | null>(null);
+
+  function llenarDatos(cuenta: SesionCliente | null) {
+    // Con más de un auto elige el cliente: adivinar agendaría el equivocado.
+    setPatente(cuenta?.vehiculos.length === 1 ? cuenta.vehiculos[0].patente : "");
+    setNombre(cuenta?.nombre ?? "");
+    setTelefono(formatTelefono(cuenta?.telefono) || CELULAR_INICIAL);
+    setComprobante(null);
+  }
+
+  // Ya venía con su sesión abierta, o acaba de ingresar. Si la sesión carga
+  // tarde y ya eligió "Soy nuevo", no se le pisa lo que escribió.
+  const [sesionCargada, setSesionCargada] = useState<SesionCliente | null>(null);
+  if (sesion && sesion !== sesionCargada && tipo !== "nuevo") {
+    setSesionCargada(sesion);
+    setTipo("actual");
+    llenarDatos(sesion);
+  }
 
   useEffect(() => {
     if (!tamano) return;
@@ -84,9 +107,15 @@ export function useAgendarServicio({
   const horaValida = elegida && elegida.fecha === fecha && dia?.horas.includes(elegida.hora) ? elegida.hora : null;
   const termina = horaValida && agenda ? hhmmDeMinutos(minutosDesdeMedianoche(horaValida) + agenda.duracion) : null;
 
+  const autosCuenta = tipo === "actual" ? (sesion?.vehiculos.map((v) => v.patente) ?? []) : [];
+  // Mismo criterio que confirmadoPorCuenta en /api/agenda/reservar, que es quien decide.
+  // Mientras no elige entre sus autos tampoco se le anuncia un SMS que no va a llegar.
+  const sinCodigo = autosCuenta.some((p) => !patente || p === normPlate(patente)) && formatTelefono(telefono) === formatTelefono(sesion?.telefono);
+
   async function reservar(pedirOtro = false) {
     const p = normPlate(patente);
     if (!tamano || !fecha || !horaValida) return setErr("Elige el día y la hora.");
+    if (!p) return setErr("Falta la patente de tu auto.");
     if (!isValidPatente(p)) return setErr("Patente inválida. Ej: AB1234 o ABCD12.");
     if (nombre.trim().length < 2) return setErr("Ingresa tu nombre.");
     const errTel = errorCelular(telefono);
@@ -153,8 +182,24 @@ export function useAgendarServicio({
     setElegida,
     horaValida,
     termina,
+    tipo,
+    cambiarTipo: (t: "actual" | "nuevo") => {
+      if (t === tipo) return;
+      setTipo(t);
+      setErr("");
+      llenarDatos(t === "actual" ? (sesion ?? null) : null);
+    },
+    /** Cuenta con la que se reserva; null si es cliente nuevo o falta ingresar. */
+    cuenta: tipo === "actual" ? (sesion ?? null) : null,
+    alIngresar: refrescar,
+    autosCuenta,
+    sinCodigo,
     patente,
-    setPatente,
+    cambiarPatente: (p: string) => {
+      setPatente(p);
+      // De vuelta a un auto de su cuenta: el código que pidió para otro ya no hace falta.
+      if (autosCuenta.includes(p)) setComprobante(null);
+    },
     nombre,
     setNombre,
     telefono,

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { CAMPANA_SMS_CITA_AGENDADA, textoSmsCitaAgendada } from "@/lib/agendaWeb";
 import { CAMPANA_SMS_CODIGO_AGENDA, emitirCodigoAgenda, textoSmsCodigoAgenda, verificarCodigoAgenda } from "@/lib/agendaCodigoSms";
-import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
+import { leerSesionCliente } from "@/lib/auth/clienteSession";
+import { origenValido } from "@/lib/csrf";
+import { buscarClientePorPatente, getClientesByIds } from "@/lib/dataAccess/clientes";
 import { conjuntoParaAgendar, esTamano, motivoNoReservable, reservarSinPago } from "@/lib/dataAccess/agendaWeb";
-import { isValidPatente, MENSAJE_PAGO_NON_GRATO, normPlate } from "@/lib/helpers";
+import { formatTelefono, isValidPatente, MENSAJE_PAGO_NON_GRATO, normPlate } from "@/lib/helpers";
 import { telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { enviarSms } from "@/lib/sms/enviar";
@@ -18,6 +20,20 @@ const MENSAJE_NO_RESERVABLE = {
   tope_diario: "Hoy no podemos tomar más horas por la web. Escríbenos por WhatsApp y te agendamos.",
 } as const;
 
+/** Cliente que ya entró a su cuenta: reserva sin código por SMS (decisión del
+ * usuario, 19-dic-2026), solo con un auto de esa cuenta y el celular que tiene
+ * registrado. Con otro auto u otro celular se pide el código igual.
+ * Ese celular no está verificado (se cambia libremente en "Mis datos"), así que
+ * cada cuenta tiene pocos intentos al día sin código: después se le pide. */
+async function confirmadoPorCuenta(request: NextRequest, patente: string, telefono: string): Promise<boolean> {
+  if (!origenValido(request)) return false;
+  const sesion = await leerSesionCliente();
+  if (!sesion) return false;
+  const fichas = await getClientesByIds(sesion.clienteIds);
+  if (!fichas.some((f) => f.patente === patente) || !fichas.some((f) => formatTelefono(f.telefono) === telefono)) return false;
+  return !(await rateLimited(`agenda-cuenta:${sesion.email.toLowerCase()}`, 3, 24 * 60 * 60 * 1000));
+}
+
 // Agendar un servicio adicional desde /servicios/[id] sin pagar (decisión del
 // usuario, 18-dic-2026): la cita queda en la Agenda del mesón y se cobra en el
 // local. Pública; la protegen el código por SMS (el celular tiene que ser de
@@ -27,7 +43,8 @@ const MENSAJE_NO_RESERVABLE = {
 //
 // Dos pasos con el mismo cuerpo: sin `codigo` valida los datos y manda el SMS
 // con el código (responde `{ codigoEnviado, comprobante }`); con `codigo` y
-// `comprobante` lo verifica y recién ahí agenda.
+// `comprobante` lo verifica y recién ahí agenda. Quien ya entró a su cuenta
+// agenda en el primer llamado (ver confirmadoPorCuenta).
 export async function POST(request: NextRequest) {
   try {
     const ip = clienteIp(request);
@@ -67,7 +84,8 @@ export async function POST(request: NextRequest) {
     const codigo = typeof body?.codigo === "string" ? body.codigo.trim() : "";
     const comprobante = typeof body?.comprobante === "string" ? body.comprobante.slice(0, 500) : "";
     const reserva = { fecha, hora, duracion: servicio.duracion, patente, telefono };
-    if (!codigo) {
+    const porCuenta = !codigo && (await confirmadoPorCuenta(request, patente, telefono));
+    if (!codigo && !porCuenta) {
       // Mandar códigos cuesta y llega a un celular que quizá no es de quien
       // pide: pocos por conexión y por celular. La conexión va primero para
       // que un pedido que ella rechaza no gaste el cupo del celular (que
@@ -100,16 +118,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ codigoEnviado: true, comprobante: emitido.comprobante });
     }
 
-    // 5 intentos por celular cada 15 minutos: con 6 dígitos no alcanza para adivinar.
-    if (await rateLimited(`agenda-verificar:${telefono}`, 5, 15 * 60 * 1000)) {
-      return NextResponse.json({ error: "Demasiados intentos con el código. Pide uno nuevo en unos minutos." }, { status: 429 });
-    }
-    const verificado = verificarCodigoAgenda(comprobante, telefono, codigo);
-    if (verificado !== "ok") {
-      return NextResponse.json(
-        { error: verificado === "vencido" ? "El código venció. Pide uno nuevo." : "Código incorrecto. Revisa el SMS." },
-        { status: 400 }
-      );
+    if (!porCuenta) {
+      // 5 intentos por celular cada 15 minutos: con 6 dígitos no alcanza para adivinar.
+      if (await rateLimited(`agenda-verificar:${telefono}`, 5, 15 * 60 * 1000)) {
+        return NextResponse.json({ error: "Demasiados intentos con el código. Pide uno nuevo en unos minutos." }, { status: 429 });
+      }
+      const verificado = verificarCodigoAgenda(comprobante, telefono, codigo);
+      if (verificado !== "ok") {
+        return NextResponse.json(
+          { error: verificado === "vencido" ? "El código venció. Pide uno nuevo." : "Código incorrecto. Revisa el SMS." },
+          { status: 400 }
+        );
+      }
     }
 
     const r = await reservarSinPago(db, {
