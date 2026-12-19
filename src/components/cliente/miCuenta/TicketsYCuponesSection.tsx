@@ -38,10 +38,14 @@ export function TicketsYCuponesSection({
   cupones,
   vehiculos,
   onAgregado,
+  enTarjetas = false,
 }: {
   cupones: CuponCuenta[];
   vehiculos: VehiculoSesion[];
   onAgregado: () => void;
+  /** App nativa: un ticket por tarjeta en vez de la tabla, que en el teléfono
+   * obligaba a deslizar de lado. */
+  enTarjetas?: boolean;
 }) {
   const [eliminando, setEliminando] = useState("");
   const sueltos = cupones.filter((c) => !c.loteId);
@@ -64,6 +68,23 @@ export function TicketsYCuponesSection({
     setEliminando("");
   }
 
+  const acciones = (c: CuponCuenta) => (
+    <span style={{ display: "inline-flex", gap: 8, marginLeft: enTarjetas ? 0 : 8 }}>
+      {c.estado === "Caducado" && (
+        <button
+          type="button"
+          className="btn ghost"
+          style={{ marginTop: enTarjetas ? 0 : undefined, padding: "2px 8px", fontSize: 12 }}
+          onClick={() => eliminar(c.codigo)}
+          disabled={eliminando === c.codigo}
+          aria-label={`Eliminar ticket ${c.codigo}`}
+        >
+          {eliminando === c.codigo ? "..." : "Eliminar"}
+        </button>
+      )}
+    </span>
+  );
+
   return (
     <>
       <PacksTicketsGestion cupones={cupones} vehiculos={vehiculos} onCambio={onAgregado} />
@@ -72,7 +93,32 @@ export function TicketsYCuponesSection({
           <h3 style={{ margin: 0 }}>Mis tickets y cupones</h3>
           <AgregarCupon vehiculos={vehiculos} onAgregado={onAgregado} />
         </div>
-        {sueltos.length > 0 ? (
+        {sueltos.length > 0 && enTarjetas ? (
+          <div style={{ display: "grid", gap: 10 }}>
+            {sueltos.map((c) => (
+              <article key={c.codigo} className={c.estado === "Disponible" ? "app-ticket" : "app-ticket apagado"}>
+                <div className="app-ticket-cuerpo">
+                  <strong>{c.beneficio}</strong>
+                  <span>
+                    {c.nombreLote}
+                    {c.totalLote > 1 && ` · N° ${c.numeroLote}/${c.totalLote}`}
+                  </span>
+                  <span>
+                    {c.fechaUso
+                      ? `Usado el ${new Date(c.fechaUso).toLocaleDateString("es-CL")}`
+                      : `Válido hasta el ${fmtCaducidad(c.fechaCaducidad)} (incluido)`}
+                  </span>
+                  {c.patente && <span>{c.patente}</span>}
+                </div>
+                <div className="app-ticket-talon">
+                  <span className="app-ticket-codigo">{c.codigo}</span>
+                  <span className={`status-pill ${c.estado === "Disponible" ? "ok" : "warn"}`}>{c.estado}</span>
+                  {acciones(c)}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : sueltos.length > 0 ? (
           <div className="table-scroll">
             <table>
               <thead>
@@ -103,18 +149,7 @@ export function TicketsYCuponesSection({
                     </td>
                     <td>
                       <span className={`status-pill ${estadoClase(c.estado)}`}>{c.estado}</span>
-                      {c.estado === "Caducado" && (
-                        <button
-                          type="button"
-                          className="btn ghost"
-                          style={{ marginLeft: 8, padding: "2px 8px", fontSize: 12 }}
-                          onClick={() => eliminar(c.codigo)}
-                          disabled={eliminando === c.codigo}
-                          aria-label={`Eliminar ticket ${c.codigo}`}
-                        >
-                          {eliminando === c.codigo ? "..." : "Eliminar"}
-                        </button>
-                      )}
+                      {acciones(c)}
                     </td>
                     <td>{fmtCaducidad(c.fechaCaducidad)}</td>
                     <td>{c.patente || "-"}</td>
