@@ -4143,6 +4143,17 @@ body:has(.aviso-cookies) #app {
   display: inline-block;
   text-decoration: none;
 }
+.app-volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  margin: 0 0 16px;
+}
+/* El carrito es de la tienda web: en la app sacaba al cliente de Mi Cuenta. */
+.tema-app #app:has(.app-tabs-barra) .carrito-link {
+  display: none;
+}
 .app-pack-cifra {
   display: flex;
   align-items: flex-end;
