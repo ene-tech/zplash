@@ -3,6 +3,7 @@ import "server-only";
 import nodemailer, { type SendMailOptions } from "nodemailer";
 import { conConexionImap, transporteSmtp, usuarioBuzon } from "./cliente";
 import { listarCarpetas } from "./leer";
+import { NOMBRE_REMITENTE } from "@/lib/mailing/direcciones";
 import type { EnvioCorreo, ResultadoEnvioCorreo } from "@/types";
 
 // Adjunto ya leído en memoria (viene de un File subido en /api/correo/enviar,
@@ -47,7 +48,7 @@ async function guardarEnEnviados(raw: Buffer): Promise<void> {
 export async function enviarCorreo(envio: EnvioCorreo, adjuntos?: AdjuntoParaEnviar[]): Promise<ResultadoEnvioCorreo> {
   const mailOptions = {
     // Con nombre: sin él, Gmail muestra como remitente solo "info".
-    from: { name: "ZPlash Car Wash", address: usuarioBuzon() },
+    from: { name: NOMBRE_REMITENTE, address: usuarioBuzon() },
     to: envio.para.join(", "),
     cc: envio.cc?.length ? envio.cc.join(", ") : undefined,
     bcc: envio.bcc?.length ? envio.bcc.join(", ") : undefined,

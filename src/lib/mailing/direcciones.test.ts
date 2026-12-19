@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emailValido, motivoEmailInvalido, normalizarEmail } from "./direcciones";
+import { emailValido, motivoEmailInvalido, normalizarEmail, remitenteConNombre } from "./direcciones";
 
 describe("normalizarEmail", () => {
   it("quita espacios al borde (NBSP y tabs incluidos) y pasa a minúsculas, sin tocar los internos", () => {
@@ -54,5 +54,11 @@ describe("emailValido / motivoEmailInvalido", () => {
   it("una dirección con espacios internos sigue sin mandarse después de normalizar", () => {
     expect(motivoEmailInvalido(normalizarEmail("Juan Perez@gmail.com"))).toContain("espacios");
     expect(motivoEmailInvalido(normalizarEmail("ana@gmail. com"))).toContain("espacios");
+  });
+});
+
+describe("remitenteConNombre", () => {
+  it.each(["no-reply@zplash.cl", " no-reply@zplash.cl ", "ZPlash <no-reply@zplash.cl>"])("%s", (from) => {
+    expect(remitenteConNombre(from)).toBe("ZPlash Car Wash <no-reply@zplash.cl>");
   });
 });

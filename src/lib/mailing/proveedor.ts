@@ -6,7 +6,7 @@ import { buscarSupresionCorreo } from "@/lib/dataAccess/correosSuprimidos";
 import { registrarCorreoAutomatico } from "@/lib/dataAccess/mail";
 import { uid } from "@/lib/helpers";
 import { linksConOrigen } from "@/lib/helpers/utm";
-import { motivoEmailInvalido, normalizarEmail } from "./direcciones";
+import { motivoEmailInvalido, normalizarEmail, remitenteConNombre } from "./direcciones";
 import { enviarPorSes, type CredencialesAws, type ErrorSes } from "./ses";
 
 // Capa de envío de correo TRANSACCIONAL (confirmaciones de compra, avisos de
@@ -167,11 +167,13 @@ async function enviarPorProveedor(
  */
 export async function enviarCorreoTransaccional(envio: EnvioCorreoTransaccional): Promise<ResultadoEnvioTransaccional> {
   const proveedor = proveedorConfigurado();
-  const from = process.env.MAIL_FROM_ADDRESS;
-  if (!proveedor || !from) {
+  const remitente = process.env.MAIL_FROM_ADDRESS;
+  if (!proveedor || !remitente) {
     console.error("Envío de correo transaccional omitido: falta configurar el proveedor (RESEND_API_KEY o AWS_SES_*) o MAIL_FROM_ADDRESS", envio.subject, envio.to);
     return { ok: false, error: "no configurado" };
   }
+
+  const from = remitenteConNombre(remitente);
 
   const registrar = (r: { para: string; estado: "enviado" | "error"; error?: string; proveedorId?: string }) =>
     registrarCorreoAutomatico({
