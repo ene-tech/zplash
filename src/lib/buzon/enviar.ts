@@ -45,9 +45,9 @@ async function guardarEnEnviados(raw: Buffer): Promise<void> {
 // guardar la copia no se reporta como error del envío: el correo ya salió,
 // solo no quedará visible en la pestaña Enviados de este panel.
 export async function enviarCorreo(envio: EnvioCorreo, adjuntos?: AdjuntoParaEnviar[]): Promise<ResultadoEnvioCorreo> {
-  const de = usuarioBuzon();
   const mailOptions = {
-    from: de,
+    // Con nombre: sin él, Gmail muestra como remitente solo "info".
+    from: { name: "ZPlash Car Wash", address: usuarioBuzon() },
     to: envio.para.join(", "),
     cc: envio.cc?.length ? envio.cc.join(", ") : undefined,
     bcc: envio.bcc?.length ? envio.bcc.join(", ") : undefined,
