@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { abrirAjustesApp, activarAvisosApp, escucharToquesPush, type EstadoAvisosApp } from "@/lib/appNativa";
+import { FilaEnVivo } from "./FilaEnVivo";
 
 // Versión de ActivarNotificaciones para la app nativa: push por Firebase y
 // descuento al pasar cerca del local (geocerca). Explica el porqué ANTES de
@@ -23,9 +24,13 @@ export function ActivarAvisosApp() {
       .catch(() => setEstado({ push: false, geocerca: "inactiva" }));
   }, []);
 
+  if (!estado) return null;
+  // La fila en vivo es solo para quien ya aceptó los avisos y la ubicación
+  // (pedido del dueño, dic-2026): ocupa el lugar de esta tarjeta.
+  if (estado.push && estado.geocerca === "activa") return <FilaEnVivo />;
   // "inactiva" con push activo = el local todavía no tiene zona configurada
   // (o es iOS, sin geocerca aún): no hay nada que pedirle al cliente.
-  if (!estado || (estado.push && (estado.geocerca === "activa" || estado.geocerca === "inactiva"))) return null;
+  if (estado.push && estado.geocerca === "inactiva") return null;
 
   const activar = async () => {
     setCargando(true);
@@ -46,8 +51,8 @@ export function ActivarAvisosApp() {
           </>
         ) : (
           <>
-            Activa los avisos: te contamos cuando tu plan está por vencer y, si pasas cerca de ZPlash, te avisamos si tienes un
-            descuento esperándote. Solo usamos tu ubicación para saber si estás cerca del local; no la guardamos.
+            Activa los avisos para recibir las mejores promos de clientes VIP y descuentos cuando pases cerca de ZPlash, aunque la
+            app esté cerrada. Solo usamos tu ubicación para saber si estás cerca del local; no la guardamos.
           </>
         )}
       </div>

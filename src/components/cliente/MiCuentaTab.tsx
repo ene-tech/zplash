@@ -11,7 +11,6 @@ import { VehiculoCard } from "@/components/cliente/miCuenta/VehiculoCard";
 import { AgregarPatente } from "@/components/cliente/miCuenta/AgregarPatente";
 import { OtpLoginForm } from "@/components/cliente/miCuenta/OtpLoginForm";
 import { ActivarNotificaciones } from "@/components/cliente/miCuenta/ActivarNotificaciones";
-import { FilaEnVivo } from "@/components/cliente/miCuenta/FilaEnVivo";
 import { RenovacionLegacyCard } from "@/components/cliente/miCuenta/RenovacionLegacyCard";
 import { AgregarTarjeta } from "@/components/cliente/miCuenta/AgregarTarjeta";
 import { EliminarTarjeta } from "@/components/cliente/miCuenta/EliminarTarjeta";
@@ -337,7 +336,6 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
       <PromoModal />
       {politicasAceptadas === false && <AvisoPoliticas onAceptado={() => setPoliticasAceptadas(true)} />}
       <ActivarNotificaciones />
-      <FilaEnVivo />
     </>
   );
   const invitar = (resumen: boolean) => (

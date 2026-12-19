@@ -37,13 +37,16 @@ export async function subirBannerServicio(servicioId: string, file: File): Promi
 }
 
 const CAMARA_FILA_BUCKET = "camara-fila";
-const CAMARA_FILA_PATH = "actual.jpg";
+/** Cámaras de la fila: una sola foto por cámara en el bucket, la última. */
+const CAMARAS_FILA: Record<number, string> = { 1: "actual.jpg", 2: "actual-2.jpg" };
 
-/** Pisa la única foto del bucket con la última que mandó el script del local. true si quedó guardada. */
-export async function subirFotoFila(bytes: Uint8Array): Promise<boolean> {
+/** Pisa la foto de esa cámara con la última que mandó el script del local. true si quedó guardada. */
+export async function subirFotoFila(bytes: Uint8Array, camara: number): Promise<boolean> {
+  const ruta = CAMARAS_FILA[camara];
+  if (!ruta) return false;
   const { error } = await getSupabaseAdmin()
     .storage.from(CAMARA_FILA_BUCKET)
-    .upload(CAMARA_FILA_PATH, bytes, { upsert: true, contentType: "image/jpeg" });
+    .upload(ruta, bytes, { upsert: true, contentType: "image/jpeg" });
   if (error) {
     console.error("Error subiendo foto de la fila", error);
     return false;
@@ -52,24 +55,28 @@ export async function subirFotoFila(bytes: Uint8Array): Promise<boolean> {
 }
 
 /**
- * URL firmada corta de la última foto de la fila + cuándo se subió, o null si
- * todavía no hay ninguna. Firmada y no pública porque el bucket es privado
- * (ver supabase/add-camara-fila.sql): la URL la entrega /api/cliente/fila
- * solo después de verificar sesión y plan vigente, y expira en 60s para que
- * no sirva de enlace permanente compartible.
+ * Por cámara, URL firmada corta de su última foto + cuándo se subió. Faltan
+ * las que nunca subieron una. Firmadas y no públicas porque el bucket es
+ * privado (ver supabase/add-camara-fila.sql): las entrega /api/cliente/fila
+ * solo después de verificar quién las pide, y expiran en 60s para que no
+ * sirvan de enlace permanente compartible.
  */
-export async function leerFotoFila(): Promise<{ url: string; capturadoEn: string | null } | null> {
-  const admin = getSupabaseAdmin();
+export async function leerFotosFila(): Promise<{ camara: number; url: string; capturadoEn: string | null }[]> {
+  const bucket = getSupabaseAdmin().storage.from(CAMARA_FILA_BUCKET);
   // list() en vez de un campo propio en la base: el bucket ya guarda
   // updated_at por objeto, y es el único dato que falta (ver fotoFilaFresca).
-  const { data: archivos } = await admin.storage.from(CAMARA_FILA_BUCKET).list("", { search: CAMARA_FILA_PATH });
-  const archivo = archivos?.find((a) => a.name === CAMARA_FILA_PATH);
-  if (!archivo) return null;
-
-  const { data, error } = await admin.storage.from(CAMARA_FILA_BUCKET).createSignedUrl(CAMARA_FILA_PATH, 60);
-  if (error || !data) {
-    console.error("Error firmando la foto de la fila", error);
-    return null;
-  }
-  return { url: data.signedUrl, capturadoEn: archivo.updated_at };
+  const { data: archivos } = await bucket.list("");
+  const fotos = await Promise.all(
+    Object.entries(CAMARAS_FILA).map(async ([camara, ruta]) => {
+      const archivo = archivos?.find((a) => a.name === ruta);
+      if (!archivo) return null;
+      const { data, error } = await bucket.createSignedUrl(ruta, 60);
+      if (error || !data) {
+        console.error("Error firmando la foto de la fila", error);
+        return null;
+      }
+      return { camara: Number(camara), url: data.signedUrl, capturadoEn: archivo.updated_at };
+    })
+  );
+  return fotos.filter((f) => f !== null);
 }
