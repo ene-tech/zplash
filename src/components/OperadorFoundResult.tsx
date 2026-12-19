@@ -14,6 +14,7 @@ import {
   planVigente,
   pasesIncluidos,
   plateEstadoCls,
+  DIAS_VENTANA_NIVEL,
 } from "@/lib/helpers";
 import type { Cliente, Ingreso } from "@/types";
 import { DetailList, DetailRow } from "@/components/DetailList";
@@ -200,7 +201,7 @@ export default function OperadorFoundResult({
               <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <NivelBadge id={r.nivel.nivel.id} nombre={r.nivel.nivel.nombre} chico />
                 <span style={{ fontSize: 12, opacity: 0.75 }}>
-                  {fmtCLP(r.nivel.gasto)} en 90 días
+                  {fmtCLP(r.nivel.gasto)} en {DIAS_VENTANA_NIVEL} días{r.patentesCuenta > 1 ? ` entre sus ${r.patentesCuenta} patentes` : ""}
                   {r.nivel.siguiente ? ` · faltan ${fmtCLP(r.nivel.faltaParaSubir)} para ${r.nivel.siguiente.nombre}` : ""}
                 </span>
               </span>

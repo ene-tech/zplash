@@ -383,7 +383,7 @@ async function variablesCalculadas(plantilla: PlantillaWhatsapp, cliente: Client
   }
   if (pideVariable(plantilla, "lavadosRestantes")) {
     const filas = await getDb()
-      .select({ id: ingresosTabla.id, clienteId: ingresosTabla.clienteId, fecha: ingresosTabla.fecha, esGarantia: ingresosTabla.esGarantia })
+      .select({ id: ingresosTabla.id, clienteId: ingresosTabla.clienteId, fecha: ingresosTabla.fecha, esGarantia: ingresosTabla.esGarantia, viaCupon: ingresosTabla.viaCupon })
       .from(ingresosTabla)
       .where(eq(ingresosTabla.clienteId, cliente.id));
     const restantes = pasesRestantes(filas as Ingreso[], cliente);

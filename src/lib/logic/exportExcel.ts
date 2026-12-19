@@ -72,10 +72,35 @@ export function esVentaDeTienda(v: Venta, idsConLineas: Set<string>): boolean {
   return v.tipo === TIPO_VENTA_PRODUCTOS || (v.tipo === TIPO_VENTA_REEMBOLSO && idsConLineas.has(v.id));
 }
 
+/** Lo cobrado por cada línea (por id de línea). Las líneas guardan el precio de
+ * lista y la venta lo que se pagó: un código, un vale o un regalo la rebaja
+ * (ver armarVentaPos). Se reparte en proporción y la última línea se lleva el
+ * redondeo, así la suma es la misma plata que muestra el Cierre. */
+function cobradoPorLinea(ventaPorId: Map<string, Venta>, items: VentaItem[]): Map<string, number> {
+  const porVenta = new Map<string, VentaItem[]>();
+  for (const it of items) {
+    if (ventaPorId.has(it.ventaId)) porVenta.set(it.ventaId, [...(porVenta.get(it.ventaId) ?? []), it]);
+  }
+  const cobrado = new Map<string, number>();
+  for (const [ventaId, lineas] of porVenta) {
+    const precio = ventaPorId.get(ventaId)!.precio;
+    const lista = lineas.reduce((s, it) => s + it.cantidad * it.precioUnitario, 0);
+    let resto = precio;
+    for (const [i, it] of lineas.entries()) {
+      const parte = lista ? Math.round((it.cantidad * it.precioUnitario * precio) / lista) : 0;
+      const monto = i === lineas.length - 1 ? resto : parte;
+      cobrado.set(it.id, monto);
+      resto -= monto;
+    }
+  }
+  return cobrado;
+}
+
 /** Hoja "Resumen" del cierre de la tienda: totales del período, por método de
  * pago y cuánto vendió cada vendedor (neto de las devoluciones que registró). */
 export function filasResumenPos(ventasPos: Venta[], items: VentaItem[], rango: string): (string | number)[][] {
   const ventaPorId = new Map(ventasPos.map((v) => [v.id, v]));
+  const cobrado = cobradoPorLinea(ventaPorId, items);
   const tickets = new Set<string>();
   const devoluciones = new Set<string>();
   const porMetodo = new Map<string, number>();
@@ -85,7 +110,7 @@ export function filasResumenPos(ventasPos: Venta[], items: VentaItem[], rango: s
     const venta = ventaPorId.get(it.ventaId);
     if (!venta) continue;
     (venta.tipo === TIPO_VENTA_REEMBOLSO ? devoluciones : tickets).add(venta.id);
-    const monto = it.cantidad * it.precioUnitario;
+    const monto = cobrado.get(it.id) ?? 0;
     const metodo = metodoPagoLabel(venta);
     const vendedor = venta.creadoPor || "Sin registrar";
     porMetodo.set(metodo, (porMetodo.get(metodo) || 0) + monto);
@@ -108,7 +133,8 @@ export function filasResumenPos(ventasPos: Venta[], items: VentaItem[], rango: s
 }
 
 /** Hoja "Ventas POS": arriba lo vendido por producto (neto de devoluciones),
- * abajo cada línea de cada ticket con quién la cobró y cómo se pagó. */
+ * abajo cada línea de cada ticket con quién la cobró y cómo se pagó. Los
+ * totales van por lo cobrado; el detalle trae además el precio de lista. */
 export function filasVentasPos(
   ventasPos: Venta[],
   items: VentaItem[],
@@ -119,13 +145,15 @@ export function filasVentasPos(
     .filter((it) => ventaPorId.has(it.ventaId))
     .map((it) => ({ it, venta: ventaPorId.get(it.ventaId)! }))
     .sort((a, b) => a.venta.fecha.localeCompare(b.venta.fecha) || a.it.id.localeCompare(b.it.id));
+  const cobrado = cobradoPorLinea(ventaPorId, items);
+  const montoDe = (it: VentaItem) => cobrado.get(it.id) ?? 0;
 
   const porProducto = new Map<string, { sku: string; detalle: string; cantidad: number; monto: number }>();
   for (const { it } of lineas) {
     const key = it.productoId || it.sku;
     const p = porProducto.get(key) || { sku: it.sku, detalle: it.detalle, cantidad: 0, monto: 0 };
     p.cantidad += it.cantidad;
-    p.monto += it.cantidad * it.precioUnitario;
+    p.monto += montoDe(it);
     porProducto.set(key, p);
   }
   const resumen = [...porProducto.values()].sort((a, b) => b.monto - a.monto);
@@ -146,7 +174,7 @@ export function filasVentasPos(
       porVendedor.set(nombre, v);
     }
     (venta.tipo === TIPO_VENTA_REEMBOLSO ? v.devoluciones : v.tickets).add(venta.id);
-    const monto = it.cantidad * it.precioUnitario;
+    const monto = montoDe(it);
     const metodo = metodoPagoLabel(venta);
     v.unidades += it.cantidad;
     v.porMetodo.set(metodo, (v.porMetodo.get(metodo) || 0) + monto);
@@ -181,7 +209,7 @@ export function filasVentasPos(
     ],
     [],
     [`Detalle de ventas POS (${tickets.size} ${tickets.size === 1 ? "ticket" : "tickets"})`],
-    ["Fecha", "N° venta", "Tipo", "Documento", "Funcionario", "Cliente", "Método de pago", "SKU", "Producto", "Cantidad", "Precio unitario", "Subtotal"],
+    ["Fecha", "N° venta", "Tipo", "Documento", "Funcionario", "Cliente", "Método de pago", "SKU", "Producto", "Cantidad", "Precio unitario", "Subtotal", "Cobrado"],
     ...lineas.map(({ it, venta }) => [
       fmtDateLocal(venta.fecha),
       venta.id,
@@ -195,6 +223,7 @@ export function filasVentasPos(
       it.cantidad,
       it.precioUnitario,
       it.cantidad * it.precioUnitario,
+      montoDe(it),
     ]),
   ];
 }

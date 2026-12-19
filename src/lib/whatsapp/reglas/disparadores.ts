@@ -214,7 +214,7 @@ export async function evaluarReglasPorIngreso(ingresosNuevos: Ingreso[]): Promis
     const pasadasDelCiclo = async () => {
       if (pasadasCiclo === undefined) {
         const filas = await getDb()
-          .select({ id: ingresosTabla.id, clienteId: ingresosTabla.clienteId, fecha: ingresosTabla.fecha, esGarantia: ingresosTabla.esGarantia })
+          .select({ id: ingresosTabla.id, clienteId: ingresosTabla.clienteId, fecha: ingresosTabla.fecha, esGarantia: ingresosTabla.esGarantia, viaCupon: ingresosTabla.viaCupon })
           .from(ingresosTabla)
           .where(eq(ingresosTabla.clienteId, cliente.id));
         pasadasCiclo = visitasPeriodoPlan(filas as Ingreso[], cliente);
@@ -226,6 +226,9 @@ export async function evaluarReglasPorIngreso(ingresosNuevos: Ingreso[]): Promis
       // En un Ingreso, viaCupon = entró canjeando un ticket.
       if (ingreso.viaCupon && reglaRegalaCupon(regla)) continue;
       if (regla.condicionPasadasMin != null || regla.condicionPasadasMax != null) {
+        // El lavado con ticket no gasta pasada (ver visitasPeriodoPlan): la
+        // cuenta no se movió y el aviso saldría repetido.
+        if (ingreso.viaCupon) continue;
         const n = await pasadasDelCiclo();
         if (regla.condicionPasadasMin != null && n < regla.condicionPasadasMin) continue;
         if (regla.condicionPasadasMax != null && n > regla.condicionPasadasMax) continue;

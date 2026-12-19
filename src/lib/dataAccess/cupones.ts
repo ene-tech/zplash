@@ -1,10 +1,11 @@
 import "server-only";
 
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, notLike, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { clientes, cupones } from "@/db/schema";
+import { clientes, cupones, ingresos, ventas } from "@/db/schema";
 import type { Cupon } from "@/types";
-import { KEYS_PROMOS_LAVADOS, PROMO_VIP_KEY, finDelDiaSantiago, generarCodigoCupon, uid } from "@/lib/helpers";
+import { KEYS_PROMOS_LAVADOS, PREFIJO_VALE_TIENDA, PROMO_VIP_KEY, diaCaja, finDelDiaSantiago, generarCodigoCupon, normPlate, uid } from "@/lib/helpers";
+import { esRegaloFidelidad } from "@/lib/helpers/fidelidad";
 import { upsertRows } from "./shared";
 
 type CuponRow = typeof cupones.$inferSelect;
@@ -122,7 +123,15 @@ export async function emitirCuponDescuentoPrimeraVez(opts: {
   const [pendiente] = await db
     .select()
     .from(cupones)
-    .where(and(eq(cupones.patenteAsignada, opts.patente), eq(cupones.tipo, "descuento"), eq(cupones.usado, false)))
+    .where(
+      and(
+        eq(cupones.patenteAsignada, opts.patente),
+        eq(cupones.tipo, "descuento"),
+        eq(cupones.usado, false),
+        // Su vale de una devolución de la tienda no es el de bienvenida.
+        notLike(cupones.nombreLote, `${PREFIJO_VALE_TIENDA}%`)
+      )
+    )
     .limit(1);
   if (pendiente && new Date(pendiente.fechaCaducidad) > ahora) {
     return cuponFromRow(pendiente);
@@ -168,8 +177,18 @@ export async function patenteYaFueReferida(patente: string): Promise<boolean> {
 
 export async function deleteCupones(ids: string[]): Promise<boolean> {
   if (!ids.length) return true;
+  // El regalo de fidelidad no se borra, se anula: sin su fila, la tarjeta llena
+  // emitiría otro (ver emitirRegalosFidelidad).
+  const regalos = ids.filter((id) => esRegaloFidelidad({ id }));
+  const resto = ids.filter((id) => !esRegaloFidelidad({ id }));
   try {
-    await getDb().delete(cupones).where(inArray(cupones.id, ids));
+    if (regalos.length) {
+      await getDb()
+        .update(cupones)
+        .set({ usado: true, operadorUso: "Anulado" })
+        .where(and(inArray(cupones.id, regalos), eq(cupones.usado, false)));
+    }
+    if (resto.length) await getDb().delete(cupones).where(inArray(cupones.id, resto));
     return true;
   } catch (error) {
     console.error("Error eliminando cupones", error);
@@ -199,4 +218,18 @@ export async function cuponesVigentesDeLote(nombreLote: string, patentes: string
 export async function obtenerCuponPorCodigo(codigo: string): Promise<Cupon | null> {
   const [row] = await getDb().select().from(cupones).where(eq(cupones.codigo, codigo)).limit(1);
   return row ? cuponFromRow(row) : null;
+}
+
+/** El ticket quedó usado hoy por esta patente, pero sin el lavado ni la venta
+ * que lo gastó: el mesón guarda primero el ticket y después el ingreso (ver
+ * commitInterno en AppContext), y la red se cortó entremedio. */
+export async function canjeQuedoAMedias(c: Cupon, patente: string): Promise<boolean> {
+  if (!c.usado || c.tipo === "descuento" || !c.fechaUso || normPlate(c.patenteUso) !== normPlate(patente)) return false;
+  if (diaCaja(c.fechaUso) !== diaCaja(new Date().toISOString())) return false;
+  const db = getDb();
+  const [conIngreso, conVenta] = await Promise.all([
+    db.select({ id: ingresos.id }).from(ingresos).where(eq(ingresos.cuponCodigo, c.codigo)).limit(1),
+    db.select({ id: ventas.id }).from(ventas).where(eq(ventas.cuponCodigo, c.codigo)).limit(1),
+  ]);
+  return !conIngreso.length && !conVenta.length;
 }

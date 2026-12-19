@@ -3,7 +3,7 @@
 import { useMemo, useState, type RefObject } from "react";
 import { useApp } from "@/context/AppContext";
 import { puedeIngresarTunelDetailing } from "@/lib/agenda";
-import { estadoNivel } from "@/lib/helpers/niveles";
+import { estadoNivel, fichasDeLaCuenta } from "@/lib/helpers/niveles";
 import {
   esExentoBloqueoReingreso,
   esExentoValidacionRegistroOperador,
@@ -80,6 +80,9 @@ export function useOperadorFoundResult(
 ) {
   const { data, ui, patchUi } = useApp();
   const [guardarErr, setGuardarErr] = useState("");
+  // Por qué no se pudo usar un ticket: aparte de guardarErr porque ese sale
+  // debajo de todas las ofertas y el botón del ticket está arriba.
+  const [ticketErr, setTicketErr] = useState("");
 
   const c = cliente;
   // Las pasadas y compras de ESTE cliente, filtradas una vez por commit: todos
@@ -90,8 +93,13 @@ export function useOperadorFoundResult(
   // de la hora (bloqueo de reingreso, ventana del upgrade).
   const ingresosCliente = useMemo(() => data.ingresos.filter((i) => i.clienteId === c.id), [data.ingresos, c.id]);
   const ventasCliente = useMemo(() => data.ventas.filter((v) => v.clienteId === c.id), [data.ventas, c.id]);
-  // Nivel del programa de rewards (ver @/lib/helpers/niveles).
-  const nivel = useMemo(() => estadoNivel(ventasCliente), [ventasCliente]);
+  // Nivel del programa de rewards (ver @/lib/helpers/niveles): por correo, suma
+  // todas las patentes de la cuenta, igual que la app.
+  const fichasCuenta = useMemo(() => fichasDeLaCuenta(c, data.clientes), [c, data.clientes]);
+  const nivel = useMemo(() => {
+    const ids = new Set(fichasCuenta.map((f) => f.id));
+    return estadoNivel(data.ventas.filter((v) => ids.has(v.clienteId)));
+  }, [data.ventas, fichasCuenta]);
   const exentoValidacion = esExentoValidacionRegistroOperador(ui.perfilActual?.modulos || [], ui.perfilActual?.nombre);
   const registroIncompleto =
     esNombreVacio(c.nombre) || (!exentoValidacion && (!c.telefono || !isValidTelefono(c.telefono) || !c.email));
@@ -281,6 +289,7 @@ export function useOperadorFoundResult(
     precioLavadoUnicoFinal,
     cuponSoloTunel,
     precioSoloTunelFinal: precioSoloTunelMeson,
+    setTicketErr,
   });
   const ficha = useFichaClienteActions(c, refs, setGuardarErr, updateResult);
 
@@ -313,8 +322,10 @@ export function useOperadorFoundResult(
     c,
     st,
     nivel,
+    patentesCuenta: fichasCuenta.filter((f) => f.patente).length,
     updateResult,
     guardarErr,
+    ticketErr,
     registroIncompleto,
     planVigente,
     ingresosCliente,

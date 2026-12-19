@@ -78,7 +78,7 @@ export type Pestana = "inicio" | "comprar" | "tickets" | "invita" | "cuenta";
 const PESTANAS: { id: Pestana; nombre: string; Icono: LucideIcon }[] = [
   { id: "inicio", nombre: "Inicio", Icono: House },
   { id: "comprar", nombre: "Comprar", Icono: ShoppingBag },
-  { id: "tickets", nombre: "Tickets", Icono: Ticket },
+  { id: "tickets", nombre: "Tickets y Descuentos", Icono: Ticket },
   { id: "invita", nombre: "Invita", Icono: Gift },
   { id: "cuenta", nombre: "Cuenta", Icono: UserRound },
 ];

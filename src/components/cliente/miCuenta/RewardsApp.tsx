@@ -1,19 +1,20 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { Award, Droplets } from "lucide-react";
-import { fmtCLP } from "@/lib/helpers/precios";
-import { DIAS_VENTANA_NIVEL, NIVELES, type EstadoNivel } from "@/lib/helpers/niveles";
+import { Award } from "lucide-react";
+import { DIAS_VENTANA_NIVEL, NIVELES, lavadosParaSubir, type EstadoNivel } from "@/lib/helpers/niveles";
 import { SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
 import { COLOR_NIVEL } from "@/components/NivelBadge";
 
 // Rewards en Inicio de la app: categoría del cliente (ver @/lib/helpers/niveles)
-// y tarjeta de 10 sellos (ver @/lib/helpers/fidelidad). Las dos van por
-// cuenta (correo) y suman todas sus patentes: regla del dueño, 19-dic-2026. No
-// se anuncian beneficios ni premio: todavía no están definidos.
+// y tarjeta de 12 sellos (ver @/lib/helpers/fidelidad). Las dos van por
+// cuenta (correo) y suman todas sus patentes, pero son programas distintos: la
+// categoría es por plata gastada y la tarjeta por cantidad de lavados (reglas
+// del dueño, 19-dic-2026).
 
-function Categoria({ estado }: { estado: EstadoNivel }) {
+function Categoria({ estado, precioLavado }: { estado: EstadoNivel; precioLavado: number }) {
   const { nivel, siguiente } = estado;
+  const lavados = lavadosParaSubir(estado.faltaParaSubir, precioLavado);
   const actual = NIVELES.findIndex((n) => n.id === nivel.id);
   return (
     <section className="app-nivel" style={{ "--nivel": COLOR_NIVEL[nivel.id] } as React.CSSProperties} aria-label={`Tu categoría: ${nivel.nombre}`}>
@@ -40,18 +41,21 @@ function Categoria({ estado }: { estado: EstadoNivel }) {
       <p>
         {siguiente ? (
           <>
-            Te faltan <b>{fmtCLP(estado.faltaParaSubir)}</b> en lavados para ser <b>{siguiente.nombre}</b>.
+            {lavados === 1 ? "Te falta" : "Te faltan"} <b>{lavados === 1 ? "1 lavado" : `${lavados} lavados`}</b> para ser <b>{siguiente.nombre}</b>.
           </>
         ) : (
           "Estás en la categoría más alta. ¡Gracias por preferirnos!"
         )}{" "}
-        <small>Suma lo que pagas en lavados, packs y planes por todas tus patentes en los últimos {DIAS_VENTANA_NIVEL} días.</small>
+        <small>
+          Suma lo que gastas en lavados y tienda con todas tus patentes en los últimos {DIAS_VENTANA_NIVEL} días. Los planes y packs cuentan
+          cuando los pagas, no en cada pasada.
+        </small>
       </p>
     </section>
   );
 }
 
-function TarjetaSellos({ tarjeta }: { tarjeta: TarjetaFidelidad }) {
+function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelidad; regaloDisponible: boolean }) {
   const quieto = useReducedMotion();
   const { sellos, completas } = tarjeta;
   const faltan = SELLOS_POR_TARJETA - sellos;
@@ -70,12 +74,13 @@ function TarjetaSellos({ tarjeta }: { tarjeta: TarjetaFidelidad }) {
             <motion.span
               key={i}
               className="on"
+              // Timbre de tinta con la Z (scripts/generar-sellos-tinta.cjs). Cada
+              // uno con otra variante y otro giro, como puestos a mano.
+              style={{ backgroundImage: `url(/sellos/z-${(i % 3) + 1}.png)` }}
               initial={quieto ? false : { scale: 1.5, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1, rotate: ((i * 7) % 5) * 5 - 10 }}
+              animate={{ scale: 1.14, opacity: 1, rotate: [-11, 6, -4, 13, -7, 3, 9][i % 7] }}
               transition={{ duration: 0.25, delay: quieto ? 0 : 0.25 + i * 0.04 }}
-            >
-              <Droplets size={22} strokeWidth={2} />
-            </motion.span>
+            />
           ) : (
             <span key={i}>{i + 1}</span>
           )
@@ -83,10 +88,10 @@ function TarjetaSellos({ tarjeta }: { tarjeta: TarjetaFidelidad }) {
       </div>
       <p>
         {faltan === 0
-          ? "¡Completaste tu tarjeta! Tu próximo lavado empieza una nueva."
+          ? `¡Completaste tu tarjeta! ${regaloDisponible ? "Tu regalo está en Tickets y Descuentos." : "Tu próximo lavado empieza una nueva."}`
           : sellos === 0
-            ? "Cada lavado de cualquiera de tus patentes marca un sello."
-            : `Te ${faltan === 1 ? "falta 1 sello" : `faltan ${faltan} sellos`} para completarla.`}
+            ? "Junta 12 lavados y llévate un regalo: un producto Zuper o un lavado gratis."
+            : `Te ${faltan === 1 ? "falta 1 lavado" : `faltan ${faltan} lavados`} para tu regalo: un producto Zuper o un lavado gratis.`}
         {completas > 0 && faltan > 0 && ` Ya completaste ${completas}.`}
       </p>
     </section>
@@ -96,14 +101,18 @@ function TarjetaSellos({ tarjeta }: { tarjeta: TarjetaFidelidad }) {
 export interface Rewards {
   nivel: EstadoNivel;
   fidelidad: TarjetaFidelidad;
+  /** Le queda un regalo sin usar: si no, la tarjeta llena no lo anuncia. */
+  regaloDisponible: boolean;
+  /** Precio normal del Full Túnel, para decir en lavados lo que falta. */
+  precioLavado: number;
 }
 
-export function RewardsApp({ nivel, fidelidad }: Rewards) {
+export function RewardsApp({ nivel, fidelidad, regaloDisponible, precioLavado }: Rewards) {
   return (
     <div className="app-rewards">
       <h3>Tus rewards</h3>
-      <Categoria estado={nivel} />
-      <TarjetaSellos tarjeta={fidelidad} />
+      <Categoria estado={nivel} precioLavado={precioLavado} />
+      <TarjetaSellos tarjeta={fidelidad} regaloDisponible={regaloDisponible} />
     </div>
   );
 }

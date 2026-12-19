@@ -104,6 +104,16 @@ describe("POST /api/cliente/mi-cuenta/agregar-cupon", () => {
     expect(setGuardado).not.toHaveBeenCalled();
   });
 
+  // Los emitidos se cuentan por correo: con el de otra cuenta encima, la que
+  // lo guarda no recibiría el suyo.
+  it("no se queda con el regalo de fidelidad de una cuenta eliminada", async () => {
+    fila({ id: "fidelidad-i12", tipo: "vale", nombreLote: "Regalo fidelidad" });
+    const res = await pedir({ codigo: "K7M4PQ" });
+
+    expect(res.status).toBe(409);
+    expect(setGuardado).not.toHaveBeenCalled();
+  });
+
   it("rechaza un descuento asignado a una patente ajena", async () => {
     fila({ tipo: "descuento", patenteAsignada: "ZZ9999" });
     const res = await pedir({ codigo: "K7M4PQ" });

@@ -1848,9 +1848,13 @@ tr:hover td {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Arriba y no centrado: "Tickets y Descuentos" ocupa dos líneas y los íconos
+     tienen que quedar a la misma altura. */
+  justify-content: flex-start;
   gap: 3px;
-  height: 52px;
+  height: 60px;
+  padding: 7px 2px 0;
+  line-height: 1.1;
   background: none;
   border: 0;
   border-radius: 14px;
@@ -4034,7 +4038,7 @@ body:has(.aviso-cookies) #app {
 }
 .app-nivel-ruta {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
   margin: 20px 0 0;
   padding: 0;
@@ -4096,7 +4100,7 @@ body:has(.aviso-cookies) #app {
 }
 .app-sellos-grilla {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
   margin: 12px 0 14px;
 }
@@ -4111,10 +4115,9 @@ body:has(.aviso-cookies) #app {
   font-weight: 700;
 }
 .app-sellos-grilla span.on {
-  border: 0;
-  background: #1a1815;
-  box-shadow: inset 0 0 0 3px #1a1815, inset 0 0 0 4.5px var(--gold);
-  color: var(--gold);
+  border-color: transparent;
+  background: center / cover no-repeat;
+  background-origin: border-box;
 }
 .app-sellos p {
   margin: 0;

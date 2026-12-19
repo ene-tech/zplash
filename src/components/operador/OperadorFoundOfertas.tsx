@@ -39,6 +39,7 @@ type Props = Pick<
   | "ticketsNoHoy"
   | "descuentoNoHoy"
   | "usarTicket"
+  | "ticketErr"
   | "showOffer"
   | "pNormal"
   | "showRenovacionSoloWeb"
@@ -137,6 +138,8 @@ export default function OperadorFoundOfertas(props: Props) {
           </button>
         </div>
       )}
+      {/* Fuera de la tarjeta: si era el último ticket, la tarjeta ya no está. */}
+      {props.ticketErr && <div className="err" style={{ marginBottom: 10 }}>{props.ticketErr}</div>}
       {tickets.length > 0 && (
         <div className="offer-card">
           <div className="offer-head">

@@ -7,7 +7,6 @@ export const COLOR_NIVEL: Record<NivelId, string> = {
   plata: "#5f6873",
   oro: "#8f6a00",
   platino: "#3f6e8c",
-  rubi: "#a3123a",
 };
 
 export default function NivelBadge({ id, nombre, chico }: { id: NivelId; nombre: string; chico?: boolean }) {

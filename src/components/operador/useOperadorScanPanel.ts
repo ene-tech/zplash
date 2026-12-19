@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useApp } from "@/context/AppContext";
 import {
   MSG_TICKET_YA_PASO_HOY,
@@ -29,7 +29,7 @@ import { registrarIngresoCupon } from "@/lib/logic";
 import { obtenerOperadorIngresos } from "@/lib/serverActions";
 import type { Cliente, Cupon } from "@/types";
 import { validarQuickAddCliente } from "./validarQuickAdd";
-import { conReglaVigente } from "./reglaVigente";
+import { buscarCuponVigente, conReglaVigente } from "./reglaVigente";
 
 /** Refresco del reloj del bloqueo horario: no necesita mayor precisión que
  * "dentro del minuto", así que 30s alcanza sin recalcular en cada render. */
@@ -170,14 +170,15 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
       setCuponErr({ msg: PATENTE_FORMATO_MSG, ok: false });
       return;
     }
-    const enMemoria = data.cupones.find((c) => c.codigo === codigo);
-    if (!enMemoria) {
+    const cupon = await buscarCuponVigente(codigo, data.cupones.find((c) => c.codigo === codigo), patente);
+    if (!cupon) {
       setCuponErr({ msg: "Código no encontrado", ok: false });
       return;
     }
-    const cupon = await conReglaVigente(enMemoria);
+    // Los descuentos en memoria siguen por doValidate: acá solo llega uno
+    // emitido después de abrir el mesón.
     if (cupon.tipo === "descuento") {
-      setCuponErr({ msg: "Este código es un descuento: ingrésalo al cobrar el lavado (patente no encontrada), no acá", ok: false });
+      setCuponErr({ msg: "Este código es un descuento recién creado: recarga la página y vuelve a validarlo", ok: false });
       return;
     }
     if (cupon.usado) {
@@ -232,7 +233,10 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
   // registrarIngresoCupon). `clientes` viaja aparte porque cuando el cliente
   // se acaba de crear todavía no está en data.clientes.
   const registrarCanje = async (cupon: Cupon, cliente: Cliente, clientes: Cliente[]) => {
-    const ok = await commit(registrarIngresoCupon({ ...data, clientes }, cliente, cupon, ui.perfilActual?.nombre));
+    // Un ticket que salió de la base (ver buscarCuponVigente) puede no estar en
+    // memoria: sin sumarlo acá, el canje no lo dejaría usado.
+    const cupones = data.cupones.some((c) => c.id === cupon.id) ? data.cupones : [cupon, ...data.cupones];
+    const ok = await commit(registrarIngresoCupon({ ...data, clientes, cupones }, cliente, cupon, ui.perfilActual?.nombre));
     if (!ok) {
       setCuponErr({ msg: "No se pudo registrar el canje (sin conexión). Intenta de nuevo.", ok: false });
       return;
@@ -264,6 +268,13 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
       setCuponErr({ msg: validado.error, ok: false });
       return;
     }
+    // Mientras se llenaban los datos pudo usarse en otro equipo o en la tienda.
+    const cupon = await conReglaVigente(cuponPendiente.cupon, cuponPendiente.patente);
+    if (cupon.usado || !patenteAutorizadaParaCupon(cupon, cuponPendiente.patente)) {
+      setCuponPendiente(null);
+      setCuponErr({ msg: "Ese ticket ya se usó o ya no sirve para esta patente: vuelve a validarla", ok: false });
+      return;
+    }
     const nuevo: Cliente = {
       id: uid(),
       nombre: validado.nombre,
@@ -278,7 +289,7 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
       creadoEn: new Date().toISOString(),
       creadoPor: ui.perfilActual?.nombre || "",
     };
-    await registrarCanje(cuponPendiente.cupon, nuevo, [...data.clientes, nuevo]);
+    await registrarCanje(cupon, nuevo, [...data.clientes, nuevo]);
   };
 
   // Patente sin ficha que está en la lista autorizada de un lote de tickets
@@ -306,8 +317,8 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
     // pudo sacar la patente de algún ticket desde Mi Cuenta).
     let cupon: Cupon | undefined;
     for (const t of tickets) {
-      const vigente = await conReglaVigente(t);
-      if (patenteAutorizadaParaCupon(vigente, patente)) {
+      const vigente = await conReglaVigente(t, patente);
+      if (!vigente.usado && patenteAutorizadaParaCupon(vigente, patente)) {
         cupon = vigente;
         break;
       }
@@ -341,7 +352,7 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
     // lavado único (ver OperadorNotFoundResult), así que sigue de largo a la
     // búsqueda normal del cliente.
     if (codigo && cupon?.tipo !== "descuento") {
-      canjearCupon();
+      await canjearCupon();
       return;
     }
     if (codigo) {
@@ -375,6 +386,19 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
     // useOperadorFoundResult). Sin ficha, se buscan acá.
     if (!c && !codigo && (await ticketDeFlotaSinFicha(normPlate(plate)))) return;
     patchUi({ operResult: c ? { found: true, cliente: c } : { found: false, plate } });
+  };
+
+  // Un toque a la vez: el ticket se relee de la base antes de canjearlo, y un
+  // segundo toque en ese rato registraría dos ingresos.
+  const ocupadoRef = useRef(false);
+  const deAUno = async (accion: () => Promise<void>) => {
+    if (ocupadoRef.current) return;
+    ocupadoRef.current = true;
+    try {
+      await accion();
+    } finally {
+      ocupadoRef.current = false;
+    }
   };
 
   // Atajo, no reemplazo: si la lectura falla o no encuentra nada, el
@@ -457,9 +481,9 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
       setDatosCliente(DATOS_CLIENTE_VACIOS);
       setCuponErr(null);
     },
-    canjearConClienteNuevo,
+    canjearConClienteNuevo: () => deAUno(canjearConClienteNuevo),
     clearPlate,
-    doValidate,
+    doValidate: () => deAUno(doValidate),
     escanearPatente,
   };
 }

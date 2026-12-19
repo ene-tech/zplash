@@ -1,18 +1,22 @@
-import { reglaPatentesVigente } from "@/lib/serverActions";
+import { cuponVigente } from "@/lib/serverActions";
 import type { Cupon } from "@/types";
 
-/** El ticket con la regla de patentes que tiene hoy en la base, para validar
- * el canje con ella y no con la copia que el mesón cargó al abrir (el dueño
- * de un Pack de Tickets la cambia desde Mi Cuenta). Además, como el canje
- * guarda la fila completa del cupón, así no se pisa la regla nueva con la
- * vieja. Si la consulta falla (sin conexión) queda la copia local: el canje
- * igual va a necesitar red para guardarse. */
-export async function conReglaVigente(cupon: Cupon): Promise<Cupon> {
+/** El ticket como está hoy en la base, y no en la copia que el mesón cargó al
+ * abrir. Entremedio pudo emitirse (regalo de fidelidad), usarse en otro equipo
+ * o en la tienda, o cambiar la regla de patentes que el dueño de un Pack de
+ * Tickets maneja desde Mi Cuenta. Además, como el canje guarda la fila
+ * completa, así no pisa lo nuevo con lo viejo. Si la consulta falla (sin
+ * conexión) queda la copia local: el canje igual va a necesitar red para
+ * guardarse. `patente` es la que lo va a canjear (ver cuponVigente). */
+export async function buscarCuponVigente(codigo: string, enMemoria?: Cupon, patente?: string): Promise<Cupon | undefined> {
   try {
-    const patentes = await reglaPatentesVigente(cupon.codigo);
-    if (patentes === null) return cupon;
-    return { ...cupon, patentesAutorizadas: patentes.length ? patentes : undefined };
+    return (await cuponVigente(codigo, patente)) ?? enMemoria;
   } catch {
-    return cupon;
+    return enMemoria;
   }
+}
+
+/** Lo mismo para un ticket que ya se tiene en memoria. */
+export async function conReglaVigente(cupon: Cupon, patente: string): Promise<Cupon> {
+  return (await buscarCuponVigente(cupon.codigo, cupon, patente)) ?? cupon;
 }

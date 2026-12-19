@@ -8,6 +8,6 @@ export default function OperadorResult({ clearPlate, codigoDescuento }: { clearP
   const { ui } = useAppUi();
   const r = ui.operResult;
   if (!r) return null;
-  if (r.found) return <OperadorFoundResult cliente={r.cliente} clearPlate={clearPlate} codigoDescuento={codigoDescuento} />;
+  if (r.found) return <OperadorFoundResult key={r.cliente.id} cliente={r.cliente} clearPlate={clearPlate} codigoDescuento={codigoDescuento} />;
   return <OperadorNotFoundResult plate={r.plate} clearPlate={clearPlate} codigoDescuento={codigoDescuento} />;
 }

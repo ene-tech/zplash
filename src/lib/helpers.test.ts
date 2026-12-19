@@ -1381,6 +1381,13 @@ describe("cuponDescuentoDePatente", () => {
     // El X3 también acepta un descuento general.
     expect(cuponDescuentoDePatente([base], "AB1234", "web", new Date(), true)?.codigo).toBe("AAA111");
   });
+
+  it("el vale a favor de una devolución de la tienda no se gasta solo en un lavado, pero tipeado sí vale", () => {
+    const vale: Cupon = { ...base, nombreLote: "Devolución 19-12-2026", canal: "local", valor: 7990 };
+    expect(cuponDescuentoDePatente([vale], "AB1234", "local")).toBeUndefined();
+    expect(cuponDescuentoMeson(undefined, "AB1234", [vale], [])).toBeUndefined();
+    expect(cuponDescuentoMeson("AAA111", "AB1234", [vale], [])?.codigo).toBe("AAA111");
+  });
 });
 
 describe("cuponDescuentoMeson", () => {
@@ -1588,6 +1595,10 @@ describe("beneficioCupon", () => {
 
   it("un vale es lavado gratis aunque el lote se haya pagado", () => {
     expect(beneficioCupon({ tipo: "vale", valor: 8000 })).toBe("Lavado gratis");
+  });
+
+  it("el regalo de fidelidad es un lavado o un producto", () => {
+    expect(beneficioCupon({ id: "fidelidad-i12", tipo: "vale", valor: 0 })).toBe("Lavado gratis o un producto Zuper");
   });
 });
 
@@ -2716,6 +2727,11 @@ describe("pasesRestantes", () => {
   it("la pasada de garantía no descuenta del plan", () => {
     const garantia = { ...ingreso("c1", "2026-06-13T09:10:00Z"), esGarantia: true };
     expect(pasesRestantes([...pasadas(1), garantia], { ...base, plan: PLAN_X5 }, ahora)).toBe(4);
+  });
+
+  it("el lavado con ticket (el regalo de fidelidad, un pack) no descuenta del plan", () => {
+    const conTicket = { ...ingreso("c1", "2026-06-20T09:00:00Z"), viaCupon: true, cuponCodigo: "K7M4PQ" };
+    expect(pasesRestantes([...pasadas(4), conTicket], { ...base, plan: PLAN_X5 }, ahora)).toBe(1);
   });
 
   // CSTT90/VKDK74 (ago-2026): plan X5 vigente, fechaContratacion en null y 5

@@ -9,7 +9,7 @@ import TicketsCard from "@/components/cliente/tiposLavado/TicketsCard";
 import { EditorRegla, agruparLotes, reglaDelLote, textoRegla } from "./PacksTicketsGestion";
 import { TicketsYCuponesSection, linkCompartir, type CuponCuenta } from "./TicketsYCuponesSection";
 
-// Pestaña "Tickets" de la app: los packs de la cuenta, con enviar un ticket por
+// Pestaña "Tickets y Descuentos" de la app: los packs de la cuenta, con enviar un ticket por
 // WhatsApp y configurar qué patentes pueden usarlo. Mismos datos y misma regla
 // (/regla-patentes) que PacksTicketsGestion en la web.
 
@@ -235,7 +235,7 @@ export function GestionTicketsApp({
   return (
     <>
       <header className="app-saludo">
-        <h1>Gestión de tickets</h1>
+        <h1>Tickets y Descuentos</h1>
         <p>Envía tickets por WhatsApp y decide qué patentes pueden usarlos.</p>
       </header>
       {lotes.length > 0 ? (

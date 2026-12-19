@@ -10,6 +10,7 @@ import { ingresos } from "@/db/schema";
 import { evaluarReglasPorIngreso } from "@/lib/whatsapp/reglas";
 import { evaluarReglasCorreoPorTopeIlimitado } from "@/lib/mailing/reglas/disparadores";
 import { vincularConversacionesDeClientes } from "@/lib/atribucion/ctwaGuardar";
+import { emitirRegalosFidelidad } from "@/lib/regaloFidelidad";
 import type { Ingreso } from "@/types";
 
 type IngresoRow = typeof ingresos.$inferSelect;
@@ -79,6 +80,13 @@ export async function insertIngresos(rows: Ingreso[]): Promise<boolean> {
     after(() =>
       vincularConversacionesDeClientes(rows.map((i) => i.clienteId)).catch((error) =>
         console.error("Error enganchando conversaciones de WhatsApp por el ingreso", error)
+      )
+    );
+    // Tarjeta de fidelidad: si esta pasada completó los 12 sellos, emite el
+    // ticket de regalo. Mismo after() y mismo criterio best-effort.
+    after(() =>
+      emitirRegalosFidelidad(rows.map((i) => i.clienteId)).catch((error) =>
+        console.error("Error emitiendo regalos de fidelidad", error)
       )
     );
     return true;

@@ -1,4 +1,5 @@
-import { fmtCLP, montoDescuento, resolverDescuento, TIPO_VENTA_PRODUCTOS } from "@/lib/helpers";
+import { fmtCLP, montoDescuento, PREFIJO_VALE_TIENDA, resolverDescuento, TIPO_VENTA_PRODUCTOS } from "@/lib/helpers";
+import { esRegaloFidelidad } from "@/lib/helpers/fidelidad";
 import type { Cliente, Cupon, DatosFacturacion, Venta, VentaItem } from "@/types";
 
 const METODOS_POS = ["efectivo", "tarjeta", "transferencia"] as const;
@@ -37,6 +38,16 @@ export function rebajaDescuento(
   bruto: number
 ): number {
   return descuento ? Math.min(bruto, Math.max(0, montoDescuento(descuento, bruto))) : 0;
+}
+
+/** Un regalo de fidelidad paga UNA unidad de un producto: la más cara del
+ * carrito. El resto de los códigos rebaja lo que dice su valor. */
+export function descuentoDeCarrito<T extends Pick<Cupon, "id" | "valor" | "esPorcentaje">>(
+  cupon: T,
+  lineas: Pick<LineaPos, "precioUnitario">[]
+): T {
+  if (!esRegaloFidelidad(cupon)) return cupon;
+  return { ...cupon, esPorcentaje: false, valor: Math.max(0, ...lineas.map((l) => l.precioUnitario || 0)) };
 }
 
 /** Arma la Venta y sus líneas a partir del carrito. Pura (sin DB ni reloj)
@@ -121,11 +132,8 @@ export function armarVentaPos(datos: DatosVentaPos): { venta: Venta; items: Vent
   return { venta, items };
 }
 
-/** Lote de los vales a favor que emite una devolución de la tienda
- * (registrarDevolucionPos): `Devolución <fecha>`. */
-export const PREFIJO_VALE_TIENDA = "Devolución ";
-
 /** Valida un código de descuento tipeado en el POS de la tienda. Solo pasan
+ * el regalo de la tarjeta de fidelidad (vale por un producto o un lavado) y
  * los vales a favor de una devolución de la tienda: los cupones del lavado
  * (campañas, referidos, bienvenida) valen para una pasada por el túnel y se
  * usan en el mesón (decisión del 23-oct-2026). Así una campaña con códigos
@@ -141,6 +149,11 @@ export function resolverDescuentoPos(
 ): { ok: true; cupon: Cupon } | { ok: false; msg: string } {
   const codigo = codigoCrudo.trim().toUpperCase();
   const cupon = cupones.find((c) => c.codigo === codigo);
+  if (cupon && esRegaloFidelidad(cupon)) {
+    if (cupon.usado) return { ok: false, msg: "Este regalo ya fue usado" };
+    if (new Date(cupon.fechaCaducidad) < new Date()) return { ok: false, msg: "Este regalo está caducado" };
+    return { ok: true, cupon };
+  }
   if (cupon && !cupon.nombreLote.startsWith(PREFIJO_VALE_TIENDA)) {
     return { ok: false, msg: "Este código es para el lavado del túnel y se usa en el mesón, no en la tienda" };
   }

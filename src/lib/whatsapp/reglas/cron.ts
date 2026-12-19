@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notLike, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { clientes, cobrosOneclick, cupones, disparosReglaWhatsapp, ingresos, mensajesSms, reglasWhatsapp, suscripcionesOneclick, ventas } from "@/db/schema";
 import { clienteFromRow } from "@/lib/dataAccess/clientes";
@@ -15,6 +15,7 @@ import {
   tomarDisparoProgramado,
 } from "@/lib/dataAccess/whatsapp";
 import {
+  correoDeCuenta,
   diaCaja,
   finDelDiaSantiago,
   planDeSuscripcion,
@@ -26,9 +27,12 @@ import {
   periodoPlan,
   planStatus,
   planVigente,
+  PREFIJO_VALE_TIENDA,
   ticketsVigentesDePatente,
+  TIPO_VENTA_PRODUCTOS,
   uid,
 } from "@/lib/helpers";
+import { esRegaloFidelidad, PREFIJO_ID_REGALO } from "@/lib/helpers/fidelidad";
 import { patentesConAutopago } from "@/lib/mailing/reglas/cron";
 import { LOTE_TICKET_REACTIVACION } from "@/lib/pagos/ticketReactivacion";
 import { buscarCliente, ejecutarAccionRegla, LOTE_CUPON_SIN_VISITA, MS_POR_DIA, promoVipParaCliente } from "./motor";
@@ -90,13 +94,21 @@ export async function procesarDisparosProgramados(): Promise<{ procesados: numbe
           .where(eq(ventas.id, disparo.origenId))
           .limit(1);
         monto = venta?.precio;
-        // Una oferta no le llega al que ya compró otra cosa después (ej. el
-        // upgrade a Promo 4 dentro de la hora del lavado).
+        // Una oferta no le llega al que ya compró otro lavado después (ej. el
+        // upgrade a Promo 4 dentro de la hora del lavado). Lo de la tienda no
+        // cuenta: llevarse un producto al salir no es haber tomado la oferta.
         if (venta && regla.accion !== "mensaje_simple") {
           const [despues] = await getDb()
             .select({ id: ventas.id })
             .from(ventas)
-            .where(and(eq(ventas.clienteId, cliente.id), gt(ventas.fecha, venta.fecha), ne(ventas.id, disparo.origenId)))
+            .where(
+              and(
+                eq(ventas.clienteId, cliente.id),
+                gt(ventas.fecha, venta.fecha),
+                ne(ventas.id, disparo.origenId),
+                ne(ventas.tipo, TIPO_VENTA_PRODUCTOS)
+              )
+            )
             .limit(1);
           if (despues) {
             await marcarDisparoReglaWhatsapp(disparo.id, { estado: "omitido" });
@@ -565,6 +577,7 @@ async function procesarSinVisita(ahoraISO: string, inicioCorrida: number): Promi
       const vivosAjenos = row.patente ? (p.conTicketODescuento.get(row.patente) ?? []).filter((id) => !id.endsWith(`-${origenId}`)) : [];
       const bloqueado =
         vivosAjenos.length > 0 ||
+        p.conRegalo.has(correoDeCuenta(row.email) ?? "") ||
         (!!row.patente && p.ofertaReciente.patentes.has(row.patente)) ||
         p.ofertaReciente.clientes.has(row.id) ||
         (!!telefonoClave(row.telefono) && p.ofertaReciente.telefonos.has(telefonoClave(row.telefono)));
@@ -647,7 +660,8 @@ const EVENTOS_OFERTA = ["fin_pack_x3", "habitual_sin_plan", "plan_vencido_dias",
 const DIAS_OFERTA_RECIENTE = 7;
 
 /** Lo que bloquea los $3.000 de "sin_visita" (ver procesarSinVisita): patentes
- * con un ticket o un descuento vivo, y clientes, patentes o teléfonos que
+ * con un ticket o un descuento vivo, correos con un regalo de fidelidad vivo
+ * (no va atado a ninguna patente), y clientes, patentes o teléfonos que
  * recibieron otra oferta (regla o campaña manual por SMS) en los últimos
  * DIAS_OFERTA_RECIENTE días. Se lee una vez por corrida. */
 async function prioridadSinVisita(ahoraISO: string) {
@@ -655,13 +669,25 @@ async function prioridadSinVisita(ahoraISO: string) {
   const desde = new Date(new Date(ahoraISO).getTime() - DIAS_OFERTA_RECIENTE * MS_POR_DIA).toISOString();
   const [vivos, disparos, campanas] = await Promise.all([
     db
-      .select({ id: cupones.id, tipo: cupones.tipo, patenteAsignada: cupones.patenteAsignada, patentesAutorizadas: cupones.patentesAutorizadas })
+      .select({
+        id: cupones.id,
+        tipo: cupones.tipo,
+        email: cupones.email,
+        patenteAsignada: cupones.patenteAsignada,
+        patentesAutorizadas: cupones.patentesAutorizadas,
+      })
       .from(cupones)
       .where(
         and(
           eq(cupones.usado, false),
           gt(cupones.fechaCaducidad, ahoraISO),
-          or(and(eq(cupones.tipo, "vale"), isNotNull(cupones.patentesAutorizadas)), and(eq(cupones.tipo, "descuento"), isNotNull(cupones.patenteAsignada)))
+          or(
+            and(eq(cupones.tipo, "vale"), isNotNull(cupones.patentesAutorizadas)),
+            and(eq(cupones.tipo, "descuento"), isNotNull(cupones.patenteAsignada)),
+            like(cupones.id, `${PREFIJO_ID_REGALO}%`)
+          ),
+          // El vale a favor de una devolución de la tienda no es una oferta.
+          notLike(cupones.nombreLote, `${PREFIJO_VALE_TIENDA}%`)
         )
       ),
     db
@@ -695,8 +721,11 @@ async function prioridadSinVisita(ahoraISO: string) {
   // ya emitió el mismo umbral, que no debe bloquear al otro canal).
   const conTicketODescuento = new Map<string, string[]>();
   const agregar = (patente: string, id: string) => conTicketODescuento.set(patente, [...(conTicketODescuento.get(patente) ?? []), id]);
+  const conRegalo = new Set<string>();
   for (const c of vivos) {
-    if (c.tipo === "vale") for (const p of c.patentesAutorizadas ?? []) agregar(p, c.id);
+    if (esRegaloFidelidad(c)) {
+      if (c.email) conRegalo.add(c.email.trim().toLowerCase());
+    } else if (c.tipo === "vale") for (const p of c.patentesAutorizadas ?? []) agregar(p, c.id);
     else if (c.patenteAsignada) agregar(c.patenteAsignada, c.id);
   }
   const ofertaReciente = { clientes: new Set<string>(), patentes: new Set<string>(), telefonos: new Set<string>() };
@@ -706,7 +735,7 @@ async function prioridadSinVisita(ahoraISO: string) {
     const t = telefonoClave(d.telefono);
     if (t) ofertaReciente.telefonos.add(t);
   }
-  return { conTicketODescuento, ofertaReciente };
+  return { conTicketODescuento, conRegalo, ofertaReciente };
 }
 
 // "cupon_por_vencer": recordatorio N días antes de que venza el descuento de
