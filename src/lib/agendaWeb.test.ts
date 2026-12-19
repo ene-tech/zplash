@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasAgendaWeb, enSantiago, horasLibresDelDia, isoDesdeSantiago, textoSmsCitaAgendada, textoSmsRecordatorioCita } from "./agendaWeb";
+import { diasAgendaWeb, enSantiago, horasLibresDelDia, isoDesdeSantiago, jornadaDelDia, textoDuracion, textoSmsCitaAgendada, textoSmsRecordatorioCita } from "./agendaWeb";
 import { MAX_SEGMENTOS_SMS, normalizarSms, segmentosSms } from "./sms/texto";
 
 // Lunes a viernes 9-19, sábado 9-18 (el horario real de producción).
@@ -82,6 +82,40 @@ describe("horasLibresDelDia", () => {
     expect(horas).not.toContain("14:30");
     expect(horas).toContain("15:00");
   });
+});
+
+describe("jornadaDelDia", () => {
+  const h = (n: number) => n * 60;
+
+  it("trae apertura, cierre y lo tomado, uniendo tramos que se tocan", () => {
+    const j = jornadaDelDia(
+      "2026-12-16",
+      HORARIOS,
+      [{ fecha: "2026-12-16", todoElDia: false, horaInicio: "11:00", horaFin: "12:00" }],
+      [cita("2026-12-16T13:00:00Z"), cita("2026-12-17T18:00:00Z"), cita("2026-12-16T19:00:00Z", "cancelada")],
+      AHORA
+    );
+    expect(j).toEqual({ abre: h(9), cierra: h(19), ocupado: [[h(10), h(12)]] });
+  });
+
+  it("une turnos superpuestos y marca la pausa entre turnos separados", () => {
+    const turno = (horaInicio: string, horaFin: string) => ({ diaSemana: 3, horaInicio, horaFin });
+    expect(jornadaDelDia("2026-12-16", [turno("14:00", "20:00"), turno("09:00", "19:00")], [], [], AHORA)).toEqual({
+      abre: h(9),
+      cierra: h(20),
+      ocupado: [],
+    });
+    expect(jornadaDelDia("2026-12-16", [turno("09:00", "13:00"), turno("15:00", "19:00")], [], [], AHORA)?.ocupado).toEqual([[h(13), h(15)]]);
+  });
+
+  it("hoy marca lo que ya pasó más la anticipación; el domingo no se atiende", () => {
+    expect(jornadaDelDia("2026-12-15", HORARIOS, [], [], AHORA)?.ocupado).toEqual([[h(9), h(10)]]);
+    expect(jornadaDelDia("2026-12-20", HORARIOS, [], [], AHORA)).toBeNull();
+  });
+});
+
+it("textoDuracion", () => {
+  expect([45, 120, 150].map(textoDuracion)).toEqual(["45 min", "2 h", "2 h 30 min"]);
 });
 
 describe("SMS de la cita web", () => {

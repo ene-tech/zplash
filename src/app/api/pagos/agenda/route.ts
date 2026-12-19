@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { disponibilidadWeb, esTamano, servicioParaAgendar } from "@/lib/dataAccess/agendaWeb";
+import { conjuntoParaAgendar, disponibilidadWeb, esTamano } from "@/lib/dataAccess/agendaWeb";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   if (!esTamano(tamano)) return NextResponse.json({ error: "Tamaño inválido" }, { status: 400 });
   try {
     const db = getDb();
-    const servicio = await servicioParaAgendar(db, servicioId, tamano);
+    const servicio = await conjuntoParaAgendar(db, servicioId, tamano, request.nextUrl.searchParams.get("adicional"));
     if (!servicio) return NextResponse.json({ error: "Servicio no disponible" }, { status: 404 });
     const dias = await disponibilidadWeb(db, servicio.duracion);
     return NextResponse.json({ precio: servicio.precio, duracion: servicio.duracion, dias }, { headers: { "Cache-Control": "no-store" } });

@@ -14,6 +14,9 @@ export const ANTICIPACION_WEB_MIN = 120;
 export const DIAS_AGENDA_WEB = 30;
 /** Cada cuántos minutos arranca un cupo dentro del horario. */
 export const PASO_AGENDA_WEB_MIN = 30;
+/** Adicionales que se pueden sumar al agendar cada servicio en la web: van en
+ * la misma cita y alargan el bloque (pedido del dueño, 19-dic-2026). */
+export const ADICIONALES_AGENDA_WEB: Record<string, string[]> = { "chasis-grafitado": ["ducha-grafitada"] };
 /** La hora queda tomada mientras el cliente paga en Transbank; pasado esto sin
  * confirmar se libera sola (pago abandonado). */
 export const RESERVA_PAGO_MIN = 20;
@@ -131,6 +134,84 @@ export function citaOcupaCupo(c: CitaQueOcupa, ahora: Date): boolean {
   return true;
 }
 
+/** Tramos [inicio, fin) en minutos del día ya tomados por citas o bloqueos de rango. */
+function rangosTomados(
+  fecha: string,
+  bloqueos: Pick<BloqueoAgenda, "fecha" | "todoElDia" | "horaInicio" | "horaFin">[],
+  citas: CitaQueOcupa[],
+  ahora: Date
+): [number, number][] {
+  const deCitas = citas
+    .filter((c) => citaOcupaCupo(c, ahora))
+    .map((c) => ({ ...enSantiago(c.fechaHora), duracion: c.duracionMinutos }))
+    .filter((c) => c.fecha === fecha)
+    .map((c): [number, number] => [c.minutos, c.minutos + c.duracion]);
+  const deBloqueos = bloqueos
+    .filter((b) => b.fecha === fecha && b.horaInicio && b.horaFin)
+    .map((b): [number, number] => [minutosDesdeMedianoche(b.horaInicio!), minutosDesdeMedianoche(b.horaFin!)]);
+  return [...deCitas, ...deBloqueos];
+}
+
+const diaSemanaUTC = (fecha: string) => new Date(`${fecha}T12:00:00Z`).getUTCDay();
+
+export const hhmmDeMinutos = (t: number) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+
+/** "2 h", "2 h 30 min", "45 min". */
+export function textoDuracion(minutos: number): string {
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  return [h ? `${h} h` : "", m ? `${m} min` : ""].filter(Boolean).join(" ");
+}
+
+export interface JornadaWeb {
+  /** Minutos desde medianoche. */
+  abre: number;
+  cierra: number;
+  /** Tramos que no se pueden tomar, ordenados y sin superponerse. */
+  ocupado: [number, number][];
+}
+
+/** El día completo para dibujarlo en la agenda web: apertura, cierre y lo que
+ * no está libre (citas, bloqueos, pausas del horario y, hoy, lo que ya pasó o
+ * no cumple la anticipación). Sin datos de las citas, solo los tramos.
+ * null = ese día no se atiende. */
+export function jornadaDelDia(
+  fecha: string,
+  horarios: Pick<HorarioAgenda, "diaSemana" | "horaInicio" | "horaFin">[],
+  bloqueos: Pick<BloqueoAgenda, "fecha" | "todoElDia" | "horaInicio" | "horaFin">[],
+  citas: CitaQueOcupa[],
+  ahora: Date
+): JornadaWeb | null {
+  const turnos = horarios
+    .filter((h) => h.diaSemana === diaSemanaUTC(fecha))
+    .map((h): [number, number] => [minutosDesdeMedianoche(h.horaInicio), minutosDesdeMedianoche(h.horaFin)])
+    .sort((a, b) => a[0] - b[0]);
+  if (!turnos.length) return null;
+  const abre = turnos[0][0];
+  const cierra = Math.max(...turnos.map((t) => t[1]));
+
+  const tramos = rangosTomados(fecha, bloqueos, citas, ahora);
+  if (bloqueos.some((b) => b.fecha === fecha && b.todoElDia)) tramos.push([abre, cierra]);
+  let finTurno = abre;
+  for (const [ini, fin] of turnos) {
+    if (ini > finTurno) tramos.push([finTurno, ini]);
+    finTurno = Math.max(finTurno, fin);
+  }
+  const hoy = enSantiago(ahora);
+  if (fecha === hoy.fecha) tramos.push([abre, hoy.minutos + ANTICIPACION_WEB_MIN]);
+
+  const ocupado: [number, number][] = [];
+  for (const [a, b] of tramos.sort((x, y) => x[0] - y[0])) {
+    const ini = Math.max(a, abre);
+    const fin = Math.min(b, cierra);
+    if (fin <= ini) continue;
+    const ultimo = ocupado.at(-1);
+    if (ultimo && ini <= ultimo[1]) ultimo[1] = Math.max(ultimo[1], fin);
+    else ocupado.push([ini, fin]);
+  }
+  return { abre, cierra, ocupado };
+}
+
 /**
  * Horas ("HH:MM") en que cabe un servicio de `duracion` minutos el día
  * `fecha`: dentro del horario semanal, sin bloqueos, sin chocar con otra cita
@@ -149,21 +230,12 @@ export function horasLibresDelDia(
   if (fecha < hoy.fecha) return [];
   const minimo = fecha === hoy.fecha ? hoy.minutos + ANTICIPACION_WEB_MIN : 0;
 
-  const bloqueosDia = bloqueos.filter((b) => b.fecha === fecha);
-  if (bloqueosDia.some((b) => b.todoElDia)) return [];
+  if (bloqueos.some((b) => b.fecha === fecha && b.todoElDia)) return [];
 
-  const ocupados = citas
-    .filter((c) => citaOcupaCupo(c, ahora))
-    .map((c) => ({ ...enSantiago(c.fechaHora), duracion: c.duracionMinutos }))
-    .filter((c) => c.fecha === fecha)
-    .map((c) => [c.minutos, c.minutos + c.duracion] as const);
-  const rangosBloqueados = bloqueosDia
-    .filter((b) => b.horaInicio && b.horaFin)
-    .map((b) => [minutosDesdeMedianoche(b.horaInicio!), minutosDesdeMedianoche(b.horaFin!)] as const);
-  const libre = (ini: number, fin: number) =>
-    !ocupados.some(([a, b]) => seSuperponen(ini, fin, a, b)) && !rangosBloqueados.some(([a, b]) => seSuperponen(ini, fin, a, b));
+  const tomados = rangosTomados(fecha, bloqueos, citas, ahora);
+  const libre = (ini: number, fin: number) => !tomados.some(([a, b]) => seSuperponen(ini, fin, a, b));
 
-  const diaSemana = new Date(`${fecha}T12:00:00Z`).getUTCDay();
+  const diaSemana = diaSemanaUTC(fecha);
   const horas = new Set<number>();
   for (const h of horarios.filter((x) => x.diaSemana === diaSemana)) {
     const fin = minutosDesdeMedianoche(h.horaFin);
@@ -171,5 +243,5 @@ export function horasLibresDelDia(
       if (t >= minimo && libre(t, t + duracion)) horas.add(t);
     }
   }
-  return [...horas].sort((a, b) => a - b).map((t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);
+  return [...horas].sort((a, b) => a - b).map(hhmmDeMinutos);
 }

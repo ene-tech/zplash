@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { CAMPANA_SMS_CITA_AGENDADA, textoSmsCitaAgendada } from "@/lib/agendaWeb";
 import { CAMPANA_SMS_CODIGO_AGENDA, emitirCodigoAgenda, textoSmsCodigoAgenda, verificarCodigoAgenda } from "@/lib/agendaCodigoSms";
 import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
-import { esTamano, motivoNoReservable, reservarSinPago, servicioParaAgendar } from "@/lib/dataAccess/agendaWeb";
+import { conjuntoParaAgendar, esTamano, motivoNoReservable, reservarSinPago } from "@/lib/dataAccess/agendaWeb";
 import { isValidPatente, MENSAJE_PAGO_NON_GRATO, normPlate } from "@/lib/helpers";
 import { telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null);
     const patente = normPlate(typeof body?.patente === "string" ? body.patente : "");
     const nombre = (typeof body?.nombre === "string" ? body.nombre : "").trim().slice(0, 80);
-    const { servicioId, tamano, marca, modelo, fecha, hora } = body ?? {};
+    const { servicioId, adicionalId, tamano, marca, modelo, fecha, hora } = body ?? {};
 
     if (!isValidPatente(patente)) return NextResponse.json({ error: "Patente inválida. Ej: AB1234 o ABCD12." }, { status: 400 });
     if (nombre.length < 2) return NextResponse.json({ error: "Ingresa tu nombre" }, { status: 400 });
@@ -56,7 +56,12 @@ export async function POST(request: NextRequest) {
     }
 
     const db = getDb();
-    const servicio = await servicioParaAgendar(db, typeof servicioId === "string" ? servicioId : "", tamano);
+    const servicio = await conjuntoParaAgendar(
+      db,
+      typeof servicioId === "string" ? servicioId : "",
+      tamano,
+      typeof adicionalId === "string" ? adicionalId : null
+    );
     if (!servicio) return NextResponse.json({ error: "Servicio no disponible" }, { status: 400 });
 
     const codigo = typeof body?.codigo === "string" ? body.codigo.trim() : "";
@@ -109,7 +114,7 @@ export async function POST(request: NextRequest) {
 
     const r = await reservarSinPago(db, {
       ...reserva,
-      servicioId: servicio.id,
+      servicioIds: servicio.servicioIds,
       tamano: servicio.eligeTamano ? tamano : null,
       // Solo un auto del catálogo que calce con el tamaño cotizado: es texto
       // público que queda en las notas de la cita.

@@ -6,6 +6,7 @@ import { getPreciosPublicos } from "@/lib/preciosPublicos";
 import ProductoHero from "@/components/cliente/ProductoHero";
 import ClienteHeader from "@/components/cliente/ClienteHeader";
 import AgendarServicio from "@/components/cliente/AgendarServicio";
+import { ADICIONALES_AGENDA_WEB } from "@/lib/agendaWeb";
 import { vehiculoDesdeUrl } from "@/lib/vehiculos";
 import { TAMANOS_VEHICULO } from "@/types";
 
@@ -34,6 +35,7 @@ export default async function ServicioLandingPage({
   const vehiculoInicial = vehiculoDesdeUrl({ ...q, tamano: TAMANOS_VEHICULO.find((x) => x === q.tamano) ?? null });
   const precios = await getPreciosPublicos();
   const servicio = precios.servicios.find((s) => s.id === id);
+  const adicional = precios.servicios.find((s) => ADICIONALES_AGENDA_WEB[id]?.includes(s.id));
   const contenido = obtenerContenidoServicio(id);
 
   return (
@@ -65,6 +67,7 @@ export default async function ServicioLandingPage({
               )}
               <AgendarServicio servicioId={servicio.id} nombreServicio={servicio.nombre} porTamano={servicio.preciosTamano}
                 vehiculoInicial={vehiculoInicial}
+                adicional={adicional}
               />
             </ProductoHero>
           </>

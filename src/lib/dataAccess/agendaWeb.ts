@@ -2,18 +2,21 @@ import "server-only";
 
 import { and, eq, gte, like, lt, ne, or, sql } from "drizzle-orm";
 import type { DbOrTx } from "@/db";
-import { bloqueosAgenda, citaServicios, citas, clientes, horariosAgenda, precios, preciosTamano, servicios } from "@/db/schema";
+import { bloqueosAgenda, citaServicios, citas, clientes, config, horariosAgenda, precios, preciosTamano, servicios } from "@/db/schema";
 import {
+  ADICIONALES_AGENDA_WEB,
   DIAS_AGENDA_WEB,
   diasAgendaWeb,
   horasLibresDelDia,
   isoDesdeSantiago,
+  jornadaDelDia,
   MAX_RESERVAS_WEB_POR_DIA,
   MAX_RESERVAS_WEB_POR_PATENTE,
+  PASO_AGENDA_WEB_MIN,
   PREFIJO_CITA_SIN_PAGO,
   sumarDiasYMD,
 } from "@/lib/agendaWeb";
-import { uid } from "@/lib/helpers";
+import { duracionCita, uid } from "@/lib/helpers";
 import { TAMANO_LABEL, TAMANOS_VEHICULO, type TamanoVehiculo } from "@/types";
 
 export const esTamano = (t: unknown): t is TamanoVehiculo => TAMANOS_VEHICULO.includes(t as TamanoVehiculo);
@@ -31,6 +34,32 @@ export async function servicioParaAgendar(db: DbOrTx, servicioId: string, tamano
   if (precio <= 0 || duracion <= 0) return null;
   // Sin precios por tamaño el cliente no elige tamaño (la página manda "m").
   return { id: s.id, nombre: s.nombre, precio, duracion, eligeTamano: !!porTamano };
+}
+
+/** El servicio más el adicional elegido (o null/"" = sin adicional), como una
+ * sola cita: precio sumado y duración con la misma regla del mesón
+ * (duracionCita), redondeada hacia arriba al paso de la agenda. null = el
+ * servicio o el adicional no se venden, o no van juntos. */
+export async function conjuntoParaAgendar(db: DbOrTx, servicioId: string, tamano: TamanoVehiculo, adicionalId?: string | null) {
+  const servicio = await servicioParaAgendar(db, servicioId, tamano);
+  if (!servicio) return null;
+  if (!adicionalId) return { ...servicio, servicioIds: [servicio.id] };
+  if (!ADICIONALES_AGENDA_WEB[servicio.id]?.includes(adicionalId)) return null;
+  const adicional = await servicioParaAgendar(db, adicionalId, tamano);
+  if (!adicional) return null;
+  const [cfg] = await db
+    .select({ agendaDescuentoCombinadoPct: config.agendaDescuentoCombinadoPct, agendaTopeMinutos: config.agendaTopeMinutos })
+    .from(config)
+    .limit(1);
+  const minutos = duracionCita([servicio.duracion, adicional.duracion], cfg ?? { agendaDescuentoCombinadoPct: 0, agendaTopeMinutos: 0 });
+  return {
+    ...servicio,
+    nombre: `${servicio.nombre} + ${adicional.nombre}`,
+    precio: servicio.precio + adicional.precio,
+    // Nunca menos que el servicio solo: el % y el tope del mesón podrían achicarlo.
+    duracion: Math.ceil(Math.max(servicio.duracion, minutos) / PASO_AGENDA_WEB_MIN) * PASO_AGENDA_WEB_MIN,
+    servicioIds: [servicio.id, adicional.id],
+  };
 }
 
 /** Horario, bloqueos y citas entre dos días (Chile), ambos incluidos. */
@@ -62,12 +91,17 @@ async function agendaEntre(db: DbOrTx, desde: string, hasta: string) {
   };
 }
 
-/** Días con al menos una hora libre para esta duración, de hoy a DIAS_AGENDA_WEB. */
+/** Días con al menos una hora libre para esta duración, de hoy a
+ * DIAS_AGENDA_WEB, con la jornada de cada uno para dibujarla. */
 export async function disponibilidadWeb(db: DbOrTx, duracion: number, ahora = new Date()) {
   const dias = diasAgendaWeb(ahora);
   const agenda = await agendaEntre(db, dias[0], dias[DIAS_AGENDA_WEB - 1]);
   return dias
-    .map((fecha) => ({ fecha, horas: horasLibresDelDia(fecha, duracion, agenda.horarios, agenda.bloqueos, agenda.citas, ahora) }))
+    .map((fecha) => ({
+      fecha,
+      horas: horasLibresDelDia(fecha, duracion, agenda.horarios, agenda.bloqueos, agenda.citas, ahora),
+      jornada: jornadaDelDia(fecha, agenda.horarios, agenda.bloqueos, agenda.citas, ahora),
+    }))
     .filter((d) => d.horas.length > 0);
 }
 
@@ -130,7 +164,7 @@ export async function motivoNoReservable(
 export async function reservarSinPago(
   db: DbOrTx,
   r: {
-    servicioId: string;
+    servicioIds: string[];
     tamano: TamanoVehiculo | null;
     /** Marca y modelo elegidos, para que el mesón lo vea en las notas. */
     auto?: string | null;
@@ -164,7 +198,7 @@ export async function reservarSinPago(
       origen: "publico",
       creadoPor: "Web",
     });
-    await tx.insert(citaServicios).values({ id: `${citaId}:${r.servicioId}`, citaId, servicioId: r.servicioId });
+    await tx.insert(citaServicios).values(r.servicioIds.map((servicioId) => ({ id: `${citaId}:${servicioId}`, citaId, servicioId })));
     return { ok: true, citaId, fechaHora, clienteId: ficha?.id ?? null } as const;
   });
 }
