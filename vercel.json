@@ -10,6 +10,7 @@
     { "path": "/api/referidos/premiar", "schedule": "0 15 * * *" },
     { "path": "/api/compras/recibir", "schedule": "*/15 * * * *" },
     { "path": "/api/redes/publicar", "schedule": "*/15 * * * *" },
-    { "path": "/api/agenda/recordatorios", "schedule": "0 22 * * *" }
+    { "path": "/api/agenda/recordatorios", "schedule": "0 22 * * *" },
+    { "path": "/api/sms/saldo", "schedule": "0 12 * * *" }
   ]
 }
