@@ -8,9 +8,6 @@ import { TAMANOS_VEHICULO, TAMANO_DESCRIPCION, type TamanoVehiculo } from "@/typ
 // 16 px: con menos, el iPhone hace zoom al abrir el select.
 const ESTILO_SELECT = { fontSize: 16 } as const;
 
-// TAMANO_DESCRIPCION no nombra los SUV ni los furgones chicos, que van en M.
-const TIPO: Record<TamanoVehiculo, string> = { ...TAMANO_DESCRIPCION, m: "Sedán / SUV chica / Furgón chico" };
-
 /** Marca → modelo → precio, para servicios con precio por tamaño. Si el auto no
  * está en la lista se elige el tipo de vehículo, que da el mismo tamaño. */
 export default function SelectorVehiculo({
@@ -85,7 +82,7 @@ export default function SelectorVehiculo({
               </option>
               {conPrecio.map((t) => (
                 <option key={t} value={t}>
-                  {TIPO[t]}
+                  {TAMANO_DESCRIPCION[t]}
                 </option>
               ))}
             </select>

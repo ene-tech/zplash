@@ -161,6 +161,13 @@ export const modelosDe = (marca: string): string[] => [...(MODELOS.get(marca)?.k
 export const tamanoDeModelo = (marca: unknown, modelo: unknown): TamanoVehiculo | null =>
   MODELOS.get(marca as string)?.get(modelo as string) ?? null;
 
+/** El catálogo en texto, una marca por línea, para las instrucciones del agente
+ * de WhatsApp: así cotiza el mismo tamaño que la web. */
+export const textoCatalogoVehiculos = () =>
+  Object.entries(CATALOGO)
+    .map(([marca, t]) => `- ${marca}: ${Object.entries(t).map(([k, lista]) => `${k.toUpperCase()} = ${lista}`).join("; ")}`)
+    .join("\n");
+
 /** Valor de los selects cuando la marca o el modelo no está en la lista: ahí se
  * elige el tipo de vehículo y de eso sale el tamaño. */
 export const NO_ESTA = "otro";

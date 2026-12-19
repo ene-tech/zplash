@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MARCAS, modelosDe, NO_ESTA, tamanoDeModelo, VEHICULO_VACIO, vehiculoDesdeUrl } from "./vehiculos";
+import { MARCAS, modelosDe, NO_ESTA, tamanoDeModelo, textoCatalogoVehiculos, VEHICULO_VACIO, vehiculoDesdeUrl } from "./vehiculos";
 
 describe("catálogo de vehículos", () => {
   it("cada modelo tiene tamaño", () => {
@@ -29,6 +29,11 @@ describe("catálogo de vehículos", () => {
     ["Hyundai", "H1", "xl"],
   ])("%s %s es %s", (marca, modelo, tamano) => {
     expect(tamanoDeModelo(marca, modelo)).toBe(tamano);
+  });
+
+  it("el texto para el bot trae cada marca con sus tamaños", () => {
+    expect(textoCatalogoVehiculos().split("\n")).toHaveLength(MARCAS.length);
+    expect(textoCatalogoVehiculos()).toContain("- Jeep: M = Renegade; L = Compass");
   });
 
   it("lo que no está en la lista no tiene tamaño", () => {
