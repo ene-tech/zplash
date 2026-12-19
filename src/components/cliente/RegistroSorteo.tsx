@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { fmtCaducidad, fmtCLP, telefonoE164 } from "@/lib/helpers";
 import { trackRegistroMeta } from "@/lib/metaPixel";
+import { SORTEO_LISTO_EVENTO, type SorteoListoDetalle } from "@/components/cliente/CabeceraSorteo";
 import { BOTON_PLAN } from "@/components/cliente/planEstilo";
 
 const BOTON_SORTEO = `${BOTON_PLAN} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`;
@@ -50,6 +51,8 @@ export default function RegistroSorteo() {
       if (data.estado === "listo") {
         setListo(data);
         trackRegistroMeta(data.participanteId);
+        const detalle: SorteoListoDetalle = { descuento: data.cupon?.valor ?? null };
+        window.dispatchEvent(new CustomEvent(SORTEO_LISTO_EVENTO, { detail: detalle }));
       } else if (data.estado === "cliente") {
         setCliente(data);
         if (data.participando && data.participanteId) trackRegistroMeta(data.participanteId);
@@ -65,7 +68,6 @@ export default function RegistroSorteo() {
   if (listo) {
     return (
       <div className="sorteo-form link-sms-listo">
-        <h3>¡Ya estás participando!</h3>
         <dl>
           <div>
             <dt>Patente</dt>

@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, Gift } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import CabeceraSorteo from "@/components/cliente/CabeceraSorteo";
 import ClienteHeader from "@/components/cliente/ClienteHeader";
 import FaqAccordion from "@/components/cliente/FaqAccordion";
 import RegistroSorteo from "@/components/cliente/RegistroSorteo";
-import { Russo_One } from "next/font/google";
 import { FondoPlan } from "@/components/cliente/planVisual";
 import * as PricingCard from "@/components/ui/pricing-card";
-import { cn } from "@/lib/utils";
 import { fmtCLP } from "@/lib/helpers";
 import {
   SORTEO_CIERRE_TEXTO,
@@ -32,8 +31,6 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-// Misma letra que el número grande del Plan X5 (NumeroLavados en planVisual).
-const russo = Russo_One({ weight: "400", subsets: ["latin"], display: "swap" });
 
 export default function SorteoPage() {
   const abierto = sorteoAbierto();
@@ -92,38 +89,13 @@ export default function SorteoPage() {
 
         <div className="relative mx-auto flex max-w-md flex-col items-center px-4 pt-8 pb-10">
           <p className="m-0 text-xs font-semibold tracking-[0.18em] text-[#FFC72C] uppercase">Sorteo · {SORTEO_FECHA_TEXTO}</p>
-          <h1 className="m-0 mt-2 text-center text-3xl font-extrabold tracking-tight text-white">Sorteamos {SORTEO_PREMIO} Full Túnel</h1>
-          <p className="m-0 mt-3 mb-16 text-center text-[15px] text-neutral-200">
+          <p className="m-0 mt-2 mb-6 text-center text-[15px] text-neutral-200">
             Inscríbete gratis con tu patente.
           </p>
 
           <PricingCard.Card className="max-w-sm border-[#E5AE00] ring-2 ring-[#FFC72C]">
             <PricingCard.Header className="bg-[#FFF8E1]">
-              <PricingCard.Plan className="mb-6 flex-col items-start justify-start gap-3">
-                <span
-                  className={cn(
-                    russo.className,
-                    "relative z-10 -mt-12 -ml-1 block -skew-x-12 text-[44px] leading-[0.95] text-neutral-950 select-none",
-                  )}
-                  style={{ textShadow: "-3px 2px 0 #FFC72C" }}
-                >
-                  ¡Sorteamos {SORTEO_PREMIO}!
-                </span>
-                <PricingCard.PlanName>
-                  <Gift className="text-[#B58500]" aria-hidden="true" />
-                  <h2 className="m-0 text-base font-semibold text-neutral-900">Sorteo</h2>
-                </PricingCard.PlanName>
-              </PricingCard.Plan>
-              <PricingCard.Badge className="relative -mt-3 mb-4 inline-block max-w-full border-[#E5AE00] bg-[#FFC72C] font-semibold whitespace-nowrap text-neutral-900">
-                GRATIS · SIN COMPRA
-              </PricingCard.Badge>
-              <PricingCard.Price className="mb-1">
-                <PricingCard.MainPrice className="text-neutral-900">{fmtCLP(0)}</PricingCard.MainPrice>
-                <PricingCard.Period>para participar</PricingCard.Period>
-              </PricingCard.Price>
-              <p className="m-0 text-[13px] font-semibold text-[#8A6500]">
-                {SORTEO_GANADORES} ganadores · {SORTEO_FECHA_CORTA}
-              </p>
+              <CabeceraSorteo premio={SORTEO_PREMIO} ganadores={SORTEO_GANADORES} fechaCorta={SORTEO_FECHA_CORTA} />
             </PricingCard.Header>
 
             <PricingCard.Body className="space-y-4 pt-4">
