@@ -9,7 +9,7 @@ import SelectorVehiculo from "./SelectorVehiculo";
 import type { PreciosPublicos } from "./types";
 
 const ALT_BANNER_CHASIS =
-  "Chasis de una camioneta en el elevador: a la izquierda antes, con barro y tierra; a la derecha después del Lavado de Chasis con Ducha Grafitada, negro y limpio";
+  "Chasis de una camioneta en el elevador: a la izquierda antes, con barro y tierra; a la derecha después del Lavado de Chasis con Ducha Grafitada, limpio";
 
 // Tarjetas que son enlaces (desde 18-dic-2026 llevan directo a la agenda, sin
 // la ventana intermedia): sin subrayado y con el color de la tarjeta.
@@ -55,8 +55,8 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
           del local (Pictures/Chasis Wayron, 28-nov-2026) con la resolución
           subida con Gemini. El "después" además está retocado con Gemini
           (escapes sin óxido, seco y lubricado) por decisión del dueño: por eso
-          el pie dice "imagen referencial" y no "fotos reales". El "después"
-          negro es con la Ducha Grafitada (adicional): el pie lo nombra. */}
+          el pie dice "imagen referencial" y no "fotos reales", y
+          nombra la Ducha Grafitada (adicional, transparente). */}
       {/* Celular: el auto completo (casi cuadrado). Escritorio: recorte ancho
           tipo banner, centrado en motor y escapes. */}
       <figure className="mx-0 mt-0 mb-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">

@@ -48,10 +48,10 @@ export default async function ServicioLandingPage({
         <AgendarPorPantallas
           servicio={servicio}
           precios={servicio.preciosTamano}
-          adicional={adicional}
+          adicional={adicional && { puntos: [], ...obtenerContenidoServicio(adicional.id), ...adicional }}
           vehiculoInicial={vehiculoInicial}
           bajada={contenido.bajada ?? contenido.descripcion}
-          descripcion={contenido.descripcion}
+          puntos={contenido.puntos ?? [contenido.descripcion]}
           fondo={contenido.fondo ?? { alto: imagen, ancho: imagen }}
         />
       </div>

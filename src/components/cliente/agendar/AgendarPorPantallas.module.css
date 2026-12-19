@@ -131,40 +131,81 @@
   margin-bottom: 24px;
 }
 .opcion {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
   gap: 12px;
-}
-/* Blanca: en el gris de .service-btn la no elegida parece deshabilitada. */
-.opcion:not(:global(.selected)) {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--bg-card);
 }
-.opcion input {
-  width: 20px;
-  height: 20px;
-  margin: 1px 0 0;
-  accent-color: var(--gold);
+.opcion > div {
+  flex: 1;
+  min-width: 0;
 }
-.opcion:focus-within {
+.elegida {
+  border-color: var(--gold);
+  background: rgba(255, 199, 44, 0.1);
+}
+.sumable {
+  cursor: pointer;
+}
+/* Solo con mouse: en el celular el hover queda pegado y parece elegida. */
+@media (hover: hover) {
+  .sumable:hover {
+    border-color: var(--gold);
+  }
+}
+.sumable:focus-within {
   outline: 2px solid var(--gold);
   outline-offset: 1px;
 }
-.opcionTitulo {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+.opcion input,
+.incluido {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 4px 0 0;
+  accent-color: var(--gold);
+}
+.incluido {
+  color: var(--gold);
+}
+.monto {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.opcionNombre {
+  margin: 2px 0 0;
   font-size: 15px;
+  font-weight: 600;
   line-height: 1.35;
 }
-.opcionTitulo > :last-child {
-  white-space: nowrap;
-}
-.opcionDetalle {
-  display: block;
-  margin-top: 6px;
+.puntos {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  list-style: disc;
   color: var(--gray);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.puntos li::marker {
+  color: var(--gold);
+}
+.producto {
+  margin: 8px 0 0;
   font-size: 13px;
-  line-height: 1.45;
+}
+/* La foto del envase trae fondo blanco: con su marco también sirve en la app oscura. */
+.envase {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 72px;
+  height: auto;
+  padding: 6px;
+  border-radius: 8px;
+  background: #fff;
 }
 
 .resumen {

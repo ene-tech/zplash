@@ -1,6 +1,7 @@
 "use client";
 
-import { getImageProps } from "next/image";
+import { Check } from "lucide-react";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fmtCLP, ivaDeBruto, netoDeBruto } from "@/lib/helpers";
@@ -13,6 +14,14 @@ import { useAgendarServicio } from "./useAgendarServicio";
 import css from "./AgendarPorPantallas.module.css";
 
 type Servicio = { id: string; nombre: string; precio: number; preciosTamano?: Record<TamanoVehiculo, number> };
+
+const Puntos = ({ lista }: { lista: string[] }) => (
+  <ul className={css.puntos}>
+    {lista.map((p) => (
+      <li key={p}>{p}</li>
+    ))}
+  </ul>
+);
 
 const PASOS = ["Tu auto", "Servicio", "Hora y datos"];
 
@@ -40,17 +49,18 @@ export default function AgendarPorPantallas({
   adicional,
   vehiculoInicial,
   bajada,
-  descripcion,
+  puntos,
   fondo,
 }: {
   servicio: Servicio;
   precios: Record<TamanoVehiculo, number>;
   /** Servicio que se puede sumar a la misma hora (ADICIONALES_AGENDA_WEB). */
-  adicional?: Servicio;
+  adicional?: Servicio & { puntos: string[]; producto?: { nombre: string; foto: string } };
   /** Auto ya elegido en la portada (?marca=&modelo=): se parte en la pantalla 2. */
   vehiculoInicial: VehiculoElegido;
   bajada: string;
-  descripcion: string;
+  /** Qué incluye el servicio, en viñetas. */
+  puntos: string[];
   fondo: { alto: string; ancho: string; pie?: string };
 }) {
   const [vehiculo, setVehiculo] = useState(vehiculoInicial);
@@ -100,20 +110,6 @@ export default function AgendarPorPantallas({
     vehiculo.modelo === NO_ESTA
       ? [vehiculo.marca === NO_ESTA ? "" : vehiculo.marca, tamano && TAMANO_DESCRIPCION[tamano]].filter(Boolean).join(" · ")
       : `${vehiculo.marca} ${vehiculo.modelo}`;
-
-  const opciones = [
-    { suma: false, nombre: servicio.nombre, detalle: descripcion, precio: precioBase },
-    ...(adicional
-      ? [
-          {
-            suma: true,
-            nombre: `${servicio.nombre} + ${adicional.nombre}`,
-            detalle: "Lo mismo, y además deja el chasis negro y protegido contra la corrosión por 6 meses.",
-            precio: precioBase + precioDe(adicional),
-          },
-        ]
-      : []),
-  ];
 
   const titulo = lista ? "¡Tu hora quedó agendada!" : paso === 1 ? servicio.nombre : paso === 2 ? "Elige tu servicio" : "Elige tu hora";
 
@@ -167,19 +163,29 @@ export default function AgendarPorPantallas({
 
           {vista === 2 && (
             <>
-              <div role="radiogroup" aria-label="Tipo de servicio" className={css.opciones}>
-                {opciones.map((o) => (
-                  <label key={o.nombre} className={`service-btn ${css.opcion} ${conAdicional === o.suma ? "selected" : ""}`}>
-                    <input type="radio" name="tipo-servicio" checked={conAdicional === o.suma} onChange={() => setConAdicional(o.suma)} />
-                    <span>
-                      <span className={css.opcionTitulo}>
-                        <strong>{o.nombre}</strong>
-                        <strong>{fmtCLP(o.precio)}</strong>
-                      </span>
-                      <span className={css.opcionDetalle}>{o.detalle}</span>
-                    </span>
+              <div className={css.opciones}>
+                <div className={`${css.opcion} ${css.elegida}`}>
+                  <Check className={css.incluido} aria-hidden />
+                  <div>
+                    <p className={css.monto}>{fmtCLP(precioBase)}</p>
+                    <p className={css.opcionNombre}>{servicio.nombre}</p>
+                    <Puntos lista={puntos} />
+                  </div>
+                </div>
+                {adicional && (
+                  <label className={`${css.opcion} ${css.sumable} ${conAdicional ? css.elegida : ""}`}>
+                    <input type="checkbox" checked={conAdicional} onChange={(e) => setConAdicional(e.target.checked)} />
+                    <div>
+                      <p className={css.monto}>+ {fmtCLP(precioDe(adicional))}</p>
+                      <p className={css.opcionNombre}>Agregar {adicional.nombre}</p>
+                      <Puntos lista={adicional.puntos} />
+                      {adicional.producto && <p className={css.producto}>Aplicamos {adicional.producto.nombre}</p>}
+                    </div>
+                    {adicional.producto && (
+                      <Image src={adicional.producto.foto} alt="" width={290} height={606} sizes="72px" className={css.envase} />
+                    )}
                   </label>
-                ))}
+                )}
               </div>
 
               <h2 className={css.pregunta}>Resumen</h2>

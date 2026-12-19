@@ -15,6 +15,10 @@ export interface ServicioContenido {
   bajada?: string;
   /** Foto de fondo de las pantallas: vertical para el celular y ancha para escritorio. Sin ella va `imagen`. */
   fondo?: { alto: string; ancho: string; pie?: string };
+  /** Qué incluye, en viñetas cortas, para la pantalla de servicio (AgendarPorPantallas). Sin ellas va la descripción. */
+  puntos?: string[];
+  /** Producto que se aplica, con su foto en public/. */
+  producto?: { nombre: string; foto: string };
 }
 
 export const IMAGEN_SERVICIO_GENERICA = "/fondo-producto.jpg";
@@ -51,14 +55,17 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
       ancho: "/servicios/chasis-limpio-ancho.jpg",
       pie: "Foto: chasis con Ducha Grafitada, imagen referencial.",
     },
+    puntos: ["Limpieza de grasas y aceites", "Limpieza de residuos férricos y óxidos"],
     descripcion:
       "Levantamos el vehículo en elevador, lavamos los bajos con hidrolavadora y aplicamos una ducha química alcalina que retira barro, grasa y aceite, y luego una ducha química ácida que retira el óxido. Se termina con un enjuague.",
   },
   "ducha-grafitada": {
     eyebrow: "Cuidado del chasis",
     imagen: "/servicios/ducha-grafitada-antes-despues.jpg",
+    puntos: ["Protege contra la corrosión por 6 meses", "Protege y lubrica gomas, bujes y soportes", "Reduce ruidos"],
+    producto: { nombre: "Lubristone Grafitada Transparente", foto: "/servicios/lubristone-grafitada.jpg" },
     descripcion:
-      "Se agrega a un Lavado de Chasis: ducha grafitada de color negro que deja el chasis protegido contra la corrosión por 6 meses, y lubricación de los bujes de goma y los soportes bajo el motor y el chasis.",
+      "Se agrega a un Lavado de Chasis: ducha grafitada transparente que deja el chasis protegido contra la corrosión por 6 meses, y lubricación de los bujes de goma y los soportes bajo el motor y el chasis.",
   },
   "transformador-oxido-wurth": {
     eyebrow: "Cuidado del chasis",

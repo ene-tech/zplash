@@ -89,9 +89,13 @@ export default function SelectorVehiculo({
           </div>
         )}
       </div>
-      <div className="price-row" aria-live="polite" style={{ margin: 0 }}>
+      <div className="price-row" aria-live="polite" style={{ margin: 0, flexWrap: "wrap", rowGap: 2 }}>
         {precio > 0 ? (
-          <span className="new">{fmtCLP(precio)}</span>
+          <>
+            <span className="new">{fmtCLP(precio)}</span>
+            <span style={{ fontSize: 14 }}>IVA incl.</span>
+            <span style={{ flexBasis: "100%", color: "var(--gray)", fontSize: 14 }}>Pagas en el local</span>
+          </>
         ) : (
           conPrecio.length > 0 && (
             <span style={{ color: "var(--gray)", fontSize: 14 }}>
