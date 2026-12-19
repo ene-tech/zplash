@@ -13,13 +13,16 @@ import {
   calcularOfertasPlan,
   esCuponSoloX3,
   estadoCupon,
+  estadoNivel,
   inicioProximoPeriodoPlan,
   ofertaConCupon,
   pasesIncluidos,
   planVigente,
   visitasPeriodoPlan,
+  type EstadoNivel,
   type OfertaPlan,
 } from "@/lib/helpers";
+import { tarjetaFidelidad, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
 import { ingresoFromRow } from "@/lib/dataAccess/ingresos";
 import { buscarCuponesDescuentoPlan, yaTieneTicketReactivacion } from "@/lib/pagos";
 import { ventaFromRow } from "@/lib/dataAccess/ventas";
@@ -54,24 +57,38 @@ async function cuponesDeLaCuenta(email: string, clienteIds: string[]) {
     .where(and(cuponesDeLaCuentaWhere(email, clienteIds), eq(cupones.ocultoEnCuenta, false)))
     .orderBy(desc(cupones.creadoEn));
   const emailSesion = email.trim().toLowerCase();
-  return filas.map(cuponFromRow).map((c) => ({
-    codigo: c.codigo,
-    nombreLote: c.nombreLote,
-    numeroLote: c.numeroLote,
-    totalLote: c.totalLote,
-    estado: estadoCupon(c).label,
-    beneficio: beneficioCupon(c),
-    // patenteUso solo existe una vez canjeado; hasta entonces se muestra la
-    // patente a la que quedó atado el descuento (null = lo puede usar cualquiera).
-    patente: c.patenteUso || c.patenteAsignada || null,
-    fechaUso: c.fechaUso || null,
-    fechaCaducidad: c.fechaCaducidad,
-    patentesAutorizadas: c.patentesAutorizadas || [],
-    // Solo un Pack de Tickets web cuyo dueño es este correo (no un ticket de
-    // flota que se ve por patente) se gestiona desde acá: ver /regla-patentes.
-    loteId:
-      esTicketGestionable(c) && (c.email || "").trim().toLowerCase() === emailSesion ? loteIdDeTicket(c.id) : null,
-  }));
+  return filas.map(cuponFromRow).map((c) => {
+    const estado = estadoCupon(c).label;
+    // Abierto = lo canjea cualquier patente tipeando el código en el mesón (ver
+    // resolverDescuento y patenteAutorizadaParaCupon): el cliente lo usa en
+    // otro auto suyo o se lo regala a alguien por WhatsApp.
+    const abierto = c.tipo === "descuento" ? !c.patenteAsignada : !c.patentesAutorizadas?.length;
+    return {
+      codigo: c.codigo,
+      nombreLote: c.nombreLote,
+      numeroLote: c.numeroLote,
+      totalLote: c.totalLote,
+      estado,
+      beneficio: beneficioCupon(c),
+      // patenteUso solo existe una vez canjeado; hasta entonces se muestra la
+      // patente a la que quedó atado el descuento (null = lo puede usar cualquiera).
+      patente: c.patenteUso || c.patenteAsignada || null,
+      fechaUso: c.fechaUso || null,
+      fechaCaducidad: c.fechaCaducidad,
+      patentesAutorizadas: c.patentesAutorizadas || [],
+      // Solo un Pack de Tickets web cuyo dueño es este correo (no un ticket de
+      // flota que se ve por patente) se gestiona desde acá: ver /regla-patentes.
+      loteId:
+        esTicketGestionable(c) && (c.email || "").trim().toLowerCase() === emailSesion ? loteIdDeTicket(c.id) : null,
+      tipo: c.tipo,
+      abierto,
+      // Uno "solo web" no se comparte: la web no pide código, así que quien lo
+      // reciba no tendría dónde usarlo. Tampoco uno con condiciones que el mesón
+      // exige (días, fecha de inicio, clientes nuevos) y el mensaje no dice.
+      compartible:
+        abierto && estado === "Disponible" && c.canal !== "web" && !c.validoDesde && !c.diasSemana?.length && !c.soloClientesNuevos,
+    };
+  });
 }
 
 export async function GET() {
@@ -183,7 +200,13 @@ export async function GET() {
   // planVigente cubre al que renovó anticipado y todavía le corre el mes sin
   // tope que ya tenía comprado).
   const lavados: Record<string, { usados: number; incluidos: number; reponeEl: string }> = {};
+  // Nivel del programa de rewards por patente (ver @/lib/helpers/niveles).
+  const niveles: Record<string, EstadoNivel> = {};
+  // Tarjeta de 20 sellos por patente (ver @/lib/helpers/fidelidad).
+  const fidelidad: Record<string, TarjetaFidelidad> = {};
   for (const c of clientesEncontrados) {
+    niveles[c.patente] = estadoNivel(ventasPorCliente.filter((v) => v.clienteId === c.id));
+    fidelidad[c.patente] = tarjetaFidelidad(ingresosPorCliente.filter((i) => i.clienteId === c.id));
     const incluidos = pasesIncluidos(planVigente(c));
     if (incluidos !== null) {
       lavados[c.patente] = {
@@ -255,6 +278,8 @@ export async function GET() {
     ofertas,
     ticketsReactivacion,
     lavados,
+    niveles,
+    fidelidad,
     cupones: cuponesCuenta,
     // Cupón que se está aplicando a las tarjetas de plan de cada patente, para
     // que el cliente vea de dónde sale el precio más bajo y no parezca un error.

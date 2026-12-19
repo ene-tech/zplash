@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { tarjetaFidelidad } from "./fidelidad";
+
+const lavados = (n: number, extra = {}) => Array.from({ length: n }, () => ({ fecha: "2026-12-20T15:00:00Z", ...extra }));
+
+describe("tarjetaFidelidad", () => {
+  it("un sello por lavado", () => {
+    expect(tarjetaFidelidad([])).toEqual({ sellos: 0, completas: 0 });
+    expect(tarjetaFidelidad(lavados(7))).toEqual({ sellos: 7, completas: 0 });
+  });
+
+  it("queda llena en 20 y el 21 abre otra", () => {
+    expect(tarjetaFidelidad(lavados(20))).toEqual({ sellos: 20, completas: 1 });
+    expect(tarjetaFidelidad(lavados(21))).toEqual({ sellos: 1, completas: 1 });
+    expect(tarjetaFidelidad(lavados(40))).toEqual({ sellos: 20, completas: 2 });
+  });
+
+  it("la garantía no suma", () => {
+    expect(tarjetaFidelidad([...lavados(2), ...lavados(1, { esGarantia: true })]).sellos).toBe(2);
+  });
+
+  it("una cita de servicio adicional no suma", () => {
+    expect(tarjetaFidelidad([...lavados(2), ...lavados(1, { citaId: "c1" })]).sellos).toBe(2);
+  });
+
+  it("parte el 19-dic-2026 en hora de Chile", () => {
+    // 23:30 del 18 en Chile ya es 19 en UTC: no entra.
+    expect(tarjetaFidelidad([{ fecha: "2026-12-19T02:30:00Z" }]).sellos).toBe(0);
+    expect(tarjetaFidelidad([{ fecha: "2026-12-19T12:00:00Z" }]).sellos).toBe(1);
+  });
+});

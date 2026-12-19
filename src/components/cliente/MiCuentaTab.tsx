@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
 import { enAppNativa } from "@/lib/appNativa";
 import { fmtCLP, fmtDate, fmtFecha, patentesQueRecibenTarjeta } from "@/lib/helpers";
-import type { OfertaPlan } from "@/lib/helpers";
+import type { EstadoNivel, OfertaPlan } from "@/lib/helpers";
 import { useSesionCliente } from "@/hooks/useSesionCliente";
 import { TicketsYCuponesSection, type CuponCuenta } from "@/components/cliente/miCuenta/TicketsYCuponesSection";
 import { VehiculoCard } from "@/components/cliente/miCuenta/VehiculoCard";
@@ -25,6 +25,9 @@ import { PromoModal } from "@/components/cliente/miCuenta/PromoModal";
 import { InvitarAmigo, type ReferidosPatente } from "@/components/cliente/miCuenta/InvitarAmigo";
 import { EliminarCuenta } from "@/components/cliente/miCuenta/EliminarCuenta";
 import { Aparece, BarraPestanas, SaludoApp, type Pestana } from "@/components/cliente/miCuenta/PiezasApp";
+import { RewardsApp } from "@/components/cliente/miCuenta/RewardsApp";
+import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
+import type { TarjetaFidelidad } from "@/lib/helpers/fidelidad";
 import Patente from "@/components/cliente/Patente";
 
 interface Tarjeta {
@@ -107,6 +110,8 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   // que es lo que dispara el cobro que lo emite.
   const [ticketsReactivacion, setTicketsReactivacion] = useState<Record<string, boolean>>({});
   const [lavados, setLavados] = useState<Record<string, LavadosPeriodo>>({});
+  const [niveles, setNiveles] = useState<Record<string, EstadoNivel>>({});
+  const [fidelidad, setFidelidad] = useState<Record<string, TarjetaFidelidad>>({});
   // undefined = todavía no llega la respuesta de /api/cliente/mi-cuenta. Sin
   // ese tercer estado el aviso de políticas parpadea en cada carga para quien
   // ya aceptó.
@@ -127,6 +132,8 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             ofertas: Record<string, OfertaPlan>;
             ticketsReactivacion: Record<string, boolean>;
             lavados: Record<string, LavadosPeriodo>;
+            niveles?: Record<string, EstadoNivel>;
+            fidelidad?: Record<string, TarjetaFidelidad>;
             cupones: CuponCuenta[];
             descuentos: Record<string, { codigo: string; beneficio: string; fechaCaducidad?: string; soloWeb?: boolean; soloPlanX3?: boolean }>;
             politicasAceptadas: boolean;
@@ -142,6 +149,8 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
           setOfertas(data.ofertas || {});
           setTicketsReactivacion(data.ticketsReactivacion || {});
           setLavados(data.lavados || {});
+          setNiveles(data.niveles || {});
+          setFidelidad(data.fidelidad || {});
           setCupones(data.cupones || []);
           setDescuentos(data.descuentos || {});
           setPoliticasAceptadas(data.politicasAceptadas);
@@ -156,8 +165,8 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
     cargarMiCuenta();
   }, [sesion, cargarMiCuenta]);
 
-  // Dentro de la app nativa Mi Cuenta se reparte en 4 pestañas (Inicio,
-  // Comprar, Invita, Cuenta) con barra abajo; la web sigue en una sola página.
+  // Dentro de la app nativa Mi Cuenta se reparte en 5 pestañas (Inicio,
+  // Comprar, Tickets, Invita, Cuenta) con barra abajo; la web sigue en una sola página.
   const nativa = useSyncExternalStore(sinCambios, enAppNativa, () => false);
   const [pestana, setPestana] = useState<Pestana>("inicio");
   const [patenteComprar, setPatenteComprar] = useState("");
@@ -339,7 +348,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
     <InvitarAmigo patentes={sesion.vehiculos.map((v) => v.patente)} valor={descuentoReferido} referidos={referidos} resumen={resumen} />
   );
   const datosContacto = <DatosContactoSection email={sesion.email} nombre={sesion.nombre} telefono={sesion.telefono} onActualizado={refrescar} />;
-  const tickets = <TicketsYCuponesSection cupones={cupones} vehiculos={sesion.vehiculos} onAgregado={cargarMiCuenta} enTarjetas={nativa} />;
+  const tickets = <TicketsYCuponesSection cupones={cupones} vehiculos={sesion.vehiculos} onAgregado={cargarMiCuenta} />;
 
   if (nativa) {
     const patenteCompra = sesion.vehiculos.some((v) => v.patente === patenteComprar) ? patenteComprar : sesion.vehiculos[0]?.patente;
@@ -361,7 +370,9 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             ) : (
               sinVehiculos
             )}
-            <Aparece orden={2}>{tickets}</Aparece>
+            <Aparece orden={2}>
+              <RewardsApp patentes={sesion.vehiculos.map((v) => v.patente)} niveles={niveles} fidelidad={fidelidad} />
+            </Aparece>
           </>
         )}
         {pestana === "comprar" && (
@@ -389,6 +400,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             {vCompra ? vehiculoCard(vCompra, "ofertas") : sinVehiculos}
           </>
         )}
+        {pestana === "tickets" && <GestionTicketsApp cupones={cupones} vehiculos={sesion.vehiculos} onCambio={cargarMiCuenta} />}
         {pestana === "invita" &&
           (descuentoReferido > 0 && sesion.vehiculos.length > 0 ? (
             invitar(true)

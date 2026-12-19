@@ -21,6 +21,7 @@ export * from "./ingresos";
 export * from "./inventario";
 export * from "./mail";
 export * from "./mantencion";
+export * from "./niveles";
 export * from "./ofertasPlan";
 export * from "./oneclick";
 export * from "./perfiles";

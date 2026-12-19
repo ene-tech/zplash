@@ -22,6 +22,24 @@ export interface CuponCuenta {
   patentesAutorizadas: string[];
   /** Solo en un Pack de Tickets web de este correo: se gestiona en PacksTicketsGestion. */
   loteId: string | null;
+  tipo: "vale" | "descuento";
+  /** Lo canjea cualquier patente tipeando el código en el local. */
+  abierto: boolean;
+  /** Abierto, disponible y no "solo web": se puede regalar por WhatsApp. */
+  compartible: boolean;
+}
+
+/** Link de WhatsApp con el mensaje para regalar el código: wa.me sin número
+ * abre WhatsApp para que el cliente elija a quién mandárselo. */
+export function linkCompartir(c: CuponCuenta): string {
+  const regalo = c.tipo === "descuento" ? `${c.beneficio} en el Lavado Full Túnel de Zplash` : "un lavado gratis en Zplash";
+  const texto =
+    `¡Hola! Te regalo ${regalo} 🎁🚗\n` +
+    `Usa el código *${c.codigo}*: dilo al pagar en el local.\n` +
+    (c.patentesAutorizadas.length ? `Solo sirve para: ${c.patentesAutorizadas.join(", ")}.\n` : "") +
+    `Válido hasta el ${fmtCaducidad(c.fechaCaducidad)} (incluido).\n` +
+    `zplash.cl`;
+  return `https://wa.me/?text=${encodeURIComponent(texto)}`;
 }
 
 function estadoClase(estado: string): "ok" | "warn" | "bad" {
@@ -70,6 +88,18 @@ export function TicketsYCuponesSection({
 
   const acciones = (c: CuponCuenta) => (
     <span style={{ display: "inline-flex", gap: 8, marginLeft: enTarjetas ? 0 : 8 }}>
+      {enTarjetas && c.compartible && (
+        <a
+          href={linkCompartir(c)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn ghost"
+          style={{ marginTop: enTarjetas ? 0 : undefined, padding: "2px 8px", fontSize: 12 }}
+          aria-label={`Compartir ${c.codigo} por WhatsApp`}
+        >
+          Compartir
+        </a>
+      )}
       {c.estado === "Caducado" && (
         <button
           type="button"
@@ -87,7 +117,8 @@ export function TicketsYCuponesSection({
 
   return (
     <>
-      <PacksTicketsGestion cupones={cupones} vehiculos={vehiculos} onCambio={onAgregado} />
+      {/* En la app los packs van en la pestaña Tickets (GestionTicketsApp). */}
+      {!enTarjetas && <PacksTicketsGestion cupones={cupones} vehiculos={vehiculos} onCambio={onAgregado} />}
       <div style={{ marginBottom: 26 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>
           <h3 style={{ margin: 0 }}>Mis tickets y cupones</h3>
@@ -108,7 +139,7 @@ export function TicketsYCuponesSection({
                       ? `Usado el ${new Date(c.fechaUso).toLocaleDateString("es-CL")}`
                       : `Válido hasta el ${fmtCaducidad(c.fechaCaducidad)} (incluido)`}
                   </span>
-                  {c.patente && <span>{c.patente}</span>}
+                  {(c.patente || (c.abierto && c.estado === "Disponible")) && <span>{c.patente || "Cualquier patente"}</span>}
                 </div>
                 <div className="app-ticket-talon">
                   <span className="app-ticket-codigo">{c.codigo}</span>

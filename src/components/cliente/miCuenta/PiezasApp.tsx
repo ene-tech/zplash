@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { animate, motion, useReducedMotion } from "motion/react";
-import { Gift, House, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
+import { Gift, House, ShoppingBag, Ticket, UserRound, type LucideIcon } from "lucide-react";
 import { fmtFecha } from "@/lib/helpers";
 
 // Piezas visuales que solo usa Mi Cuenta dentro de la app nativa (ver
@@ -73,11 +73,12 @@ export function LavadosApp({ usados, incluidos, reponeEl }: { usados: number; in
   );
 }
 
-export type Pestana = "inicio" | "comprar" | "invita" | "cuenta";
+export type Pestana = "inicio" | "comprar" | "tickets" | "invita" | "cuenta";
 
 const PESTANAS: { id: Pestana; nombre: string; Icono: LucideIcon }[] = [
   { id: "inicio", nombre: "Inicio", Icono: House },
   { id: "comprar", nombre: "Comprar", Icono: ShoppingBag },
+  { id: "tickets", nombre: "Tickets", Icono: Ticket },
   { id: "invita", nombre: "Invita", Icono: Gift },
   { id: "cuenta", nombre: "Cuenta", Icono: UserRound },
 ];
