@@ -1,0 +1,229 @@
+/* Pantallas de agenda sobre la foto del servicio. El texto que va sobre la foto
+   lleva colores fijos: --white se da vuelta en .tema-claro. */
+.pantalla {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 20px 16px 24px;
+}
+/* Fija: la foto se queda quieta aunque la pantalla de la agenda sea larga. */
+.fondo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #14120f;
+}
+.fondo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fondo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 13, 11, 0.78) 0%, rgba(15, 13, 11, 0.32) 45%, rgba(15, 13, 11, 0.6) 100%);
+}
+
+.columna {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+}
+
+.pasos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #d8d3c8;
+}
+.pasos li {
+  border-top: 4px solid rgba(255, 255, 255, 0.35);
+}
+.pasos li[data-hecho] {
+  border-color: var(--gold-relleno);
+}
+.pasos li[aria-current] {
+  color: #fff;
+}
+.pasos li > * {
+  display: block;
+  width: 100%;
+  padding: 8px 0 10px;
+  text-align: left;
+}
+.pasos button {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pasos button:focus-visible {
+  outline: 2px solid var(--gold-relleno);
+  outline-offset: 2px;
+}
+
+.titulo {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(28px, 7vw, 40px);
+  font-weight: 800;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.titulo:focus {
+  outline: none;
+}
+.bajada {
+  margin: 10px 0 0;
+  color: #f1eee7;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.panel {
+  margin-top: 20px;
+  animation: entrar 0.25s ease-out;
+}
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+
+.pregunta {
+  margin: 0 0 14px;
+  font-size: 18px;
+}
+.avanzar {
+  display: block;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+  font-size: 16px;
+}
+.nota {
+  margin: 10px 0 0;
+  color: var(--gray);
+  font-size: 13px;
+  text-align: center;
+}
+
+.opciones {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.opcion {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+}
+/* Blanca: en el gris de .service-btn la no elegida parece deshabilitada. */
+.opcion:not(:global(.selected)) {
+  background: var(--bg-card);
+}
+.opcion input {
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--gold);
+}
+.opcion:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.opcionTitulo {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.opcionTitulo > :last-child {
+  white-space: nowrap;
+}
+.opcionDetalle {
+  display: block;
+  margin-top: 6px;
+  color: var(--gray);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.resumen {
+  margin: 0;
+  font-size: 14.5px;
+}
+.resumen > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 5px 0;
+}
+.resumen dt {
+  color: var(--gray);
+}
+.resumen dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.resumen .corte {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.resumen .total {
+  align-items: baseline;
+  font-weight: 800;
+}
+.resumen .total dt {
+  color: inherit;
+  font-size: 16px;
+}
+.resumen .total dd {
+  font-size: 24px;
+}
+
+.elegido {
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.datos {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.pie {
+  margin: auto 0 0;
+  padding-top: 16px;
+  color: #d8d3c8;
+  font-size: 12px;
+}
+
+@media (min-width: 768px) {
+  .pantalla {
+    padding: 36px 24px 32px;
+  }
+}

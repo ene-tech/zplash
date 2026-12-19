@@ -11,6 +11,10 @@ export interface ServicioContenido {
   imagen?: string;
   /** Rótulo chico sobre el título en /servicios/[id]. Sin él dice "Detailing". */
   eyebrow?: string;
+  /** Frase corta bajo el título en la primera pantalla (AgendarPorPantallas). Sin ella va la descripción. */
+  bajada?: string;
+  /** Foto de fondo de las pantallas: vertical para el celular y ancha para escritorio. Sin ella va `imagen`. */
+  fondo?: { alto: string; ancho: string; pie?: string };
 }
 
 export const IMAGEN_SERVICIO_GENERICA = "/fondo-producto.jpg";
@@ -40,6 +44,13 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
   "chasis-grafitado": {
     eyebrow: "Cuidado del chasis",
     imagen: "/servicios/chasis-grafitado-real.jpg",
+    bajada: "Sacamos el barro, la grasa y el óxido de los bajos de tu auto. Agendas gratis y pagas en el local.",
+    // El "después" de chasis-antes-despues-*: retocado y con Ducha Grafitada, por eso el pie.
+    fondo: {
+      alto: "/servicios/chasis-limpio-alto.jpg",
+      ancho: "/servicios/chasis-limpio-ancho.jpg",
+      pie: "Foto: chasis con Ducha Grafitada, imagen referencial.",
+    },
     descripcion:
       "Levantamos el vehículo en elevador, lavamos los bajos con hidrolavadora y aplicamos una ducha química alcalina que retira barro, grasa y aceite, y luego una ducha química ácida que retira el óxido. Se termina con un enjuague.",
   },
