@@ -3,6 +3,7 @@
 import { useMemo, useState, type RefObject } from "react";
 import { useApp } from "@/context/AppContext";
 import { puedeIngresarTunelDetailing } from "@/lib/agenda";
+import { estadoNivel } from "@/lib/helpers/niveles";
 import {
   esExentoBloqueoReingreso,
   esExentoValidacionRegistroOperador,
@@ -89,6 +90,8 @@ export function useOperadorFoundResult(
   // de la hora (bloqueo de reingreso, ventana del upgrade).
   const ingresosCliente = useMemo(() => data.ingresos.filter((i) => i.clienteId === c.id), [data.ingresos, c.id]);
   const ventasCliente = useMemo(() => data.ventas.filter((v) => v.clienteId === c.id), [data.ventas, c.id]);
+  // Nivel del programa de rewards (ver @/lib/helpers/niveles).
+  const nivel = useMemo(() => estadoNivel(ventasCliente), [ventasCliente]);
   const exentoValidacion = esExentoValidacionRegistroOperador(ui.perfilActual?.modulos || [], ui.perfilActual?.nombre);
   const registroIncompleto =
     esNombreVacio(c.nombre) || (!exentoValidacion && (!c.telefono || !isValidTelefono(c.telefono) || !c.email));
@@ -241,7 +244,7 @@ export function useOperadorFoundResult(
   // Ya pasó hoy (p. ej. con un cupón y le ofrecen un pack en el aspirado): el
   // pack no canjea ningún ticket ahora (ver entregarPromoLavados).
   const yaPasoHoy = yaIngresoHoy(ingresosCliente, c.id);
-  // Pasó hace menos de 2 horas: puede repasar sin cobro (ver ingresoConGarantia).
+  // Pasó hace menos de 45 minutos: puede repasar sin cobro (ver ingresoConGarantia).
   const ingresoEnGarantia = ingresoConGarantia(ingresosCliente, c.id);
   // Upgrade a Promo 4 Lavados: pagó un lavado único dentro de la ventana y
   // sigue sin plan — mismo criterio que Mi Cuenta (ver calcularOfertasPlan).
@@ -309,6 +312,7 @@ export function useOperadorFoundResult(
   return {
     c,
     st,
+    nivel,
     updateResult,
     guardarErr,
     registroIncompleto,
