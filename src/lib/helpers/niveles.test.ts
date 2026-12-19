@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { correoDeCuenta, estadoNivel, fichasDeLaCuenta, gastoVentana, inicioVentanaNivel, lavadosParaSubir, nivelPorGasto } from "./niveles";
+import { correoDeCuenta, estadoNivel, fichasDeLaCuenta, inicioVentanaNivel, nivelPorPasadas, pasadasVentana } from "./niveles";
 
 // Mediodía en Chile para que el día de caja no dependa de la zona del proceso.
 const AHORA = new Date("2026-11-26T15:00:00Z");
-const v = (fecha: string, precio: number, tipo = "Lavado único") => ({ fecha, precio, tipo });
+const pasadas = (n: number) => Array.from({ length: n }, () => ({ fecha: "2026-11-20T12:00:00-03:00" }));
 
 describe("fichasDeLaCuenta", () => {
   const a = { id: "a", patente: "AAAA11", email: "Ana@correo.cl " };
@@ -41,56 +41,33 @@ describe("fichasDeLaCuenta", () => {
 });
 
 describe("niveles", () => {
-  it("cortes en los saltos de precio", () => {
-    expect(nivelPorGasto(0).id).toBe("bronce");
-    expect(nivelPorGasto(9_990).id).toBe("bronce");
-    expect(nivelPorGasto(10_000).id).toBe("plata");
-    expect(nivelPorGasto(19_980).id).toBe("plata");
-    expect(nivelPorGasto(20_000).id).toBe("oro");
-    expect(nivelPorGasto(39_999).id).toBe("oro");
-    expect(nivelPorGasto(40_000).id).toBe("platino");
-    expect(nivelPorGasto(59_970).id).toBe("platino");
-    expect(nivelPorGasto(60_000).id).toBe("platino");
+  it("cortes por pasadas: Bronce hasta 4, Plata 5 a 9, Oro 10 a 15, VIP desde 16", () => {
+    const esperado = { bronce: [0, 1, 4], plata: [5, 9], oro: [10, 15], platino: [16, 40] };
+    for (const [id, ns] of Object.entries(esperado)) for (const n of ns) expect(nivelPorPasadas(n).id, `${n} pasadas`).toBe(id);
   });
 
   it("ventana de 90 días en hora de Chile, incluido el día 90", () => {
     expect(inicioVentanaNivel(AHORA)).toBe("2026-08-29");
-    const ventas = [
-      v("2026-08-29T12:00:00-04:00", 9_990), // primer día: entra
-      v("2026-08-28T23:30:00-04:00", 9_990), // un día antes (en UTC ya es 29): no entra
+    const ingresos = [
+      { fecha: "2026-08-29T12:00:00-04:00" }, // primer día: entra
+      { fecha: "2026-08-28T23:30:00-04:00" }, // un día antes (en UTC ya es 29): no entra
     ];
-    expect(gastoVentana(ventas, AHORA)).toBe(9_990);
+    expect(pasadasVentana(ingresos, AHORA)).toBe(1);
   });
 
-  it("suma la tienda y los packs de la web, no las ventas a empresas; los reembolsos restan sin bajar de cero", () => {
-    const ventas = [
-      v("2026-11-20T12:00:00-03:00", 19_990, "Renovación automática (Oneclick)"),
-      v("2026-11-20T12:00:00-03:00", 25_000, "Venta de productos"),
-      v("2026-11-20T12:00:00-03:00", 79_990, "10 Tickets (Web)"),
-      v("2026-11-20T12:00:00-03:00", 99_900, "Cupón Venta Empresa"),
-      v("2026-11-21T12:00:00-03:00", -9_990, "Reembolso"),
-    ];
-    expect(gastoVentana(ventas, AHORA)).toBe(114_990);
-    expect(gastoVentana([v("2026-11-21T12:00:00-03:00", -9_990, "Reembolso")], AHORA)).toBe(0);
-  });
-
-  it("lo que falta, en lavados", () => {
-    expect(lavadosParaSubir(10_030, 9_990)).toBe(2);
-    expect(lavadosParaSubir(9_990, 9_990)).toBe(1);
-    expect(lavadosParaSubir(5_000, 9_990)).toBe(1);
-    expect(lavadosParaSubir(5_000, 0)).toBe(0);
+  it("no cuentan la garantía ni el ingreso de un servicio adicional", () => {
+    const [p] = pasadas(1);
+    expect(pasadasVentana([p, { ...p, esGarantia: true }, { ...p, citaId: "cita-1" }], AHORA)).toBe(1);
   });
 
   it("estado: lo que falta para subir y el avance", () => {
-    const e = estadoNivel([v("2026-11-20T12:00:00-03:00", 29_970)], AHORA);
+    const e = estadoNivel(pasadas(13), AHORA);
+    expect(e).toMatchObject({ pasadas: 13, faltaParaSubir: 3, avance: 0.5 });
     expect(e.nivel.id).toBe("oro");
     expect(e.siguiente?.id).toBe("platino");
-    expect(e.faltaParaSubir).toBe(10_030);
-    expect(e.avance).toBeCloseTo(0.4985, 3);
 
-    const top = estadoNivel([v("2026-11-20T12:00:00-03:00", 80_000)], AHORA);
+    const top = estadoNivel(pasadas(20), AHORA);
     expect(top.nivel.id).toBe("platino");
-    expect(top.siguiente).toBeNull();
-    expect(top.faltaParaSubir).toBe(0);
+    expect(top).toMatchObject({ siguiente: null, faltaParaSubir: 0, avance: 1 });
   });
 });

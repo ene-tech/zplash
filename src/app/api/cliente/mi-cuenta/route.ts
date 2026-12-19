@@ -15,7 +15,6 @@ import {
   esCuponSoloX3,
   estadoCupon,
   estadoNivel,
-  precioLavadoUnicoWeb,
   inicioProximoPeriodoPlan,
   ofertaConCupon,
   pasesIncluidos,
@@ -297,10 +296,9 @@ export async function GET() {
     lavados,
     // Rewards de la app: por cuenta (correo), sumando todas sus patentes.
     rewards: {
-      nivel: estadoNivel(ventasPorCliente),
+      nivel: estadoNivel(ingresosPorCliente),
       fidelidad,
       regaloDisponible: cuponesAlDia.some((c) => c.regaloFidelidad && c.estado === "Disponible"),
-      precioLavado: precioLavadoUnicoWeb(preciosMap),
     },
     cupones: cuponesAlDia,
     // Cupón que se está aplicando a las tarjetas de plan de cada patente, para

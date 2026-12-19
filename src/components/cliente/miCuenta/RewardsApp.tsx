@@ -2,19 +2,18 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { Award } from "lucide-react";
-import { DIAS_VENTANA_NIVEL, NIVELES, lavadosParaSubir, type EstadoNivel } from "@/lib/helpers/niveles";
+import { DIAS_VENTANA_NIVEL, NIVELES, type EstadoNivel } from "@/lib/helpers/niveles";
 import { SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
 import { COLOR_NIVEL } from "@/components/NivelBadge";
 
 // Rewards en Inicio de la app: categoría del cliente (ver @/lib/helpers/niveles)
 // y tarjeta de 12 sellos (ver @/lib/helpers/fidelidad). Las dos van por
 // cuenta (correo) y suman todas sus patentes, pero son programas distintos: la
-// categoría es por plata gastada y la tarjeta por cantidad de lavados (reglas
-// del dueño, 19-dic-2026).
+// categoría mira los lavados de los últimos 90 días y la tarjeta los junta sin
+// plazo hasta el regalo (reglas del dueño, 19-dic-2026).
 
-function Categoria({ estado, precioLavado }: { estado: EstadoNivel; precioLavado: number }) {
-  const { nivel, siguiente } = estado;
-  const lavados = lavadosParaSubir(estado.faltaParaSubir, precioLavado);
+function Categoria({ estado }: { estado: EstadoNivel }) {
+  const { nivel, siguiente, faltaParaSubir: lavados } = estado;
   const actual = NIVELES.findIndex((n) => n.id === nivel.id);
   return (
     <section className="app-nivel" style={{ "--nivel": COLOR_NIVEL[nivel.id] } as React.CSSProperties} aria-label={`Tu categoría: ${nivel.nombre}`}>
@@ -47,8 +46,8 @@ function Categoria({ estado, precioLavado }: { estado: EstadoNivel; precioLavado
           "Estás en la categoría más alta. ¡Gracias por preferirnos!"
         )}{" "}
         <small>
-          Suma lo que gastas en lavados y tienda con todas tus patentes en los últimos {DIAS_VENTANA_NIVEL} días. Los planes y packs cuentan
-          cuando los pagas, no en cada pasada.
+          Llevas {estado.pasadas === 1 ? "1 lavado" : `${estado.pasadas} lavados`} en los últimos {DIAS_VENTANA_NIVEL} días, sumando todas tus
+          patentes.
         </small>
       </p>
     </section>
@@ -103,15 +102,13 @@ export interface Rewards {
   fidelidad: TarjetaFidelidad;
   /** Le queda un regalo sin usar: si no, la tarjeta llena no lo anuncia. */
   regaloDisponible: boolean;
-  /** Precio normal del Full Túnel, para decir en lavados lo que falta. */
-  precioLavado: number;
 }
 
-export function RewardsApp({ nivel, fidelidad, regaloDisponible, precioLavado }: Rewards) {
+export function RewardsApp({ nivel, fidelidad, regaloDisponible }: Rewards) {
   return (
     <div className="app-rewards">
       <h3>Tus rewards</h3>
-      <Categoria estado={nivel} precioLavado={precioLavado} />
+      <Categoria estado={nivel} />
       <TarjetaSellos tarjeta={fidelidad} regaloDisponible={regaloDisponible} />
     </div>
   );

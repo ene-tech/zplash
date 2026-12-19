@@ -26,11 +26,14 @@ export function esRegaloFidelidad(c: { id?: string }): boolean {
   return !!c.id?.startsWith(PREFIJO_ID_REGALO);
 }
 
-type Pasada = { fecha: string; esGarantia?: boolean | null; citaId?: string | null };
+export type Pasada = { fecha: string; esGarantia?: boolean | null; citaId?: string | null };
 
 /** La garantía no suma (es repetir el mismo lavado), ni el ingreso de una cita
- * de servicio adicional (no es una pasada por el túnel). */
-const daSello = (i: Pasada) => !i.esGarantia && !i.citaId && diaCaja(i.fecha) >= FIDELIDAD_DESDE;
+ * de servicio adicional (no es una pasada por el túnel). También la usa la
+ * categoría (ver ./niveles). */
+export const cuentaComoPasada = (i: Pasada) => !i.esGarantia && !i.citaId;
+
+const daSello = (i: Pasada) => cuentaComoPasada(i) && diaCaja(i.fecha) >= FIDELIDAD_DESDE;
 
 export interface TarjetaFidelidad {
   /** Sellos marcados en la tarjeta actual, 0..12. */

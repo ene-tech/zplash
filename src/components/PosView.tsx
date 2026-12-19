@@ -41,7 +41,7 @@ export default function PosView() {
   // sin ese dato, un programa de puntos o precios VIP no tiene de dónde
   // agarrarse. Parte en "cliente" para que el cajero siempre pregunte: con
   // "invitado" de entrada, ninguna de las primeras 974 ventas quedó a nombre de
-  // alguien, y la categoría del cliente suma lo que gasta en la tienda.
+  // alguien.
   const [modoCliente, setModoCliente] = useState<"invitado" | "cliente">("cliente");
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [buscaCliente, setBuscaCliente] = useState("");
