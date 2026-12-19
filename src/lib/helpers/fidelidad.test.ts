@@ -9,10 +9,10 @@ describe("tarjetaFidelidad", () => {
     expect(tarjetaFidelidad(lavados(7))).toEqual({ sellos: 7, completas: 0 });
   });
 
-  it("queda llena en 20 y el 21 abre otra", () => {
-    expect(tarjetaFidelidad(lavados(20))).toEqual({ sellos: 20, completas: 1 });
-    expect(tarjetaFidelidad(lavados(21))).toEqual({ sellos: 1, completas: 1 });
-    expect(tarjetaFidelidad(lavados(40))).toEqual({ sellos: 20, completas: 2 });
+  it("queda llena en 10 y el 11 abre otra", () => {
+    expect(tarjetaFidelidad(lavados(10))).toEqual({ sellos: 10, completas: 1 });
+    expect(tarjetaFidelidad(lavados(11))).toEqual({ sellos: 1, completas: 1 });
+    expect(tarjetaFidelidad(lavados(20))).toEqual({ sellos: 10, completas: 2 });
   });
 
   it("la garantía no suma", () => {

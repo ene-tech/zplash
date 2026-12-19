@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Award, Droplets } from "lucide-react";
 import { fmtCLP } from "@/lib/helpers/precios";
@@ -9,9 +8,9 @@ import { SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelid
 import { COLOR_NIVEL } from "@/components/NivelBadge";
 
 // Rewards en Inicio de la app: categoría del cliente (ver @/lib/helpers/niveles)
-// y tarjeta de 20 sellos (ver @/lib/helpers/fidelidad). Las dos van por patente,
-// así que con varios vehículos se elige cuál mirar. No se anuncian beneficios
-// ni premio: todavía no están definidos.
+// y tarjeta de 10 sellos (ver @/lib/helpers/fidelidad). Las dos van por
+// cuenta (correo) y suman todas sus patentes: regla del dueño, 19-dic-2026. No
+// se anuncian beneficios ni premio: todavía no están definidos.
 
 function Categoria({ estado }: { estado: EstadoNivel }) {
   const { nivel, siguiente } = estado;
@@ -46,7 +45,7 @@ function Categoria({ estado }: { estado: EstadoNivel }) {
         ) : (
           "Estás en la categoría más alta. ¡Gracias por preferirnos!"
         )}{" "}
-        <small>Cuenta lo que pagas en lavados, packs y planes en los últimos {DIAS_VENTANA_NIVEL} días.</small>
+        <small>Suma lo que pagas en lavados, packs y planes por todas tus patentes en los últimos {DIAS_VENTANA_NIVEL} días.</small>
       </p>
     </section>
   );
@@ -86,7 +85,7 @@ function TarjetaSellos({ tarjeta }: { tarjeta: TarjetaFidelidad }) {
         {faltan === 0
           ? "¡Completaste tu tarjeta! Tu próximo lavado empieza una nueva."
           : sellos === 0
-            ? "Cada lavado marca un sello en esta tarjeta."
+            ? "Cada lavado de cualquiera de tus patentes marca un sello."
             : `Te ${faltan === 1 ? "falta 1 sello" : `faltan ${faltan} sellos`} para completarla.`}
         {completas > 0 && faltan > 0 && ` Ya completaste ${completas}.`}
       </p>
@@ -94,37 +93,17 @@ function TarjetaSellos({ tarjeta }: { tarjeta: TarjetaFidelidad }) {
   );
 }
 
-export function RewardsApp({
-  patentes,
-  niveles,
-  fidelidad,
-}: {
-  patentes: string[];
-  niveles: Record<string, EstadoNivel>;
-  fidelidad: Record<string, TarjetaFidelidad>;
-}) {
-  const conDatos = patentes.filter((p) => niveles[p] && fidelidad[p]);
-  const [elegida, setElegida] = useState("");
-  const patente = conDatos.includes(elegida) ? elegida : conDatos[0];
-  if (!patente) return null;
+export interface Rewards {
+  nivel: EstadoNivel;
+  fidelidad: TarjetaFidelidad;
+}
+
+export function RewardsApp({ nivel, fidelidad }: Rewards) {
   return (
     <div className="app-rewards">
       <h3>Tus rewards</h3>
-      {conDatos.length > 1 && <ElegirPatente patentes={conDatos} actual={patente} onElegir={setElegida} />}
-      <Categoria estado={niveles[patente]} />
-      <TarjetaSellos key={patente} tarjeta={fidelidad[patente]} />
-    </div>
-  );
-}
-
-function ElegirPatente({ patentes, actual, onElegir }: { patentes: string[]; actual: string; onElegir: (p: string) => void }) {
-  return (
-    <div className="app-chips" role="group" aria-label="Vehículo">
-      {patentes.map((p) => (
-        <button key={p} type="button" className={p === actual ? "on" : undefined} aria-pressed={p === actual} onClick={() => onElegir(p)}>
-          {p}
-        </button>
-      ))}
+      <Categoria estado={nivel} />
+      <TarjetaSellos tarjeta={fidelidad} />
     </div>
   );
 }

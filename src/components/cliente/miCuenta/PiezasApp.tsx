@@ -42,7 +42,7 @@ export function SaludoApp({ nombre }: { nombre: string | null }) {
   return (
     <header className="app-saludo">
       <h1>{corto ? `${saludo}, ${corto}` : saludo}</h1>
-      <p>Así están tus vehículos hoy.</p>
+      <p>Así van tu categoría y tus sellos.</p>
     </header>
   );
 }

@@ -19,10 +19,9 @@ import {
   pasesIncluidos,
   planVigente,
   visitasPeriodoPlan,
-  type EstadoNivel,
   type OfertaPlan,
 } from "@/lib/helpers";
-import { tarjetaFidelidad, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
+import { tarjetaFidelidad } from "@/lib/helpers/fidelidad";
 import { ingresoFromRow } from "@/lib/dataAccess/ingresos";
 import { buscarCuponesDescuentoPlan, yaTieneTicketReactivacion } from "@/lib/pagos";
 import { ventaFromRow } from "@/lib/dataAccess/ventas";
@@ -200,13 +199,7 @@ export async function GET() {
   // planVigente cubre al que renovó anticipado y todavía le corre el mes sin
   // tope que ya tenía comprado).
   const lavados: Record<string, { usados: number; incluidos: number; reponeEl: string }> = {};
-  // Nivel del programa de rewards por patente (ver @/lib/helpers/niveles).
-  const niveles: Record<string, EstadoNivel> = {};
-  // Tarjeta de 20 sellos por patente (ver @/lib/helpers/fidelidad).
-  const fidelidad: Record<string, TarjetaFidelidad> = {};
   for (const c of clientesEncontrados) {
-    niveles[c.patente] = estadoNivel(ventasPorCliente.filter((v) => v.clienteId === c.id));
-    fidelidad[c.patente] = tarjetaFidelidad(ingresosPorCliente.filter((i) => i.clienteId === c.id));
     const incluidos = pasesIncluidos(planVigente(c));
     if (incluidos !== null) {
       lavados[c.patente] = {
@@ -278,8 +271,8 @@ export async function GET() {
     ofertas,
     ticketsReactivacion,
     lavados,
-    niveles,
-    fidelidad,
+    // Rewards de la app: por cuenta (correo), sumando todas sus patentes.
+    rewards: { nivel: estadoNivel(ventasPorCliente), fidelidad: tarjetaFidelidad(ingresosPorCliente) },
     cupones: cuponesCuenta,
     // Cupón que se está aplicando a las tarjetas de plan de cada patente, para
     // que el cliente vea de dónde sale el precio más bajo y no parezca un error.

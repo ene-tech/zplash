@@ -3997,27 +3997,6 @@ body:has(.aviso-cookies) #app {
 .app-rewards h3 {
   margin: 0;
 }
-.app-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.app-chips button {
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: none;
-  color: var(--gray);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.app-chips button.on {
-  border-color: var(--gold);
-  color: var(--white);
-}
 .app-nivel {
   /* Los colores de NivelBadge son fondos oscuros: acá se aclaran para el trazo. */
   --claro: color-mix(in srgb, var(--nivel) 55%, #fff);

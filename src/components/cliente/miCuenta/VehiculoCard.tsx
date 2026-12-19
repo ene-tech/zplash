@@ -58,7 +58,7 @@ export function VehiculoCard({
   onVerOpciones,
 }: {
   v: VehiculoSesion;
-  // App nativa (ver MiCuentaTab): "estado" va en Inicio (sin las tarjetas de
+  // App nativa (ver MiCuentaTab): "estado" va en Cuenta (sin las tarjetas de
   // compra, con un botón a Comprar) y "ofertas" en Comprar (solo la venta).
   // La web sigue con "completa".
   vista?: "completa" | "estado" | "ofertas";
@@ -181,7 +181,7 @@ export function VehiculoCard({
       <div className="cabecera">
         <div className="cabecera-id">
           <Patente patente={v.patente} />
-          {/* En Inicio de la app "Sin plan" ya lo dice la píldora y acá se cortaba. */}
+          {/* En la app "Sin plan" ya lo dice la píldora y acá se cortaba. */}
           {!(vista === "estado" && v.plan === v.estado.label) && <span className="plan-inline">{v.plan}</span>}
         </div>
         <div className="cabecera-acciones">
@@ -233,7 +233,7 @@ export function VehiculoCard({
         </div>
       )}
 
-      {/* En la app (Inicio) el descuento se muestra como cupón disponible —
+      {/* En la app (Cuenta) el descuento se muestra como cupón disponible —
           ej. el que manda la regla "cerca del local" por push— y no como nota
           de precio, porque la tarjeta ya no tiene los precios debajo. */}
       {descuento && vista === "estado" && (

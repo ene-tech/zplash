@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
 import { enAppNativa } from "@/lib/appNativa";
 import { fmtCLP, fmtDate, fmtFecha, patentesQueRecibenTarjeta } from "@/lib/helpers";
-import type { EstadoNivel, OfertaPlan } from "@/lib/helpers";
+import type { OfertaPlan } from "@/lib/helpers";
 import { useSesionCliente } from "@/hooks/useSesionCliente";
 import { TicketsYCuponesSection, type CuponCuenta } from "@/components/cliente/miCuenta/TicketsYCuponesSection";
 import { VehiculoCard } from "@/components/cliente/miCuenta/VehiculoCard";
@@ -25,9 +25,8 @@ import { PromoModal } from "@/components/cliente/miCuenta/PromoModal";
 import { InvitarAmigo, type ReferidosPatente } from "@/components/cliente/miCuenta/InvitarAmigo";
 import { EliminarCuenta } from "@/components/cliente/miCuenta/EliminarCuenta";
 import { Aparece, BarraPestanas, SaludoApp, type Pestana } from "@/components/cliente/miCuenta/PiezasApp";
-import { RewardsApp } from "@/components/cliente/miCuenta/RewardsApp";
+import { RewardsApp, type Rewards } from "@/components/cliente/miCuenta/RewardsApp";
 import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
-import type { TarjetaFidelidad } from "@/lib/helpers/fidelidad";
 import Patente from "@/components/cliente/Patente";
 
 interface Tarjeta {
@@ -110,8 +109,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   // que es lo que dispara el cobro que lo emite.
   const [ticketsReactivacion, setTicketsReactivacion] = useState<Record<string, boolean>>({});
   const [lavados, setLavados] = useState<Record<string, LavadosPeriodo>>({});
-  const [niveles, setNiveles] = useState<Record<string, EstadoNivel>>({});
-  const [fidelidad, setFidelidad] = useState<Record<string, TarjetaFidelidad>>({});
+  const [rewards, setRewards] = useState<Rewards | null>(null);
   // undefined = todavía no llega la respuesta de /api/cliente/mi-cuenta. Sin
   // ese tercer estado el aviso de políticas parpadea en cada carga para quien
   // ya aceptó.
@@ -132,8 +130,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             ofertas: Record<string, OfertaPlan>;
             ticketsReactivacion: Record<string, boolean>;
             lavados: Record<string, LavadosPeriodo>;
-            niveles?: Record<string, EstadoNivel>;
-            fidelidad?: Record<string, TarjetaFidelidad>;
+            rewards?: Rewards;
             cupones: CuponCuenta[];
             descuentos: Record<string, { codigo: string; beneficio: string; fechaCaducidad?: string; soloWeb?: boolean; soloPlanX3?: boolean }>;
             politicasAceptadas: boolean;
@@ -149,8 +146,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
           setOfertas(data.ofertas || {});
           setTicketsReactivacion(data.ticketsReactivacion || {});
           setLavados(data.lavados || {});
-          setNiveles(data.niveles || {});
-          setFidelidad(data.fidelidad || {});
+          setRewards(data.rewards || null);
           setCupones(data.cupones || []);
           setDescuentos(data.descuentos || {});
           setPoliticasAceptadas(data.politicasAceptadas);
@@ -359,20 +355,12 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
           <>
             <SaludoApp nombre={sesion.nombre} />
             {avisosArriba}
-            {sesion.vehiculos.length > 0 ? (
-              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, marginBottom: 26 }}>
-                {sesion.vehiculos.map((v, i) => (
-                  <Aparece key={v.patente} orden={i}>
-                    {vehiculoCard(v, "estado")}
-                  </Aparece>
-                ))}
-              </div>
-            ) : (
-              sinVehiculos
+            {sesion.vehiculos.length === 0 && sinVehiculos}
+            {rewards && (
+              <Aparece>
+                <RewardsApp {...rewards} />
+              </Aparece>
             )}
-            <Aparece orden={2}>
-              <RewardsApp patentes={sesion.vehiculos.map((v) => v.patente)} niveles={niveles} fidelidad={fidelidad} />
-            </Aparece>
           </>
         )}
         {pestana === "comprar" && (
@@ -417,14 +405,12 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
               <AgregarPatente onAgregado={refrescar} />
             </div>
             {sesion.vehiculos.length > 0 && (
-              <div className="card" style={{ marginBottom: 26, display: "grid", gap: 8 }}>
-                {sesion.vehiculos.map((v) => (
-                  <div key={v.patente} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <Patente patente={v.patente} />
-                    <span style={{ color: "var(--gray)", fontSize: 13 }}>{v.plan}</span>
-                  </div>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, marginBottom: 26 }}>
+                {sesion.vehiculos.map((v, i) => (
+                  <Aparece key={v.patente} orden={i}>
+                    {vehiculoCard(v, "estado")}
+                  </Aparece>
                 ))}
-                <div style={{ color: "var(--gray)", fontSize: 12 }}>Para cambiar o quitar una patente, usa el menú ⋮ de su tarjeta en Inicio.</div>
               </div>
             )}
             {resto}
