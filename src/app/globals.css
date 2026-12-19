@@ -3568,7 +3568,10 @@ body:has(.aviso-cookies) #app {
      amarillos (botones, badges, barras) usan --gold-relleno.
    - Los tokens de shadcn (--background, --card…) se resuelven en :root, así
      que hay que repetirlos acá: no heredan el cambio de --bg solos. */
-:root.tema-claro {
+/* .tarjeta-clara: las tarjetas de precio traen colores claros fijos, así que
+   dentro de la app (tema oscuro) se quedan claras enteras. */
+:root.tema-claro,
+.tema-app .tarjeta-clara {
   /* Gris cálido (25-nov-2026, opción B): las tarjetas blancas resaltan sobre el fondo */
   --bg: #ece9e1;
   --bg-panel: #ffffff;
@@ -3637,28 +3640,28 @@ body:has(.aviso-cookies) #app {
   }
   /* Portada (HeroZplash/goride): mismo margen de 16px que el resto de la
      página; el componente trae 12 + 20 = 32px. */
-  :root.tema-claro .gr-root .gr-frame {
+  :root:is(.tema-claro, .tema-app) .gr-root .gr-frame {
     padding-inline: 0;
   }
-  :root.tema-claro .gr-root .gr-inset {
+  :root:is(.tema-claro, .tema-app) .gr-root .gr-inset {
     padding-inline: 16px;
   }
   /* Tarjetas del sitio público con menos relleno (26px las hacía gruesas) */
-  :root.tema-claro .card {
+  :root:is(.tema-claro, .tema-app) .card {
     padding: 18px;
   }
   /* Google Maps y Waze: dos botones del mismo ancho, lado a lado */
-  :root.tema-claro .map-actions {
+  :root:is(.tema-claro, .tema-app) .map-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
-  :root.tema-claro .map-actions .btn {
+  :root:is(.tema-claro, .tema-app) .map-actions .btn {
     justify-content: center;
     text-align: center;
     padding-inline: 8px;
   }
   /* Fila con un solo botón (WhatsApp del contacto): a lo ancho */
-  :root.tema-claro .map-actions-una {
+  :root:is(.tema-claro, .tema-app) .map-actions-una {
     grid-template-columns: 1fr;
   }
 }
@@ -3777,6 +3780,29 @@ body:has(.aviso-cookies) #app {
 }
 .topbar-logo.logo-recortado {
   height: 20px;
+}
+
+/* ---------- App nativa (html.tema-app, ver TEMA_APP en app/layout.tsx) ----------
+   Colores del tema oscuro (los de :root) con la letra y los títulos del tema
+   claro. logo-oscuro.png tiene las letras negras: acá se cambia por logo.png,
+   que trae margen transparente y por eso va más alto. */
+:root.tema-app {
+  --gray: #aaa69c; /* el gris de marca se lee poco en la letra chica sobre las tarjetas */
+}
+.tema-app .tarjeta-clara {
+  color: var(--white);
+}
+.tema-app body {
+  font-family: var(--font-jakarta), "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.tema-app :is(h1, h2, h3, h4, .display, .section-title, .site-nav-link, .site-nav-mobile-link) {
+  font-family: var(--font-jakarta), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+.tema-app :is(.site-nav, .cliente-header) .logo-recortado {
+  content: url("/logo.png");
+  height: 48px;
 }
 
 /* ---------- Mi Cuenta web con look "vidrio" (25-nov-2026, pedido del dueño) ----------

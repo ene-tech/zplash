@@ -1,13 +1,13 @@
 import "server-only";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { clientes, cupones, politicasAceptadas, suscripcionesOneclick } from "@/db/schema";
+import { clientes, suscripcionesOneclick } from "@/db/schema";
 import { getClientesByIds } from "@/lib/dataAccess/clientes";
 import { insertAuditoria } from "@/lib/dataAccess/auditoria";
-import { ESTADOS_TARJETA_VIVA } from "@/lib/helpers";
+import { ESTADOS_TARJETA_VIVA, esNombreVacio } from "@/lib/helpers";
 
 // "Mis datos" del portal cliente (web y app): el propio cliente corrige su
-// teléfono y su correo. Se aplica a TODAS las fichas de la cuenta (las de la
+// nombre y su teléfono (el correo no se cambia desde el portal). Se aplica a TODAS las fichas de la cuenta (las de la
 // sesión más cualquier otra con el mismo correo, igual que eliminarCuenta),
 // porque la cuenta es la persona, no la patente.
 //
@@ -66,36 +66,21 @@ export async function cambiarTelefonoCuenta(email: string, clienteIds: string[],
   return true;
 }
 
-/** El correo nuevo ya viene verificado con un código (ver
- * /api/cliente/mi-cuenta/datos-contacto). Además de las fichas mueve lo que
- * cuelga del correo para que la cuenta no "pierda" nada al cambiarlo: los
- * tickets y cupones atados al correo, el correo de los avisos de cobro
- * automático y la aceptación de las políticas. El Libro de comentarios queda
- * bajo el correo viejo (ver schema/libro.ts). */
-export async function cambiarEmailCuenta(emailViejo: string, clienteIds: string[], emailNuevo: string): Promise<boolean> {
-  const viejo = emailViejo.trim().toLowerCase();
-  const nuevo = emailNuevo.trim().toLowerCase();
-  if (viejo === nuevo) return true;
-  const fichas = await fichasDeLaCuenta(viejo, clienteIds);
+/** A diferencia del teléfono, no va a todas las fichas: "Agregar patente" pide
+ * un nombre de referencia por vehículo ("Auto de Juan") y lo guarda en la misma
+ * columna. Solo cambian las que tenían el nombre que el cliente vio en pantalla
+ * (`anterior`) y las que no tienen ninguno. */
+export async function cambiarNombreCuenta(email: string, clienteIds: string[], nombre: string, anterior: string): Promise<boolean> {
+  const igual = (n: string) => n.trim().toLowerCase();
+  const suyas = (await fichasDeLaCuenta(email, clienteIds)).filter((c) => esNombreVacio(c.nombre) || igual(c.nombre) === igual(anterior));
+  if (!suyas.length) return false;
+  const fichas = suyas.filter((c) => c.nombre !== nombre);
+  if (!fichas.length) return true;
   const ids = fichas.map((c) => c.id);
-  const patentes = fichas.map((c) => c.patente).filter((p): p is string => !!p);
   try {
-    await getDb().transaction(async (tx) => {
-      if (ids.length) {
-        await tx.update(clientes).set({ email: nuevo }).where(inArray(clientes.id, ids));
-        await tx.update(suscripcionesOneclick).set({ email: nuevo }).where(suscripcionesVivasDe(patentes, ids));
-      }
-      await tx.update(cupones).set({ email: nuevo }).where(sql`lower(${cupones.email}) = ${viejo}`);
-      const aceptadas = await tx.select({ version: politicasAceptadas.version }).from(politicasAceptadas).where(eq(politicasAceptadas.email, viejo));
-      if (aceptadas.length) {
-        await tx
-          .insert(politicasAceptadas)
-          .values(aceptadas.map((a) => ({ email: nuevo, version: a.version })))
-          .onConflictDoNothing();
-      }
-    });
+    await getDb().update(clientes).set({ nombre }).where(inArray(clientes.id, ids));
   } catch (error) {
-    console.error("Mis datos: no se pudo cambiar el correo", ids, error);
+    console.error("Mis datos: no se pudo cambiar el nombre", ids, error);
     return false;
   }
   await insertAuditoria(
@@ -103,8 +88,8 @@ export async function cambiarEmailCuenta(emailViejo: string, clienteIds: string[
       tabla: "clientes",
       registroId: c.id,
       accion: "update" as const,
-      datosAnteriores: { email: c.email || null },
-      datosNuevos: { email: nuevo },
+      datosAnteriores: { nombre: c.nombre || null },
+      datosNuevos: { nombre },
       usuario: USUARIO,
     }))
   );

@@ -111,7 +111,7 @@ export default function RegistroSorteo() {
               {cliente.faltan.length === 1
                 ? `tu ${cliente.faltan[0]}`
                 : `tu ${cliente.faltan.slice(0, -1).join(", tu ")} y tu ${cliente.faltan[cliente.faltan.length - 1]}`}{" "}
-              {cliente.faltan.includes("nombre") ? "en el local" : cliente.faltan.includes("correo") ? "en el local o en Mi Cuenta" : "en Mi Cuenta"}. Apenas los completes quedas participando
+              {!cliente.faltan.includes("correo") ? "en Mi Cuenta" : cliente.faltan.includes("nombre") ? "en el local" : "en el local o en Mi Cuenta"}. Apenas los completes quedas participando
               automáticamente.
             </p>
             {cliente.aviso && (

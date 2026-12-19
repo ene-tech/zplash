@@ -337,7 +337,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   const invitar = (resumen: boolean) => (
     <InvitarAmigo patentes={sesion.vehiculos.map((v) => v.patente)} valor={descuentoReferido} referidos={referidos} resumen={resumen} />
   );
-  const datosContacto = <DatosContactoSection email={sesion.email} telefono={sesion.telefono} onActualizado={refrescar} />;
+  const datosContacto = <DatosContactoSection email={sesion.email} nombre={sesion.nombre} telefono={sesion.telefono} onActualizado={refrescar} />;
   const tickets = <TicketsYCuponesSection cupones={cupones} vehiculos={sesion.vehiculos} onAgregado={cargarMiCuenta} />;
 
   if (nativa) {

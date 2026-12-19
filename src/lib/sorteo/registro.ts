@@ -159,8 +159,7 @@ async function avisarDatosFaltantes(ficha: Cliente, faltan: Dato[]): Promise<"co
           premio: SORTEO_PREMIO,
           patente: ficha.patente,
           faltan: listaDatos(faltan),
-          // El nombre no se edita en Mi Cuenta.
-          donde: faltan.includes("nombre") ? "en el local." : `en Mi Cuenta: ${MI_CUENTA}`,
+          donde: `en Mi Cuenta: ${MI_CUENTA}`,
           fecha_sorteo: SORTEO_FECHA_TEXTO,
         }
       ),

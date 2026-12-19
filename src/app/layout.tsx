@@ -35,6 +35,12 @@ export const viewport: Viewport = {
   themeColor: "#fafaf7",
 };
 
+// La app nativa (app-movil/) carga este mismo sitio, pero va en el tema oscuro
+// (pedido del dueño, 19-dic-2026). Corre antes del primer pintado para que no
+// parpadee en claro; misma detección que enAppNativa (lib/appNativa.ts).
+const TEMA_APP =
+  'if(window.Capacitor&&window.Capacitor.isNativePlatform())document.documentElement.classList.replace("tema-claro","tema-app")';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -42,9 +48,11 @@ export default function RootLayout({
 }>) {
   return (
     // suppressHydrationWarning: el panel (/admin) le saca "tema-claro" a <html>
-    // antes de hidratar (ver admin/layout.tsx), y la clase ya no coincide.
+    // antes de hidratar (ver admin/layout.tsx) y la app nativa lo cambia por
+    // "tema-app" (TEMA_APP), y la clase ya no coincide.
     <html lang="es" className={`${outfit.variable} ${jakarta.variable} tema-claro`} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: TEMA_APP }} />
         {children}
         <Toaster />
         <RegisterServiceWorker />
