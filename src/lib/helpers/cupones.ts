@@ -419,12 +419,13 @@ export function cuponesPromo2Lavados(p: Omit<Parameters<typeof cuponesPromoLavad
  * (2 o 4 tickets), o uno que no se vende en /pagar pasando su definición
  * (ver PACK_RECOMPRA_2): misma patente autorizada, vigencia y valor por ticket.
  *
- * `yaCanjeados` y `vigenciaDesde` son del upgrade a Promo 4 Lavados (ver
- * UPGRADE_PACK_KEY): el lavado único ya pagado cuenta como el ticket 1, así
- * que se emiten solo los que faltan (2/4 a 4/4) y la vigencia corre desde ese
- * lavado, como si el pack se hubiera comprado ahí. `precio` es entonces el
- * del pack completo (lavado + adicional), para que cada ticket valga lo mismo
- * que en un pack comprado de una. */
+ * `yaCanjeados` es del upgrade a Promo 4 Lavados (ver UPGRADE_PACK_KEY): el
+ * lavado único ya pagado cuenta como el ticket 1, así que se emiten solo los
+ * que faltan (2/4 a 4/4). `precio` es entonces el del pack completo (lavado +
+ * adicional), para que cada ticket valga lo mismo que en un pack comprado de
+ * una. La vigencia corre SIEMPRE desde la compra, también en los upgrades
+ * (18-dic-2026: antes se contaba desde el lavado, y comprar el upgrade al día
+ * siguiente dejaba los tickets con 29 días). */
 export function cuponesPromoLavados(p: {
   promo: IdPromoLavados | { key: string; lavados: number; dias: number };
   patente: string;
@@ -436,13 +437,12 @@ export function cuponesPromoLavados(p: {
   idBase: string;
   ahora?: Date;
   yaCanjeados?: number;
-  vigenciaDesde?: Date;
 }): Cupon[] {
   const { key, lavados, dias } = typeof p.promo === "string" ? PROMOS_LAVADOS[p.promo] : p.promo;
   const ahora = p.ahora ?? new Date();
   const yaCanjeados = p.yaCanjeados ?? 0;
   const patente = normPlate(p.patente);
-  const fechaCaducidad = finDelDiaSantiago(new Date((p.vigenciaDesde ?? ahora).getTime() + dias * 86400000));
+  const fechaCaducidad = finDelDiaSantiago(new Date(ahora.getTime() + dias * 86400000));
   const valor = Math.round(p.precio / lavados);
   return Array.from({ length: lavados - yaCanjeados }, (_, i) => {
     const codigo = generarCodigoCupon(p.existentes);
@@ -468,34 +468,25 @@ export function cuponesPromoLavados(p: {
 
 /** Los tickets del upgrade a Promo 4 Lavados (ver UPGRADE_PACK_KEY): los 3
  * que le faltan al lavado único ya pagado (`lavado`, ver ventaUpgradeElegible)
- * para ser el pack, con la vigencia contada desde ese lavado. Compartido entre
- * el mesón y el retorno de Webpay, igual que cuponesPromoLavados. */
+ * para ser el pack, vigentes 30 días desde esta compra. `lavado.precio` entra
+ * en el valor por ticket: el pack completo es el lavado más el adicional.
+ * Compartido entre el mesón y el retorno de Webpay, igual que
+ * cuponesPromoLavados. */
 export function cuponesUpgradePack(
-  p: Omit<Parameters<typeof cuponesPromoLavados>[0], "promo" | "yaCanjeados" | "vigenciaDesde" | "precio"> & {
-    lavado: Pick<Venta, "precio" | "fecha">;
+  p: Omit<Parameters<typeof cuponesPromoLavados>[0], "promo" | "yaCanjeados" | "precio"> & {
+    lavado: Pick<Venta, "precio">;
     precio: number;
   }
 ): Cupon[] {
   const { lavado, precio, ...resto } = p;
-  return cuponesPromoLavados({
-    ...resto,
-    promo: "promo_5_lavados",
-    precio: lavado.precio + precio,
-    yaCanjeados: 1,
-    vigenciaDesde: new Date(lavado.fecha),
-  });
+  return cuponesPromoLavados({ ...resto, promo: "promo_5_lavados", precio: lavado.precio + precio, yaCanjeados: 1 });
 }
 
 /** Los tickets del upgrade del lavado con descuento (ver
- * UPGRADE_DESCUENTO_KEY): una Promo 2 Lavados entera por el adicional, con la
- * vigencia contada desde el lavado con cupón (`lavado`). */
-export function cuponesUpgradeDescuento(
-  p: Omit<Parameters<typeof cuponesPromoLavados>[0], "promo" | "yaCanjeados" | "vigenciaDesde"> & {
-    lavado: Pick<Venta, "fecha">;
-  }
-): Cupon[] {
-  const { lavado, ...resto } = p;
-  return cuponesPromoLavados({ ...resto, promo: "promo_2_lavados", vigenciaDesde: new Date(lavado.fecha) });
+ * UPGRADE_DESCUENTO_KEY): una Promo 2 Lavados entera por el adicional,
+ * vigentes 30 días desde esta compra. */
+export function cuponesUpgradeDescuento(p: Omit<Parameters<typeof cuponesPromoLavados>[0], "promo" | "yaCanjeados">): Cupon[] {
+  return cuponesPromoLavados({ ...p, promo: "promo_2_lavados" });
 }
 
 /** Los 5 tickets de la Promo 5 Tickets VIP (ver PROMO_VIP_KEY): los

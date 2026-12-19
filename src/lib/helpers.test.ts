@@ -107,8 +107,13 @@ import {
   cuponesUpgradePack,
   cuponesUpgradeDescuento,
   UPGRADE_DESCUENTO_KEY,
+  PRECIO_UPGRADE_DESCUENTO,
   PRECIO_UPGRADE_PACK,
   UPGRADE_PACK_KEY,
+  finDelDiaSantiago,
+  lavadosUpgradeDeVenta,
+  TICKETS_UPGRADE_DESCUENTO,
+  TICKETS_UPGRADE_PACK,
   KEYS_PROMOS_LAVADOS,
   PROMO_5_LAVADOS_KEY,
   precioPromoLavados,
@@ -2050,17 +2055,58 @@ describe("ventaUpgradeDescuentoElegible", () => {
     expect(ventaUpgradeDescuentoElegible([viejo], "c1", 24, ahora)).toBeUndefined();
   });
 
-  it("va una vez por lavado", () => {
+  it("va una vez por lavado, también si el upgrade se pagó por la web", () => {
     const conCupon = ventaLavadoUnicoBase({ fecha: "2026-01-05T10:00:00.000Z", viaCupon: true, cuponCodigo: "X" });
     const upgrade = ventaLavadoUnicoBase({ id: "v2", tipo: UPGRADE_DESCUENTO_KEY, fecha: "2026-01-05T11:00:00.000Z" });
+    const web = ventaLavadoUnicoBase({ id: "v3", tipo: `${UPGRADE_DESCUENTO_KEY} (Web)`, fecha: "2026-01-05T11:00:00.000Z" });
     expect(ventaUpgradeDescuentoElegible([conCupon, upgrade], "c1", 24, ahora)).toBeUndefined();
+    expect(ventaUpgradeDescuentoElegible([conCupon, web], "c1", 24, ahora)).toBeUndefined();
+  });
+});
+
+// El número que sale en {{lavadosUpgrade}} de un SMS o un correo y el que
+// decide si ese mensaje se manda (condicionSoloSiUpgradeDisponible).
+describe("lavadosUpgradeDeVenta", () => {
+  const ahora = new Date("2026-01-05T12:00:00.000Z");
+  // El reloj del sistema se congela en el mismo `ahora`: el plan vigente se
+  // mide contra HOY (planStatus → ahoraEnSantiago, sin parámetro de fecha,
+  // igual que en toda la app) mientras que la ventana del lavado se mide
+  // contra `ahora`. En producción son el mismo instante —los dos callers
+  // llaman sin `ahora`, ver motor y cron— así que igualarlos acá es lo que
+  // reproduce el caso real; con el reloj de verdad, el plan al 5-feb-2026
+  // salía vencido y el caso "con plan vigente" no probaba nada.
+  const congelarReloj = () => vi.useFakeTimers({ now: ahora });
+  afterEach(() => vi.useRealTimers());
+  const sinPlan: Cliente = { id: "c1", nombre: "Juan", patente: "AB1234", creadoEn: "2026-01-01T00:00:00.000Z" };
+  const lavado = ventaLavadoUnicoBase({ fecha: "2026-01-05T10:00:00.000Z" });
+  const conCupon = ventaLavadoUnicoBase({ fecha: "2026-01-05T10:00:00.000Z", viaCupon: true, cuponCodigo: "X" });
+
+  it("3 con la Promo 4 (lavado sin cupón) y 2 con la Promo 2 (lavado con cupón)", () => {
+    congelarReloj();
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado], lavado, 24, ahora)).toBe(TICKETS_UPGRADE_PACK);
+    expect(lavadosUpgradeDeVenta(sinPlan, [conCupon], conCupon, 24, ahora)).toBe(TICKETS_UPGRADE_DESCUENTO);
+  });
+
+  it("nada con plan vigente, fuera de la ventana, con el upgrade ya comprado o si hay un lavado más nuevo", () => {
+    congelarReloj();
+    const conPlan = { ...sinPlan, vencimiento: "2026-02-05T00:00:00.000Z" };
+    expect(lavadosUpgradeDeVenta(conPlan, [lavado], lavado, 24, ahora)).toBeUndefined();
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado], lavado, 1, ahora)).toBeUndefined();
+    const yaComprado = ventaLavadoUnicoBase({ id: "v2", tipo: UPGRADE_PACK_KEY, fecha: "2026-01-05T11:00:00.000Z" });
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, yaComprado], lavado, 24, ahora)).toBeUndefined();
+    // El mensaje de un lavado viejo no se manda por uno nuevo: la oferta viva
+    // es la del nuevo, con su propio disparo.
+    const nuevo = ventaLavadoUnicoBase({ id: "v3", fecha: "2026-01-05T11:30:00.000Z" });
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, nuevo], lavado, 24, ahora)).toBeUndefined();
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, nuevo], nuevo, 24, ahora)).toBe(TICKETS_UPGRADE_PACK);
   });
 });
 
 describe("cuponesUpgradeDescuento", () => {
-  it("emite una Promo 2 Lavados entera, con la vigencia contada desde el lavado", () => {
+  // 18-dic-2026: los 30 días corren desde que PAGA el upgrade, no desde el
+  // lavado — comprarlo al día siguiente dejaba los tickets con 29 días.
+  it("emite una Promo 2 Lavados entera, vigente 30 días desde la compra del upgrade", () => {
     const tickets = cuponesUpgradeDescuento({
-      lavado: { fecha: "2026-01-05T10:00:00.000Z" },
       precio: 9990,
       patente: "ab1234",
       existentes: new Set(),
@@ -2072,16 +2118,17 @@ describe("cuponesUpgradeDescuento", () => {
       [PROMO_2_LAVADOS_KEY, 1, 2],
       [PROMO_2_LAVADOS_KEY, 2, 2],
     ]);
-    expect(tickets[0].fechaCaducidad).toBe("2026-02-05T02:59:59.000Z"); // fin del 4-feb en Chile
+    expect(tickets[0].fechaCaducidad).toBe("2026-02-06T02:59:59.000Z"); // fin del 5-feb en Chile
     expect(tickets[0].patentesAutorizadas).toEqual(["AB1234"]);
   });
 });
 
 describe("cuponesUpgradePack", () => {
-  it("emite los tickets 2 a 4 de la Promo 4 Lavados, con la vigencia contada desde el lavado", () => {
-    const lavado = { precio: 9990, fecha: "2026-01-05T10:00:00.000Z" };
+  it("emite los tickets 2 a 4 de la Promo 4 Lavados, vigentes 30 días desde la compra del upgrade", () => {
     const tickets = cuponesUpgradePack({
-      lavado,
+      // El lavado solo aporta su precio al valor por ticket: la vigencia ya no
+      // depende de su fecha.
+      lavado: { precio: 9990 },
       precio: 9990,
       patente: "ab1234",
       email: "A@B.CL",
@@ -2099,7 +2146,7 @@ describe("cuponesUpgradePack", () => {
     for (const t of tickets) {
       expect(t.nombreLote).toBe(PROMO_5_LAVADOS_KEY);
       expect(t.patentesAutorizadas).toEqual(["AB1234"]);
-      expect(t.fechaCaducidad).toBe("2026-02-05T02:59:59.000Z");
+      expect(t.fechaCaducidad).toBe("2026-02-06T02:59:59.000Z"); // fin del 5-feb en Chile
       expect(t.valor).toBe(4995);
       expect(t.email).toBe("a@b.cl");
     }
@@ -2329,11 +2376,52 @@ describe("calcularOfertasPlan", () => {
       fecha: horasDesdeAhora(2),
     };
     const oferta = calcularOfertasPlan({ id: "c1", plan: "", vencimiento: null }, [venta], [], config, precios);
-    const vence = new Date(new Date(venta.fecha).getTime() + 30 * 86400000).toISOString();
+    // La vigencia que anuncia la tarjeta corre desde HOY (cuando se compra el
+    // upgrade), no desde el lavado, y es la misma que emitirá el cupón.
+    const vence = finDelDiaSantiago(new Date(Date.now() + 30 * 86400000));
     expect(oferta.upgradePack).toEqual({ precio: PRECIO_UPGRADE_PACK, tickets: 3, vence });
+    expect(oferta.upgradeDescuento).toBeUndefined();
     expect(oferta.contratacion).toBeDefined();
     // No es una promoción de primer cobro de la tarjeta: son tickets, no plan.
     expect(promoPrimerCobroOneclick(oferta)).toBeUndefined();
+  });
+
+  // 18-dic-2026: el upgrade del lavado con descuento también se vende en
+  // zplash.cl/cliente, no solo en el mesón.
+  it("sin plan + lavado pagado con cupón -> ofrece la Promo 2 Lavados en la web, nunca junto con la de 4", () => {
+    const conCupon: Venta = {
+      id: "v1",
+      clienteId: "c1",
+      patente: "AB1234",
+      nombre: "Juan",
+      plan: "",
+      precio: 7990,
+      tipo: "Lavado único",
+      fecha: horasDesdeAhora(2),
+      viaCupon: true,
+      cuponCodigo: "ABC123",
+    };
+    const sinPlan = { id: "c1", plan: "", vencimiento: null };
+    const oferta = calcularOfertasPlan(sinPlan, [conCupon], [], config, precios);
+    expect(oferta.upgradeDescuento).toEqual({
+      precio: PRECIO_UPGRADE_DESCUENTO,
+      tickets: 2,
+      vence: finDelDiaSantiago(new Date(Date.now() + 30 * 86400000)),
+    });
+    // El lavado con cupón no da derecho al de 4: son excluyentes.
+    expect(oferta.upgradePack).toBeUndefined();
+
+    // Mismos cortes que el de 4: plan vigente, fuera de ventana y precio en $0.
+    const vigente = { id: "c1", plan: PLAN, vencimiento: diasDesdeHoy(20), fechaContratacion: diasDesdeHoy(-10) };
+    expect(calcularOfertasPlan(vigente, [conCupon], [], config, precios).upgradeDescuento).toBeUndefined();
+    expect(calcularOfertasPlan(sinPlan, [{ ...conCupon, fecha: horasDesdeAhora(48) }], [], config, precios).upgradeDescuento).toBeUndefined();
+    const apagado: Precios = { ...precios, [UPGRADE_DESCUENTO_KEY]: { normal: 0, promo: 0 } };
+    expect(calcularOfertasPlan(sinPlan, [conCupon], [], config, apagado).upgradeDescuento).toBeUndefined();
+
+    // El cupón de la patente no se le resta: ya es una promoción (y el lavado
+    // que la origina ya se pagó con un descuento).
+    const conDescuento = ofertaConCupon(oferta, { valor: 2000, esPorcentaje: false });
+    expect(conDescuento.upgradeDescuento?.precio).toBe(PRECIO_UPGRADE_DESCUENTO);
   });
 
   it("plan vencido + Lavado único -> el upgrade convive con la reactivación (son productos distintos)", () => {

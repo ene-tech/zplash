@@ -5,7 +5,15 @@ import { clientes, cupones, pagosWebpay, pagosWebpayItems, servicios, ventas } f
 import { getConfig } from "@/lib/dataAccess/config";
 import { cuponToRow } from "@/lib/dataAccess/cupones";
 import { ventaFromRow } from "@/lib/dataAccess/ventas";
-import { cuponesPromoLavados, cuponesUpgradePack, esIdPromoLavados, esVentaLavadoUnicoUpgradable, sigueVigenteHoy, ventaUpgradeElegible } from "@/lib/helpers";
+import {
+  cuponesPromoLavados,
+  cuponesUpgradeDescuento,
+  cuponesUpgradePack,
+  esIdPromoLavados,
+  esVentaLavadoUnicoUpgradable,
+  sigueVigenteHoy,
+  ventaUpgradeElegible,
+} from "@/lib/helpers";
 import type { Cupon } from "@/types";
 import type { DbOrTx } from "@/db";
 import { enlazarAtribucionWebpay } from "@/lib/atribucion/guardar";
@@ -20,23 +28,25 @@ const TIPO_VENTA_PROMO_CUENTA: Record<string, string> = {
   reactivacion: "Reactivación promocional (Web)",
 };
 // Tipos que se pagan desde Mi Cuenta: al terminar se vuelve ahí en vez de a
-// /pagar (ver redirectResultado). "upgrade_pack" es el upgrade a Promo 4
-// Lavados (OfertaPlan.upgradePack), que solo se ofrece ahí.
-export const TIPOS_PROMO_CUENTA = new Set(["renovacion_temprana", "reactivacion", "upgrade_pack"]);
+// /pagar (ver redirectResultado). "upgrade_pack" (Promo 4 Lavados) y
+// "upgrade_descuento" (Promo 2 Lavados del lavado con cupón) son los upgrades
+// del lavado único, que solo se ofrecen ahí.
+export const TIPOS_PROMO_CUENTA = new Set(["renovacion_temprana", "reactivacion", "upgrade_pack", "upgrade_descuento"]);
 
-// Los tickets del upgrade a Promo 4 Lavados. El lavado que completa se busca
-// ANTES de aplicar la venta del upgrade (que si no lo dejaría fuera, ver
-// ventaUpgradeElegible); si la ventana se cerró entre crear el pago y el
-// retorno, se usa el último lavado igual: el cargo ya está hecho.
+// Lo que costó el lavado que completa el upgrade a Promo 4 Lavados: entra en el
+// valor por ticket (ver cuponesUpgradePack). Se busca ANTES de aplicar la venta
+// del upgrade (que si no lo dejaría fuera, ver ventaUpgradeElegible); si la
+// ventana se cerró entre crear el pago y el retorno, se usa el último lavado
+// igual: el cargo ya está hecho.
 async function lavadoDelUpgrade(db: DbOrTx, patente: string) {
-  const [ficha] = await db.select({ id: clientes.id, email: clientes.email }).from(clientes).where(eq(clientes.patente, patente)).limit(1);
+  const [ficha] = await db.select({ id: clientes.id }).from(clientes).where(eq(clientes.patente, patente)).limit(1);
   if (!ficha) return undefined;
   const ventasCliente = (await db.select().from(ventas).where(eq(ventas.clienteId, ficha.id))).map(ventaFromRow);
   const config = await getConfig();
   const lavado =
     ventaUpgradeElegible(ventasCliente, ficha.id, config.horasVentanaUpgradePlan) ??
     ventasCliente.filter(esVentaLavadoUnicoUpgradable).sort((a, b) => (a.fecha < b.fecha ? 1 : -1))[0];
-  return { lavado: lavado ?? { precio: 0, fecha: new Date().toISOString() }, email: ficha.email };
+  return { precio: lavado?.precio ?? 0 };
 }
 
 export type ResultadoRetornoWebpay = {
@@ -210,14 +220,15 @@ export async function aplicarRetornoWebpay(
         continue;
       }
 
-      // Los packs de lavados (Promo 2/5 Lavados) y el upgrade a Promo 4 entran
-      // como servicio adicional a propósito: no tocan plan ni vencimiento (son
-      // tickets para la patente, ver abajo).
+      // Los packs de lavados (Promo 2/5 Lavados) y los dos upgrades del lavado
+      // único entran como servicio adicional a propósito: no tocan plan ni
+      // vencimiento (son tickets para la patente, ver abajo).
       const esServicioAdicional =
         item.tipo === "servicio" ||
         item.tipo === "lavado_unico" ||
         item.tipo === "aspirado" ||
         item.tipo === "upgrade_pack" ||
+        item.tipo === "upgrade_descuento" ||
         esIdPromoLavados(item.tipo);
       const tipoVenta = esServicioAdicional ? `${item.nombre} (Web)` : TIPO_VENTA_PROMO_CUENTA[item.tipo];
       // Pagar el plan vencido por la pasarela (OfertaPlan.pagoVencido, el
@@ -272,38 +283,31 @@ export async function aplicarRetornoWebpay(
             },
             tx2
           );
-          const promo = item.tipo;
-          if (upgrade) {
-            const generar = () =>
-              cuponesUpgradePack({
-                lavado: upgrade.lavado,
-                precio: item.monto,
-                patente: pago.patente,
-                email: item.email || upgrade.email,
-                existentes: new Set(),
-                creadoPor: "Automático (Webpay)",
-                idBase: item.id,
-              });
-            await insertarTickets(tx2, generar);
-          } else if (esIdPromoLavados(promo)) {
-            // Los tickets del pack van en el mismo savepoint que la
-            // venta: o quedan todos o no queda ninguno. El correo del
-            // checkout solo viene con Factura; con Boleta se toma el de la
-            // ficha (si tiene) para que igual los vea en "Mis tickets" de Mi
-            // Cuenta — en el túnel se canjean por patente, sin código (ver
-            // ticketsVigentesDePatente).
+          // Tickets de la compra: un pack entero, los 3 que le faltan al
+          // lavado único para ser la Promo 4 (upgrade_pack) o la Promo 2
+          // completa del lavado con cupón (upgrade_descuento). Van en el mismo
+          // savepoint que la venta: o quedan todos o no queda ninguno.
+          if (upgrade || item.tipo === "upgrade_descuento" || esIdPromoLavados(item.tipo)) {
+            // El correo del checkout solo viene con Factura; con Boleta se
+            // toma el de la ficha (si tiene) para que igual los vea en "Mis
+            // tickets" de Mi Cuenta — en el túnel se canjean por patente, sin
+            // código (ver ticketsVigentesDePatente).
             const [ficha] = await tx2.select({ email: clientes.email }).from(clientes).where(eq(clientes.patente, pago.patente)).limit(1);
-            const generar = () =>
-              cuponesPromoLavados({
-                promo,
-                patente: pago.patente,
-                email: item.email || ficha?.email,
-                precio: item.monto,
-                existentes: new Set(),
-                creadoPor: "Automático (Webpay)",
-                idBase: item.id,
-              });
-            await insertarTickets(tx2, generar);
+            const base = {
+              patente: pago.patente,
+              email: item.email || ficha?.email,
+              precio: item.monto,
+              existentes: new Set<string>(),
+              creadoPor: "Automático (Webpay)",
+              idBase: item.id,
+            };
+            await insertarTickets(tx2, () =>
+              upgrade
+                ? cuponesUpgradePack({ ...base, lavado: upgrade })
+                : esIdPromoLavados(item.tipo)
+                  ? cuponesPromoLavados({ ...base, promo: item.tipo })
+                  : cuponesUpgradeDescuento(base)
+            );
           }
         });
         if (ticketDeEsteItem) ticketPara = ticketDeEsteItem;

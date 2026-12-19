@@ -90,7 +90,10 @@ async function dispararPorVenta(regla: ReglaWhatsapp, venta: Venta): Promise<voi
     await marcarDisparoReglaWhatsapp(disparo.id, { estado: "error" });
     return;
   }
-  await ejecutarAccionRegla(regla, disparo.id, cliente, venta.precio);
+  // `venta` al final: la regla sin espera también puede ofrecer el upgrade de
+  // ese lavado, y {{lavadosUpgrade}} tiene que salir del mismo cálculo (ver
+  // variablesCalculadas en ./motor).
+  await ejecutarAccionRegla(regla, disparo.id, cliente, venta.precio, undefined, undefined, undefined, undefined, venta);
 }
 
 // Se llama desde dataAccess/ventas.ts::insertVentas justo después del INSERT,

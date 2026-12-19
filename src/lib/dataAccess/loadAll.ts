@@ -87,7 +87,7 @@ import { preciosFromRows, preciosTamanoFromRows } from "./precios";
 import { safe, sinClavesVacias } from "./shared";
 import { servicioFromRow } from "./servicios";
 import { ventaFromRow } from "./ventas";
-import { plantillaWhatsappFromRow, reglaWhatsappFromRow } from "./whatsapp";
+import { columnasReglaWhatsapp, plantillaWhatsappFromRow, reglaWhatsappFromRow } from "./whatsapp";
 
 /** Todo AppData menos las tres tablas de `AppDataHistorial` (ver más abajo). */
 export type AppDataCore = Omit<AppData, "ventas" | "ingresos" | "movimientosContables">;
@@ -194,7 +194,9 @@ export async function loadCore(): Promise<AppDataCore> {
     safe(db.select().from(plantillasCorreo).orderBy(asc(plantillasCorreo.nombre))),
     safe(db.select().from(plantillasWhatsapp).orderBy(asc(plantillasWhatsapp.nombre))),
     safe(db.select().from(reglasCorreo).orderBy(asc(reglasCorreo.nombre))),
-    safe(db.select().from(reglasWhatsapp).orderBy(asc(reglasWhatsapp.nombre))),
+    // Con columnasReglaWhatsapp (y no select() a secas) para que la migración
+    // 0104 sin aplicar no haga desaparecer la pestaña entera vía safe().
+    safe(db.select(columnasReglaWhatsapp).from(reglasWhatsapp).orderBy(asc(reglasWhatsapp.nombre))),
     safe(db.select().from(cierresCaja).orderBy(desc(cierresCaja.fecha))),
     safe(db.select().from(turnosFuncionario).orderBy(asc(turnosFuncionario.diaSemana))),
     safe(db.select().from(tareasTurno).orderBy(asc(tareasTurno.orden))),

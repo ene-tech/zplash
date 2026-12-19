@@ -464,7 +464,7 @@ export function useIngresoActions(
             voucher: pago.voucher,
             ...pago.documento,
           };
-          const patch = entregarUpgradeDescuento(data, cliente, upgrade.lavado, upgrade.precio, ui.perfilActual?.nombre);
+          const patch = entregarUpgradeDescuento(data, cliente, upgrade.precio, ui.perfilActual?.nombre);
           const ok = await commitConFicha({ ...patch, ventas: [venta, ...data.ventas] }, cliente, pago);
           if (!ok) {
             setGuardarErr(ERROR_GUARDADO_INGRESO);

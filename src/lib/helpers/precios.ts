@@ -1,5 +1,5 @@
 import type { CanalPromo, CanalTramoPromo, Cliente, ConfigGlobal, Precios, PreciosTamano, TamanoVehiculo, Venta } from "@/types";
-import { diasVencido, sigueVigenteHoy } from "./clientes";
+import { diasVencido, planStatus, sigueVigenteHoy } from "./clientes";
 
 /** Plan que se vende hoy: 5 pasadas por túnel dentro del ciclo (ver pasesIncluidos). */
 export const PLAN_X5 = "Plan X5";
@@ -809,8 +809,10 @@ export function precioPromo2Lavados(precios: Precios): number {
  * pagó un lavado único y sigue sin plan vigente paga este adicional y se lleva
  * los 3 tickets que le faltan para completar la Promo 4 Lavados — como si
  * hubiera comprado el pack en vez del lavado (ver cuponesPromoLavados con
- * `yaCanjeados`). Esta clave es la fila de `precios` y el `Venta.tipo` del
- * mesón; la web le suma " (Web)", igual que los packs.
+ * `yaCanjeados`). Los tickets valen 30 días desde que PAGA el upgrade (hasta
+ * el 18-dic-2026 se contaban desde el lavado, que le comía días al cliente que
+ * lo compraba al día siguiente). Esta clave es la fila de `precios` y el
+ * `Venta.tipo` del mesón; la web le suma " (Web)", igual que los packs.
  */
 export const UPGRADE_PACK_KEY = "Upgrade a Promo 4 Lavados";
 export const PRECIO_UPGRADE_PACK = 9990;
@@ -825,10 +827,11 @@ export function precioUpgradePack(precios: Precios): number {
 
 /**
  * Upgrade del lavado con descuento (oct-2026): el que pagó su lavado único
- * con cupón no entra al upgrade a Promo 4 Lavados, pero en el mesón se le
- * ofrece este otro — paga el adicional y se lleva una Promo 2 Lavados entera
- * para esa patente, vigente 30 días desde ese lavado (ver
- * ventaUpgradeDescuentoElegible). Solo mesón: no hay variante " (Web)".
+ * con cupón no entra al upgrade a Promo 4 Lavados, pero se le ofrece este
+ * otro — paga el adicional y se lleva una Promo 2 Lavados entera para esa
+ * patente, vigente 30 días desde que paga el upgrade (ver
+ * ventaUpgradeDescuentoElegible). Desde el 18-dic-2026 también en la web (ver
+ * OfertaPlan.upgradeDescuento), con la variante " (Web)" como los packs.
  */
 export const UPGRADE_DESCUENTO_KEY = "Upgrade a Promo 2 Lavados (Descuento)";
 export const PRECIO_UPGRADE_DESCUENTO = 9990;
@@ -891,9 +894,42 @@ function ultimoLavadoSinUpgrade(ventas: Venta[], clienteId: string, horasVentana
   if (!ultima) return undefined;
   const desde = new Date(ultima.fecha).getTime();
   if (ahora.getTime() - desde > horasVentana * 3600 * 1000) return undefined;
-  const esUpgrade = (tipo: string) => tipo.startsWith(UPGRADE_PACK_KEY) || tipo === UPGRADE_DESCUENTO_KEY;
+  // startsWith en los dos: la venta del mesón es la clave pelada y la de la
+  // web le suma " (Web)" (ver aplicarRetornoWebpay). Sin eso un upgrade pagado
+  // por la web dejaba el lavado otra vez "elegible" y se podía comprar dos veces.
+  const esUpgrade = (tipo: string) => tipo.startsWith(UPGRADE_PACK_KEY) || tipo.startsWith(UPGRADE_DESCUENTO_KEY);
   if (delCliente.some((v) => esUpgrade(v.tipo) && new Date(v.fecha).getTime() >= desde)) return undefined;
   return ultima;
+}
+
+/**
+ * Cuántos lavados suma el upgrade que le corresponde a ESTA venta de lavado
+ * único: TICKETS_UPGRADE_PACK si la pagó sin cupón (Promo 4 Lavados) o
+ * TICKETS_UPGRADE_DESCUENTO si la pagó con uno (Promo 2 Lavados Descuento).
+ * undefined = esa venta ya no tiene upgrade (plan vigente, ventana cerrada, ya
+ * lo compró, o hay un lavado más nuevo).
+ *
+ * Es el mismo criterio con que el mesón y Mi Cuenta deciden qué cobrar (ver
+ * useOperadorFoundResult y calcularOfertasPlan), compartido a propósito: así el
+ * {{lavadosUpgrade}} de un SMS o un correo (ver @/lib/whatsapp/reglas/motor)
+ * nunca promete un número distinto del que el cliente ve al pagar.
+ *
+ * `ahora` mueve SOLO la ventana del lavado: el plan vigente se mide siempre
+ * contra hoy (planStatus, como en toda la app, ver sigueVigenteHoy), así que
+ * esto no sirve para reconstruir un momento pasado — los dos callers de
+ * producción lo llaman sin `ahora`.
+ */
+export function lavadosUpgradeDeVenta(
+  cliente: Cliente,
+  ventas: Venta[],
+  venta: Pick<Venta, "id">,
+  horasVentana: number,
+  ahora: Date = new Date()
+): number | undefined {
+  if (planStatus(cliente).cls !== "bad") return undefined;
+  if (ventaUpgradeElegible(ventas, cliente.id, horasVentana, ahora)?.id === venta.id) return TICKETS_UPGRADE_PACK;
+  if (ventaUpgradeDescuentoElegible(ventas, cliente.id, horasVentana, ahora)?.id === venta.id) return TICKETS_UPGRADE_DESCUENTO;
+  return undefined;
 }
 
 /** Precio vigente de un servicio del catálogo, editable por el administrador desde Configuración; si no se ha guardado uno, es 0. */

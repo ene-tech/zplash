@@ -15,9 +15,10 @@ export type TipoOfertaPlan = "renovacion_temprana" | "reactivacion" | "contratac
 // (ver OfertaPlan.contratacion): un lavado suelto se paga por Webpay como
 // cualquier ítem de /pagar. El cupón de descuento de la patente también se le
 // resta ahí cuando no hay ítem de plan en la compra (ver /api/pagos/webpay/crear).
-// "upgrade_pack" (OfertaPlan.upgradePack) y los packs de 2 y 4 lavados
+// "upgrade_pack" (OfertaPlan.upgradePack), "upgrade_descuento"
+// (OfertaPlan.upgradeDescuento) y los packs de 2 y 4 lavados
 // (OfertaPlan.contratacion.packs) son tickets, no plan: Webpay también.
-type TipoWebpay = "renovacion" | "lavado_unico" | "upgrade_pack" | IdPromoLavados;
+type TipoWebpay = "renovacion" | "lavado_unico" | "upgrade_pack" | "upgrade_descuento" | IdPromoLavados;
 type TipoCobro = TipoOfertaPlan | TipoWebpay;
 
 export interface TarjetaGuardada {
@@ -136,6 +137,7 @@ export function useOfertaPlan(
     pagarPlanVencido: () => pagarWebpay("renovacion"),
     comprarLavadoUnico: () => pagarWebpay("lavado_unico"),
     comprarUpgradePack: () => pagarWebpay("upgrade_pack"),
+    comprarUpgradeDescuento: () => pagarWebpay("upgrade_descuento"),
     comprarPackLavados: (id: IdPromoLavados) => pagarWebpay(id),
   };
 }

@@ -4,7 +4,11 @@ import { and, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notLik
 import { getDb } from "@/db";
 import { clientes, cobrosOneclick, cupones, disparosReglaWhatsapp, ingresos, mensajesSms, reglasWhatsapp, suscripcionesOneclick, ventas } from "@/db/schema";
 import { clienteFromRow } from "@/lib/dataAccess/clientes";
+import { getConfig } from "@/lib/dataAccess/config";
 import { cuponFromRow } from "@/lib/dataAccess/cupones";
+// Import directo al submódulo (no al barrel @/lib/dataAccess) por el mismo
+// ciclo que documenta ./motor: dataAccess/ventas llama a evaluarReglasPorVenta.
+import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import {
   listarDisparosProgramadosVencidos,
   listarReglasWhatsappActivas,
@@ -23,6 +27,7 @@ import {
   finUltimoPack,
   HORAS_VENTANA_RECOMPRA_PACK,
   KEYS_PROMOS_LAVADOS,
+  lavadosUpgradeDeVenta,
   normPlate,
   periodoPlan,
   planStatus,
@@ -37,7 +42,7 @@ import { patentesConAutopago } from "@/lib/mailing/reglas/cron";
 import { LOTE_TICKET_REACTIVACION } from "@/lib/pagos/ticketReactivacion";
 import { buscarCliente, ejecutarAccionRegla, LOTE_CUPON_SIN_VISITA, MS_POR_DIA, promoVipParaCliente } from "./motor";
 import { rachaActual, type IntentoCobro } from "@/lib/pagos/politicaReintento";
-import type { Cliente, Cupon, DisparoReglaWhatsapp, ReglaWhatsapp } from "@/types";
+import type { Cliente, Cupon, DisparoReglaWhatsapp, ReglaWhatsapp, Venta } from "@/types";
 
 // Disparos "venta_creada" con espera (delayDias/delayMinutos) cuya hora ya
 // llegó. Lo corren el cron diario (abajo) y el de cada 15 min
@@ -87,13 +92,12 @@ export async function procesarDisparosProgramados(): Promise<{ procesados: numbe
         ticketExtendido = t;
       }
       let monto: number | undefined;
+      let ventaOrigen: Venta | undefined;
       if (disparo.origenTipo === "venta") {
-        const [venta] = await getDb()
-          .select({ precio: ventas.precio, fecha: ventas.fecha })
-          .from(ventas)
-          .where(eq(ventas.id, disparo.origenId))
-          .limit(1);
+        const [row] = await getDb().select().from(ventas).where(eq(ventas.id, disparo.origenId)).limit(1);
+        const venta = row ? ventaFromRow(row) : undefined;
         monto = venta?.precio;
+        ventaOrigen = venta;
         // Una oferta no le llega al que ya compró otro lavado después (ej. el
         // upgrade a Promo 4 dentro de la hora del lavado). Lo de la tienda no
         // cuenta: llevarse un producto al salir no es haber tomado la oferta.
@@ -115,8 +119,21 @@ export async function procesarDisparosProgramados(): Promise<{ procesados: numbe
             continue;
           }
         }
+        // El mensaje que ofrece el upgrade del lavado no sale si, llegada la
+        // hora, esa venta ya no lo da (plan contratado, ventana cerrada,
+        // upgrade ya comprado o lavado más nuevo). Va fuera del `if` de arriba
+        // a propósito: aplica también con accion "mensaje_simple", que es
+        // justo la forma de las reglas que solo cuentan la oferta.
+        if (regla.condicionSoloSiUpgradeDisponible) {
+          const ventasCliente = (await getDb().select().from(ventas).where(eq(ventas.clienteId, cliente.id))).map(ventaFromRow);
+          const horas = (await getConfig()).horasVentanaUpgradePlan;
+          if (!venta || lavadosUpgradeDeVenta(cliente, ventasCliente, venta, horas) === undefined) {
+            await marcarDisparoReglaWhatsapp(disparo.id, { estado: "omitido" });
+            continue;
+          }
+        }
       }
-      await ejecutarAccionRegla(regla, disparo.id, cliente, monto, undefined, ticketExtendido);
+      await ejecutarAccionRegla(regla, disparo.id, cliente, monto, undefined, ticketExtendido, undefined, undefined, ventaOrigen);
       procesados++;
     } catch (error) {
       console.error("Error procesando disparo programado de WhatsApp", disparo.id, error);

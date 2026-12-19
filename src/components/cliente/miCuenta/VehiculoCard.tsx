@@ -101,6 +101,7 @@ export function VehiculoCard({
     pagarPlanVencido,
     comprarLavadoUnico,
     comprarUpgradePack,
+    comprarUpgradeDescuento,
     comprarPackLavados,
     // Sin tarjeta inscrita el plan no se puede cobrar: se manda a inscribir
     // una y ese retorno hace el primer cobro con el precio de la promoción
@@ -132,7 +133,12 @@ export function VehiculoCard({
   const verOfertas = vista !== "estado";
   // Mismas condiciones que pintan cada tarjeta de compra más abajo.
   const hayOfertas =
-    !!(ra && !(sinOfertaReal && tarjeta)) || !!oferta?.reactivacion || !!oferta?.pagoVencido || !!oferta?.upgradePack || !!co;
+    !!(ra && !(sinOfertaReal && tarjeta)) ||
+    !!oferta?.reactivacion ||
+    !!oferta?.pagoVencido ||
+    !!oferta?.upgradePack ||
+    !!oferta?.upgradeDescuento ||
+    !!co;
 
   const [inscribiendo, setInscribiendo] = useState(false);
   const [errInscripcion, setErrInscripcion] = useState("");
@@ -404,6 +410,30 @@ export function VehiculoCard({
           </div>
           <button className="btn secondary" onClick={comprarUpgradePack} disabled={ocupado}>
             {pagando === "upgrade_pack" ? "Redirigiendo..." : `Sumar ${oferta.upgradePack.tickets} lavados (+${fmtCLP(oferta.upgradePack.precio)})`}
+          </button>
+        </div>
+      )}
+      {/* Upgrade del lavado con descuento (ver OfertaPlan.upgradeDescuento):
+          el mismo trato para el que pagó su lavado CON cupón, que no entra al
+          de arriba — se lleva una Promo 2 Lavados entera. Nunca salen los dos
+          juntos (ver calcularOfertasPlan). */}
+      {oferta?.upgradeDescuento && (
+        <div className="offer-card">
+          <div className="offer-head">
+            <span className="badge">Promoción</span>
+            <h4>Suma {oferta.upgradeDescuento.tickets} lavados más</h4>
+          </div>
+          <div className="msg">
+            Pagaste un lavado con descuento hace poco. Suma {oferta.upgradeDescuento.tickets} lavados más para esta patente,
+            válidos hasta el {fmtCaducidad(oferta.upgradeDescuento.vence)} (incluido).
+          </div>
+          <div className="price-row">
+            <span className="new">+{fmtCLP(oferta.upgradeDescuento.precio)}</span>
+          </div>
+          <button className="btn secondary" onClick={comprarUpgradeDescuento} disabled={ocupado}>
+            {pagando === "upgrade_descuento"
+              ? "Redirigiendo..."
+              : `Sumar ${oferta.upgradeDescuento.tickets} lavados (+${fmtCLP(oferta.upgradeDescuento.precio)})`}
           </button>
         </div>
       )}

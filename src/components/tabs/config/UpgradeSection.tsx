@@ -57,7 +57,7 @@ export default function UpgradeSection() {
     <ConfigSection
       title="Promoción: upgrade a Promo 4 lavados"
       icon={ArrowUpCircle}
-      description={`Dentro del tiempo configurado abajo tras pagar un Lavado Tunel / Uso Aspirado, al cliente sin plan vigente se le ofrece, en el mesón y en Mi Cuenta, sumar ${TICKETS_UPGRADE_PACK} lavados más para la misma patente por este adicional: queda como si hubiera comprado la Promo ${PROMOS_LAVADOS.promo_5_lavados.lavados} lavados, con los tickets vigentes ${PROMOS_LAVADOS.promo_5_lavados.dias} días desde ese lavado.`}
+      description={`Dentro del tiempo configurado abajo tras pagar un Lavado Tunel / Uso Aspirado, al cliente sin plan vigente se le ofrece, en el mesón y en Mi Cuenta, sumar ${TICKETS_UPGRADE_PACK} lavados más para la misma patente por este adicional: queda como si hubiera comprado la Promo ${PROMOS_LAVADOS.promo_5_lavados.lavados} lavados, con los tickets vigentes ${PROMOS_LAVADOS.promo_5_lavados.dias} días desde que paga el upgrade.`}
     >
       <div className="field" style={{ margin: 0 }}>
         <label>Precio adicional — $0 la apaga</label>
@@ -65,8 +65,8 @@ export default function UpgradeSection() {
       </div>
       <div className="field" style={{ margin: 0 }}>
         <label>
-          Si el lavado fue con cupón de descuento (solo mesón): precio por {TICKETS_UPGRADE_DESCUENTO} lavados más — $0 la
-          apaga
+          Si el lavado fue con cupón de descuento (mesón y Mi Cuenta): precio por {TICKETS_UPGRADE_DESCUENTO} lavados más,
+          vigentes {PROMOS_LAVADOS.promo_2_lavados.dias} días desde que paga — $0 la apaga
         </label>
         <PriceInput value={precioDescuentoVal} onChange={setPrecioDescuentoVal} />
       </div>
