@@ -8,6 +8,7 @@ import { isValidPatente, MENSAJE_PAGO_NON_GRATO, normPlate } from "@/lib/helpers
 import { telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { enviarSms } from "@/lib/sms/enviar";
+import { tamanoDeModelo } from "@/lib/vehiculos";
 
 export const runtime = "nodejs";
 
@@ -37,12 +38,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null);
     const patente = normPlate(typeof body?.patente === "string" ? body.patente : "");
     const nombre = (typeof body?.nombre === "string" ? body.nombre : "").trim().slice(0, 80);
-    const { servicioId, tamano, fecha, hora } = body ?? {};
+    const { servicioId, tamano, marca, modelo, fecha, hora } = body ?? {};
 
     if (!isValidPatente(patente)) return NextResponse.json({ error: "Patente inválida. Ej: AB1234 o ABCD12." }, { status: 400 });
     if (nombre.length < 2) return NextResponse.json({ error: "Ingresa tu nombre" }, { status: 400 });
     if (!esTamano(tamano) || !/^\d{4}-\d{2}-\d{2}$/.test(fecha ?? "") || !/^\d{2}:\d{2}$/.test(hora ?? "")) {
-      return NextResponse.json({ error: "Elige el tamaño de tu auto, el día y la hora" }, { status: 400 });
+      return NextResponse.json({ error: "Elige tu auto, el día y la hora" }, { status: 400 });
     }
     // Acá el celular es obligatorio siempre (con sesión también): a ese número
     // va la confirmación y el recordatorio.
@@ -110,6 +111,9 @@ export async function POST(request: NextRequest) {
       ...reserva,
       servicioId: servicio.id,
       tamano: servicio.eligeTamano ? tamano : null,
+      // Solo un auto del catálogo que calce con el tamaño cotizado: es texto
+      // público que queda en las notas de la cita.
+      auto: servicio.eligeTamano && tamanoDeModelo(marca, modelo) === tamano ? `${marca} ${modelo}` : null,
       nombre,
     });
     if (!r.ok) return NextResponse.json({ error: MENSAJE_NO_RESERVABLE[r.motivo] }, { status: 409 });

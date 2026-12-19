@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { fmtCLP, isValidPatente, normPlate } from "@/lib/helpers";
 import { trackAgendaMeta } from "@/lib/metaPixel";
 import { CampoCelular, CELULAR_INICIAL, errorCelular } from "@/components/cliente/pagarForm/CampoCelular";
-import { TAMANOS_VEHICULO, TAMANO_DESCRIPCION, TAMANO_LABEL, type TamanoVehiculo } from "@/types";
+import SelectorVehiculo from "@/components/cliente/SelectorVehiculo";
+import { VEHICULO_VACIO, type VehiculoElegido } from "@/lib/vehiculos";
+import type { TamanoVehiculo } from "@/types";
 
 type Dia = { fecha: string; horas: string[] };
 type Agenda = { precio: number; dias: Dia[] };
@@ -21,7 +23,7 @@ const WHATSAPP_DUDAS = (nombre: string) =>
   "https://wa.me/56957969446?text=" + encodeURIComponent(`Hola, tengo una duda sobre el servicio "${nombre}"`);
 
 /**
- * Agenda de un servicio adicional (/servicios/[id]): tamaño → día → hora →
+ * Agenda de un servicio adicional (/servicios/[id]): auto → día → hora →
  * datos → reservada. Sin pago desde el 18-dic-2026 (decisión del usuario): se
  * cobra en el local. Las horas vienen de la misma Agenda del mesón (ver
  * /api/pagos/agenda) y se vuelven a validar al reservar (/api/agenda/reservar).
@@ -30,18 +32,19 @@ export default function AgendarServicio({
   servicioId,
   nombreServicio,
   porTamano,
-  tamanoInicial,
+  vehiculoInicial = VEHICULO_VACIO,
 }: {
   servicioId: string;
   nombreServicio: string;
-  // Precios por tamaño: si el servicio no los tiene, no se pregunta el tamaño.
+  // Precios por tamaño: si el servicio no los tiene, no se pregunta el auto.
   porTamano?: Record<TamanoVehiculo, number>;
-  // Tamaño ya elegido en la portada (?tamano=): se salta ese paso.
-  tamanoInicial?: TamanoVehiculo | null;
+  // Auto ya elegido en la portada (?marca=&modelo=): se salta ese paso.
+  vehiculoInicial?: VehiculoElegido;
 }) {
-  const [tamano, setTamano] = useState<TamanoVehiculo | null>(porTamano ? (tamanoInicial ?? null) : "m");
+  const [vehiculo, setVehiculo] = useState(vehiculoInicial);
+  const tamano = porTamano ? vehiculo.tamano : "m";
   const diasRef = useRef<HTMLHeadingElement>(null);
-  const [bajar, setBajar] = useState(!!tamanoInicial);
+  const [bajar, setBajar] = useState(!!porTamano && !!vehiculoInicial.tamano);
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [cargando, setCargando] = useState(false);
   const [recarga, setRecarga] = useState(0);
@@ -83,7 +86,7 @@ export default function AgendarServicio({
     };
   }, [servicioId, tamano, recarga]);
 
-  // Llegó desde la portada con el tamaño elegido: baja directo a los días
+  // Llegó desde la portada con el auto elegido: baja directo a los días
   // apenas cargan (en el celular la foto y el texto ocupan la primera pantalla).
   useEffect(() => {
     if (!bajar || !agenda) return;
@@ -115,6 +118,7 @@ export default function AgendarServicio({
           nombre: nombre.trim(),
           servicioId,
           tamano,
+          ...(porTamano ? { marca: vehiculo.marca, modelo: vehiculo.modelo } : {}),
           fecha,
           hora: horaValida,
           ...(conCodigo ? { comprobante, codigo: codigo.trim() } : {}),
@@ -174,25 +178,15 @@ export default function AgendarServicio({
     <div style={{ marginTop: 20 }}>
       {porTamano && (
         <>
-          <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>1. ¿Qué tamaño es tu auto?</h3>
-          <div className="service-grid">
-            {TAMANOS_VEHICULO.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`service-btn ${tamano === t ? "selected" : ""}`}
-                onClick={() => {
-                  setErr("");
-                  setTamano(t);
-                }}
-              >
-                <div className="nombre">
-                  {TAMANO_LABEL[t]} · {TAMANO_DESCRIPCION[t]}
-                </div>
-                <div className="precio">{fmtCLP(porTamano[t])}</div>
-              </button>
-            ))}
-          </div>
+          <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>1. ¿Qué auto tienes?</h3>
+          <SelectorVehiculo
+            valor={vehiculo}
+            precios={porTamano}
+            onChange={(v) => {
+              setErr("");
+              setVehiculo(v);
+            }}
+          />
         </>
       )}
 
@@ -248,7 +242,7 @@ export default function AgendarServicio({
         </>
       )}
 
-      {horaValida && fecha && agenda && (
+      {tamano && horaValida && fecha && agenda && (
         <div className="card" style={{ marginTop: 18 }}>
           <p style={{ margin: 0, fontSize: 14.5 }}>
             <strong>{nombreServicio}</strong>
@@ -314,7 +308,7 @@ export default function AgendarServicio({
           </p>
         </div>
       )}
-      {err && !horaValida && (
+      {err && !(tamano && horaValida) && (
         <div className="err" role="alert" style={{ marginTop: 12 }}>
           {err}
         </div>

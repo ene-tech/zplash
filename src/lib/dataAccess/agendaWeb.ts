@@ -132,6 +132,8 @@ export async function reservarSinPago(
   r: {
     servicioId: string;
     tamano: TamanoVehiculo | null;
+    /** Marca y modelo elegidos, para que el mesón lo vea en las notas. */
+    auto?: string | null;
     fecha: string;
     hora: string;
     duracion: number;
@@ -158,7 +160,7 @@ export async function reservarSinPago(
       fechaHora,
       duracionMinutos: r.duracion,
       estado: "agendado",
-      notas: `Agendada en la web sin pago${r.tamano ? ` · tamaño ${TAMANO_LABEL[r.tamano]}` : ""} · se cobra en el local`,
+      notas: `Agendada en la web sin pago${r.auto ? ` · ${r.auto}` : ""}${r.tamano ? ` · tamaño ${TAMANO_LABEL[r.tamano]}` : ""} · se cobra en el local`,
       origen: "publico",
       creadoPor: "Web",
     });
