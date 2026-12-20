@@ -2,6 +2,8 @@
 
 import * as dataAccess from "@/lib/dataAccess";
 import { esEstadoFinal, esRetrocesoInvalido } from "@/lib/agenda";
+import { normPlate } from "@/lib/helpers";
+import * as pagoCita from "@/lib/pagos/pagoCitaAgendada";
 import { tieneModulo, tieneSesionValida } from "@/lib/session";
 import type { BloqueoAgenda, Cita, HorarioAgenda } from "@/types";
 
@@ -49,6 +51,13 @@ export async function upsertCitas(rows: Cita[]): Promise<boolean> {
     return r;
   });
   return dataAccess.upsertCitas(filas);
+}
+
+/** Horas de esta patente ya pagadas en la web. Sin sesión falla en vez de
+ * responder vacío: "no se pudo revisar" no es lo mismo que "no pagó". */
+export async function horasPagadasEnWeb(patente: string): ReturnType<typeof pagoCita.horasPagadasEnWeb> {
+  if (!(await tieneSesionValida())) throw new Error("Sin sesión");
+  return pagoCita.horasPagadasEnWeb(normPlate(patente));
 }
 
 export async function deleteCitas(ids: string[]): Promise<boolean> {

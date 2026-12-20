@@ -75,6 +75,12 @@ export function avisoPagoWeb(estado: Cita["estado"], pagos: Venta[] = []): { cls
   return { cls: "ok", texto: `Pagada en la web: ${fmtCLP(pagos[0].precio)}` };
 }
 
+/** Notas de una hora web ya pagada. La reserva las deja diciendo que se cobra
+ * en el local, y el panel puede volver a guardarlas así después del pago. */
+export function notasDeHoraPagada(notas?: string | null): string | null {
+  return notas?.replace(" sin pago", "").replace("se cobra en el local", "PAGADA en la web") ?? null;
+}
+
 export function minutosDesdeMedianoche(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;

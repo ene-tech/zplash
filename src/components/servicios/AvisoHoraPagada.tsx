@@ -1,27 +1,40 @@
 "use client";
 
-import { useMemo } from "react";
-import { useAppData } from "@/context/AppContext";
-import { avisoPagoWeb, esEstadoFinal, pagosWebPorCita } from "@/lib/agenda";
-import { diaYHoraDeCita } from "@/lib/agendaWeb";
+import { useEffect, useState } from "react";
+import { horasPagadasEnWeb } from "@/lib/serverActions";
+
+type Horas = Awaited<ReturnType<typeof horasPagadasEnWeb>>;
 
 /** Horas que esta patente ya pagó en la web, en el formulario donde el mesón
  * cobra los servicios: sin este aviso se las podrían cobrar de nuevo. */
 export default function AvisoHoraPagada({ patente }: { patente: string }) {
-  const { data } = useAppData();
-  const pagosWeb = useMemo(() => pagosWebPorCita(data.ventas), [data.ventas]);
-  return data.citas
-    .filter((c) => c.patente === patente && !esEstadoFinal(c.estado) && pagosWeb.has(c.id))
-    .map((c) => {
-      const { dia, hora } = diaYHoraDeCita(c.fechaHora);
-      return (
-        <div key={c.id} className="offer-card" role="status">
-          <strong>{avisoPagoWeb(c.estado, pagosWeb.get(c.id))?.texto}</strong>
-          <p style={{ margin: "6px 0 0" }}>
-            Es su hora del {dia} a las {hora}. No se la cobres de nuevo.
-          </p>
-          {c.notas && <p style={{ margin: "6px 0 0", color: "var(--gray)", fontSize: 13 }}>{c.notas}</p>}
-        </div>
-      );
-    });
+  const [horas, setHoras] = useState<Horas | "error">([]);
+
+  useEffect(() => {
+    let vigente = true;
+    horasPagadasEnWeb(patente).then(
+      (h) => vigente && setHoras(h),
+      () => vigente && setHoras("error")
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [patente]);
+
+  if (horas === "error") {
+    return (
+      <div className="err" role="alert">
+        No se pudo revisar si esta patente ya pagó en la web. Pregúntale antes de cobrar.
+      </div>
+    );
+  }
+  return horas.map((h) => (
+    <div key={h.id} className="offer-card" role="status">
+      <strong>{h.texto}</strong>
+      <p style={{ margin: "6px 0 0" }}>
+        Hora del {h.dia} a las {h.hora}. No se la cobres de nuevo.
+      </p>
+      {h.notas && <p style={{ margin: "6px 0 0", color: "var(--gray)", fontSize: 13 }}>{h.notas}</p>}
+    </div>
+  ));
 }

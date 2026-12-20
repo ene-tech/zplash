@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useAppData } from "@/context/AppContext";
-import { avisoPagoWeb, ESTADOS_CITA, esEstadoFinal, esRetrocesoInvalido, pagosWebPorCita } from "@/lib/agenda";
+import { avisoPagoWeb, ESTADOS_CITA, esEstadoFinal, esRetrocesoInvalido, notasDeHoraPagada, pagosWebPorCita } from "@/lib/agenda";
 import { fmtTelefono, sumarDias, todayYMD } from "@/lib/helpers";
 import type { Cita, Venta } from "@/types";
 
@@ -16,7 +16,7 @@ function PagoWeb({ cita, pagos }: { cita: Cita; pagos?: Venta[] }) {
       <span className={`status-pill ${aviso.cls}`} style={{ display: "inline-block", marginBottom: 4, borderRadius: 12 }}>
         {aviso.texto}
       </span>
-      <div>{cita.notas}</div>
+      <div>{notasDeHoraPagada(cita.notas)}</div>
     </div>
   );
 }

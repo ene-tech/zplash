@@ -62,9 +62,11 @@ async function procesarRetorno(
     return redirectResultado(origin, "anulado", tbkOrdenCompra || undefined, volverCuenta);
   }
 
-  // Se le venció el tiempo en Transbank: vuelve con la orden y sin token.
+  // Se le venció el tiempo en Transbank sin pagar: vuelve con la orden y sin
+  // token. Como sin token no se escribe nada (ver arriba), la orden sigue
+  // "iniciada" y el estado de la URL es lo único que lo dice.
   if (!tokenWs) {
-    return redirectResultado(origin, "error", tbkOrdenCompra || undefined);
+    return redirectResultado(origin, "vencido", tbkOrdenCompra || undefined);
   }
 
   // ¿Ya procesado? Se mira ANTES del commit: commit() de un token ya

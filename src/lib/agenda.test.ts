@@ -4,6 +4,7 @@ import {
   diaSemanaDe,
   esRetrocesoInvalido,
   lunesDe,
+  notasDeHoraPagada,
   pagosWebPorCita,
   puedeIngresarTunelDetailing,
   seSuperponen,
@@ -144,6 +145,15 @@ describe("pagosWebPorCita y avisoPagoWeb", () => {
   it("marca en rojo lo que hay que devolver: pagada dos veces o con la hora cancelada", () => {
     expect(avisoPagoWeb("agendado", pagos(venta({}), venta({ id: "wp-2" })))).toMatchObject({ cls: "bad" });
     expect(avisoPagoWeb("cancelada", pagos(venta({})))).toMatchObject({ cls: "bad" });
+  });
+});
+
+describe("notasDeHoraPagada", () => {
+  it("saca lo de cobrar en el local y conserva el auto y el tamaño", () => {
+    const pagada = "Agendada en la web · Toyota Hilux · tamaño L · PAGADA en la web";
+    expect(notasDeHoraPagada("Agendada en la web sin pago · Toyota Hilux · tamaño L · se cobra en el local")).toBe(pagada);
+    expect(notasDeHoraPagada(pagada)).toBe(pagada);
+    expect(notasDeHoraPagada(undefined)).toBeNull();
   });
 });
 

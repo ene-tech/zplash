@@ -65,7 +65,8 @@ export default async function ResultadoPage({
         return null;
       })
     : null;
-  const pagoCita = cita && PAGO_CITA[cita.pago];
+  // "vencido": se le acabó el tiempo en Webpay, así que no hay pago que confirmar.
+  const pagoCita = cita && PAGO_CITA[cita.pago === "iniciada" && estadoParam === "vencido" ? "anulada" : cita.pago];
   const estado = pagoCita?.estado ?? (estadoParam || "error");
   const info = MENSAJES[estado] || (pagoCita ? MENSAJES.anulado : MENSAJES.error);
   // Una promoción de plan pagada desde Mi Cuenta (ver

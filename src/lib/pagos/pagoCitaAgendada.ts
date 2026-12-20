@@ -1,9 +1,13 @@
 import "server-only";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import { citas, citaServicios, clientes, pagosWebpay, pagosWebpayItems, ventas } from "@/db/schema";
+import { avisoPagoWeb, notasDeHoraPagada, pagosWebPorCita } from "@/lib/agenda";
 import { DESCUENTO_PAGO_ONLINE, diaYHoraDeCita } from "@/lib/agendaWeb";
+import { ventaFromRow } from "@/lib/dataAccess/ventas";
+import { PREFIJO_VENTA_REEMBOLSO } from "@/lib/helpers";
 import { limpiarNombre } from "@/lib/sorteo/datosCompletos";
+import type { Cita } from "@/types";
 
 // Pago online opcional de una hora que ya está agendada (pedido del dueño,
 // 19-dic-2026). La cita existe antes del pago y sigue en pie si el pago falla.
@@ -50,7 +54,7 @@ export async function ligarPagoACita(db: DbOrTx, citaId: string, ventaId: string
     .update(citas)
     .set({
       clienteId: cita.clienteId ?? ficha?.id ?? null,
-      notas: cita.notas?.replace(" sin pago", "").replace("se cobra en el local", "PAGADA en la web") ?? null,
+      notas: notasDeHoraPagada(cita.notas),
     })
     .where(eq(citas.id, citaId));
   // La ficha que nació en este pago se llama "Cliente Web": se le pone el
@@ -79,7 +83,34 @@ export async function citaDeOrden(buyOrder: string): Promise<{ dia: string; hora
     .where(and(eq(pagosWebpayItems.buyOrder, buyOrder), eq(pagosWebpayItems.tipo, TIPO_PAGO_CITA)))
     .limit(1);
   if (!fila) return null;
-  const pago = fila.pago === "aprobada" && !fila.ventaId ? "iniciada" : fila.pago;
-  if (fila.estadoCita !== "cancelada") return { ...diaYHoraDeCita(fila.fechaHora), pago };
-  return pago === "aprobada" ? { ...diaYHoraDeCita(fila.fechaHora), pago: "hora_cancelada" } : null;
+  const cuando = diaYHoraDeCita(fila.fechaHora);
+  // "aprobada" = Transbank cobró, hayamos podido grabar la venta o no.
+  if (fila.estadoCita === "cancelada") return fila.pago === "aprobada" ? { ...cuando, pago: "hora_cancelada" } : null;
+  return { ...cuando, pago: fila.pago === "aprobada" && !fila.ventaId ? "iniciada" : fila.pago };
+}
+
+/**
+ * Horas de una patente que ya se pagaron en la web, para avisarle al mesón
+ * antes de que las cobre (ver AvisoHoraPagada). Se leen de la base y no del
+ * panel, que carga sus datos al entrar y no ve un pago hecho después. También
+ * salen las canceladas y las que no vino, porque la plata sigue acá.
+ */
+export async function horasPagadasEnWeb(patente: string): Promise<{ id: string; dia: string; hora: string; texto: string; notas: string | null }[]> {
+  const db = getDb();
+  const filas = await db
+    .select({ cita: citas, venta: ventas })
+    .from(citas)
+    .innerJoin(ventas, eq(ventas.citaId, citas.id))
+    .where(and(eq(citas.patente, patente), ne(citas.estado, "retirado")));
+  if (!filas.length) return [];
+  const devoluciones = await db
+    .select()
+    .from(ventas)
+    .where(inArray(ventas.id, filas.map((f) => PREFIJO_VENTA_REEMBOLSO + f.venta.id)));
+  const pagos = pagosWebPorCita([...filas.map((f) => f.venta), ...devoluciones].map(ventaFromRow));
+  const citasDistintas = new Map(filas.map((f) => [f.cita.id, f.cita]));
+  return [...citasDistintas.values()].flatMap((c) => {
+    const aviso = avisoPagoWeb(c.estado as Cita["estado"], pagos.get(c.id));
+    return aviso ? [{ id: c.id, ...diaYHoraDeCita(c.fechaHora), texto: aviso.texto, notas: notasDeHoraPagada(c.notas) }] : [];
+  });
 }
