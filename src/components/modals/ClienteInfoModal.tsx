@@ -62,6 +62,8 @@ import {
 } from "@/lib/helpers";
 import { desgloseVenta, indexarCuponesPorCodigo } from "@/lib/helpers/desgloseVenta";
 import { referidosDePatente } from "@/lib/referidos";
+import { DIAS_VENTANA_NIVEL, estadoNivel, fichasDeLaCuenta } from "@/lib/helpers/niveles";
+import NivelBadge from "@/components/NivelBadge";
 import { TIPO_LIBRO_LABELS, type Cliente, type Cupon, type LibroComentario, type Venta } from "@/types";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -107,6 +109,15 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
       cuponDescuentoDePatente(appData.cupones, c.patente, "web"),
     [appData.cupones, c.patente]
   );
+
+  // Categoría del programa de rewards (ver @/lib/helpers/niveles): por correo,
+  // suma todas las patentes de la cuenta, igual que la app y el mesón.
+  const fichasCuenta = useMemo(() => fichasDeLaCuenta(cliente, appData.clientes), [cliente, appData.clientes]);
+  const nivel = useMemo(() => {
+    const ids = new Set(fichasCuenta.map((f) => f.id));
+    return estadoNivel(appData.ingresos.filter((i) => ids.has(i.clienteId)));
+  }, [appData.ingresos, fichasCuenta]);
+  const patentesCuenta = fichasCuenta.filter((f) => f.patente).length;
 
   // Programa de referidos: su código es la patente (zplash.cl/?ref=PATENTE).
   const referidos = useMemo(() => referidosDePatente(appData.cupones, c.patente), [appData.cupones, c.patente]);
@@ -656,6 +667,24 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                     WooCommerce, de ahí el guion. */}
                 <Dato label="Contrató el plan">{c.fechaContratacion ? fmtDate(c.fechaContratacion) : "-"}</Dato>
                 <Dato label="Válido hasta (incluido)">{cliente.vencimiento ? fmtVencimiento(cliente.vencimiento) : "Sin plan"}</Dato>
+                {/* Las pasadas salen de appData.ingresos, que llega en la oleada
+                    "historial": antes de eso la categoría saldría mal. */}
+                <Dato label="Categoría">
+                  {loadingHistorial ? (
+                    "…"
+                  ) : (
+                    <>
+                      <NivelBadge id={nivel.nivel.id} nombre={nivel.nivel.nombre} chico />
+                      <div className="mt-1 text-[11px] font-normal text-neutral-500">
+                        {nivel.pasadas === 1 ? "1 lavado" : `${nivel.pasadas} lavados`} en {DIAS_VENTANA_NIVEL} días
+                        {patentesCuenta > 1 ? ` entre sus ${patentesCuenta} patentes` : ""}
+                        {nivel.siguiente
+                          ? ` · ${nivel.faltaParaSubir === 1 ? "falta" : "faltan"} ${nivel.faltaParaSubir} para ${nivel.siguiente.nombre}`
+                          : ""}
+                      </div>
+                    </>
+                  )}
+                </Dato>
               </div>
               <div className="mt-4 space-y-3 border-t border-neutral-800/60 pt-4">
                 {/* Ver nonGrato en @/db/schema/clientes: marcado, el mesón no lo deja
