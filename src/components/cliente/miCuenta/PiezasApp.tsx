@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { animate, motion, useReducedMotion } from "motion/react";
 import { Gift, House, ShoppingBag, Ticket, UserRound, type LucideIcon } from "lucide-react";
 import { fmtFecha } from "@/lib/helpers";
+import type { Nivel } from "@/lib/helpers/niveles";
+import { COLOR_NIVEL } from "@/components/NivelBadge";
 
 // Piezas visuales que solo usa Mi Cuenta dentro de la app nativa (ver
 // MiCuentaTab). Estilos en globals.css, bloque "App nativa". El lenguaje
@@ -33,7 +35,7 @@ function Numero({ valor }: { valor: number }) {
   return <>{quieto ? valor : visto}</>;
 }
 
-export function SaludoApp({ nombre }: { nombre: string | null }) {
+export function SaludoApp({ nombre, nivel }: { nombre: string | null; nivel?: Nivel }) {
   const hora = new Date().getHours();
   const saludo = hora < 12 ? "Buenos días" : hora < 20 ? "Buenas tardes" : "Buenas noches";
   const primero = nombre?.trim().split(/\s+/)[0] ?? "";
@@ -42,7 +44,9 @@ export function SaludoApp({ nombre }: { nombre: string | null }) {
   return (
     <header className="app-saludo">
       <h1>{corto ? `${saludo}, ${corto}` : saludo}</h1>
-      <p>Así van tu categoría y tus sellos.</p>
+      {/* El renglón existe desde el principio: la categoría llega después y no
+          tiene que empujar lo de abajo. */}
+      <p style={nivel && ({ "--nivel": COLOR_NIVEL[nivel.id] } as React.CSSProperties)}>{nivel && `Categoría ${nivel.nombre}`}</p>
     </header>
   );
 }

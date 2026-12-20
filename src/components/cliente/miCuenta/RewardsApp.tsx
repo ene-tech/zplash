@@ -1,58 +1,15 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { Award } from "lucide-react";
-import { DIAS_VENTANA_NIVEL, NIVELES, type EstadoNivel } from "@/lib/helpers/niveles";
+import type { EstadoNivel } from "@/lib/helpers/niveles";
 import { SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
-import { COLOR_NIVEL } from "@/components/NivelBadge";
 
-// Rewards en Inicio de la app: categoría del cliente (ver @/lib/helpers/niveles)
-// y tarjeta de 12 sellos (ver @/lib/helpers/fidelidad). Las dos van por
-// cuenta (correo) y suman todas sus patentes, pero son programas distintos: la
-// categoría mira los lavados de los últimos 90 días y la tarjeta los junta sin
-// plazo hasta el regalo (reglas del dueño, 19-dic-2026).
-
-function Categoria({ estado }: { estado: EstadoNivel }) {
-  const { nivel, siguiente, faltaParaSubir: lavados } = estado;
-  const actual = NIVELES.findIndex((n) => n.id === nivel.id);
-  return (
-    <section className="app-nivel" style={{ "--nivel": COLOR_NIVEL[nivel.id] } as React.CSSProperties} aria-label={`Tu categoría: ${nivel.nombre}`}>
-      <div className="app-nivel-cabeza">
-        <span className="app-nivel-medalla" aria-hidden>
-          <Award size={30} strokeWidth={1.8} />
-        </span>
-        <div>
-          <span>Tu categoría</span>
-          <strong>{nivel.nombre}</strong>
-        </div>
-      </div>
-      <ol className="app-nivel-ruta">
-        {NIVELES.map((n, i) => (
-          <li key={n.id} className={i === actual ? "actual" : i < actual ? "pasado" : undefined} aria-current={i === actual ? "step" : undefined}>
-            {/* Cada tramo se llena con lo avanzado hacia la categoría siguiente. */}
-            <span aria-hidden>
-              <i style={{ width: `${i < actual ? 100 : i === actual ? Math.max(6, estado.avance * 100) : 0}%` }} />
-            </span>
-            {n.nombre}
-          </li>
-        ))}
-      </ol>
-      <p>
-        {siguiente ? (
-          <>
-            {lavados === 1 ? "Te falta" : "Te faltan"} <b>{lavados === 1 ? "1 lavado" : `${lavados} lavados`}</b> para ser <b>{siguiente.nombre}</b>.
-          </>
-        ) : (
-          "Estás en la categoría más alta. ¡Gracias por preferirnos!"
-        )}{" "}
-        <small>
-          Llevas {estado.pasadas === 1 ? "1 lavado" : `${estado.pasadas} lavados`} en los últimos {DIAS_VENTANA_NIVEL} días, sumando todas tus
-          patentes.
-        </small>
-      </p>
-    </section>
-  );
-}
+// Rewards en Inicio de la app: la tarjeta de 10 sellos (ver
+// @/lib/helpers/fidelidad). La categoría (ver @/lib/helpers/niveles) va aparte,
+// chica bajo el nombre en SaludoApp (pedido del dueño, 20-dic-2026). Las dos
+// van por cuenta (correo) y suman todas sus patentes, pero son programas
+// distintos: la categoría mira los lavados de los últimos 90 días y la tarjeta
+// los junta sin plazo hasta el regalo.
 
 function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelidad; regaloDisponible: boolean }) {
   const quieto = useReducedMotion();
@@ -89,7 +46,7 @@ function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelida
         {faltan === 0
           ? `¡Completaste tu tarjeta! ${regaloDisponible ? "Tu regalo está en Tickets y Descuentos." : "Tu próximo lavado empieza una nueva."}`
           : sellos === 0
-            ? "Junta 12 lavados y llévate un regalo: un producto Zuper o un lavado gratis."
+            ? `Junta ${SELLOS_POR_TARJETA} lavados y llévate un regalo: un producto Zuper o un lavado gratis.`
             : `Te ${faltan === 1 ? "falta 1 lavado" : `faltan ${faltan} lavados`} para tu regalo: un producto Zuper o un lavado gratis.`}
         {completas > 0 && faltan > 0 && ` Ya completaste ${completas}.`}
       </p>
@@ -104,11 +61,10 @@ export interface Rewards {
   regaloDisponible: boolean;
 }
 
-export function RewardsApp({ nivel, fidelidad, regaloDisponible }: Rewards) {
+export function RewardsApp({ fidelidad, regaloDisponible }: Omit<Rewards, "nivel">) {
   return (
     <div className="app-rewards">
       <h3>Tus rewards</h3>
-      <Categoria estado={nivel} />
       <TarjetaSellos tarjeta={fidelidad} regaloDisponible={regaloDisponible} />
     </div>
   );

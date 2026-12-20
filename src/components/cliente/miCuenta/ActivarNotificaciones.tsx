@@ -12,10 +12,10 @@ const sinCambios = () => () => {};
 // no está ya activo, y desaparece si el navegador no soporta push (Safari
 // viejo, navegadores in-app, etc). Dentro de la app nativa muestra en su
 // lugar ActivarAvisosApp (push por Firebase + descuento al pasar cerca).
-export function ActivarNotificaciones() {
+export function ActivarNotificaciones({ onPermisosApp }: { onPermisosApp?: (completos: boolean) => void }) {
   // En el servidor siempre false; en el cliente, si corre dentro de la app.
   const nativa = useSyncExternalStore(sinCambios, enAppNativa, () => false);
-  return nativa ? <ActivarAvisosApp /> : <ActivarWebPush />;
+  return nativa ? <ActivarAvisosApp onPermisos={onPermisosApp} /> : <ActivarWebPush />;
 }
 
 function ActivarWebPush() {

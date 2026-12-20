@@ -25,6 +25,7 @@ import { PromoModal } from "@/components/cliente/miCuenta/PromoModal";
 import { InvitarAmigo, type ReferidosPatente } from "@/components/cliente/miCuenta/InvitarAmigo";
 import { EliminarCuenta } from "@/components/cliente/miCuenta/EliminarCuenta";
 import { Aparece, BarraPestanas, SaludoApp, type Pestana } from "@/components/cliente/miCuenta/PiezasApp";
+import { FilaEnVivo } from "@/components/cliente/miCuenta/FilaEnVivo";
 import { RewardsApp, type Rewards } from "@/components/cliente/miCuenta/RewardsApp";
 import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
 import { ChasisApp } from "@/components/cliente/miCuenta/ChasisApp";
@@ -111,6 +112,8 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   const [ticketsReactivacion, setTicketsReactivacion] = useState<Record<string, boolean>>({});
   const [lavados, setLavados] = useState<Record<string, LavadosPeriodo>>({});
   const [rewards, setRewards] = useState<Rewards | null>(null);
+  // Ya aceptó los avisos y la ubicación en la app: puede ver la fila en vivo.
+  const [permisosApp, setPermisosApp] = useState(false);
   // undefined = todavía no llega la respuesta de /api/cliente/mi-cuenta. Sin
   // ese tercer estado el aviso de políticas parpadea en cada carga para quien
   // ya aceptó.
@@ -339,7 +342,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
     <>
       <PromoModal />
       {politicasAceptadas === false && <AvisoPoliticas onAceptado={() => setPoliticasAceptadas(true)} />}
-      <ActivarNotificaciones />
+      <ActivarNotificaciones onPermisosApp={setPermisosApp} />
     </>
   );
   const invitar = (resumen: boolean) => (
@@ -355,14 +358,15 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
       <div className="app-tabs-contenido">
         {pestana === "inicio" && (
           <>
-            <SaludoApp nombre={sesion.nombre} />
+            <SaludoApp nombre={sesion.nombre} nivel={rewards?.nivel.nivel} />
             {avisosArriba}
             {sesion.vehiculos.length === 0 && sinVehiculos}
             {rewards && (
               <Aparece>
-                <RewardsApp {...rewards} />
+                <RewardsApp fidelidad={rewards.fidelidad} regaloDisponible={rewards.regaloDisponible} />
               </Aparece>
             )}
+            {permisosApp && <FilaEnVivo />}
           </>
         )}
         {pestana === "comprar" && (
