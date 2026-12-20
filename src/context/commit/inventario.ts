@@ -17,6 +17,13 @@ import {
 import type { CategoriaInsumo, CategoriaProducto, DestinoInventario, Insumo, MovimientoInventario, Producto, Proveedor } from "@/types";
 import { diffPorId, SIN_CAMBIOS, type CommitResult } from "./shared";
 
+// Filas que ya existían y a las que esta edición no les cambió el stock: el
+// servidor no lo escribe (ver upsertProductos en @/lib/dataAccess).
+export function idsSinCambioDeStock<T extends { id: string; stock: number }>(previos: T[], cambiados: T[]): string[] {
+  const antes = new Map(previos.map((x) => [x.id, x.stock]));
+  return cambiados.filter((x) => antes.has(x.id) && antes.get(x.id) === x.stock).map((x) => x.id);
+}
+
 export function commitProveedores(previous: Proveedor[], siguientes: Proveedor[] | undefined): CommitResult {
   if (!siguientes) return SIN_CAMBIOS;
   const { cambiados, eliminados } = diffPorId(previous, siguientes);
@@ -30,7 +37,7 @@ export function commitProductos(previous: Producto[], siguientes: Producto[] | u
   if (!siguientes) return SIN_CAMBIOS;
   const { cambiados, eliminados } = diffPorId(previous, siguientes);
   const ops: Promise<boolean>[] = [];
-  if (cambiados.length) ops.push(upsertProductos(cambiados));
+  if (cambiados.length) ops.push(upsertProductos(cambiados, idsSinCambioDeStock(previous, cambiados)));
   if (eliminados.length) ops.push(deleteProductos(eliminados));
   return { ops, auditoria: [] };
 }
@@ -48,7 +55,7 @@ export function commitInsumos(previous: Insumo[], siguientes: Insumo[] | undefin
   if (!siguientes) return SIN_CAMBIOS;
   const { cambiados, eliminados } = diffPorId(previous, siguientes);
   const ops: Promise<boolean>[] = [];
-  if (cambiados.length) ops.push(upsertInsumos(cambiados));
+  if (cambiados.length) ops.push(upsertInsumos(cambiados, idsSinCambioDeStock(previous, cambiados)));
   if (eliminados.length) ops.push(deleteInsumos(eliminados));
   return { ops, auditoria: [] };
 }

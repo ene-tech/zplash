@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import PriceInput from "@/components/PriceInput";
 import { brutoDeNeto, fmtCLP, generarCodigoProducto, margenProducto, uid } from "@/lib/helpers";
 import type { Producto } from "@/types";
+import { useStockAlDia } from "./useStockAlDia";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ export default function ProductoModal({ data: prod }: { data: Producto | null })
   const skuRef = useRef<HTMLInputElement>(null);
   const detalleRef = useRef<HTMLInputElement>(null);
   const stockRef = useRef<HTMLInputElement>(null);
+  useStockAlDia("productos", prod, stockRef);
   const stockMinRef = useRef<HTMLInputElement>(null);
   const stockMaxRef = useRef<HTMLInputElement>(null);
   const empaqueMinimoRef = useRef<HTMLInputElement>(null);

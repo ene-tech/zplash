@@ -334,13 +334,19 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
 
   useEffect(() => {
     // Comprador de la tienda sin auto: no hay cobro automático que buscar.
-    if (!c.patente) {
-      setSuscripcion(null);
-      return;
-    }
+    // (El modal lleva key por ficha en ModalRoot: `suscripcion` parte en null.)
+    if (!c.patente) return;
+    let obsoleto = false;
     obtenerSuscripcionOneclick(c.patente)
-      .then(setSuscripcion)
-      .catch(() => setSuscripcion(null));
+      .then((s) => {
+        if (!obsoleto) setSuscripcion(s);
+      })
+      .catch(() => {
+        if (!obsoleto) setSuscripcion(null);
+      });
+    return () => {
+      obsoleto = true;
+    };
   }, [c.patente]);
 
   // Lo que este cliente dejó en el libro de reclamos/sugerencias (matchea por

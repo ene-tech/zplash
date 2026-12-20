@@ -24,6 +24,7 @@ import {
   puedoRegistrarIngresosAhora,
 } from "@/lib/serverActions";
 import { diffPorId } from "./commit/shared";
+import { revertirPatch } from "./commit/revertir";
 import {
   commitAlertasMantencion,
   commitBloqueosAgenda,
@@ -223,7 +224,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [storageChecked, setStorageChecked] = useState(false);
   const [cargandoPerfiles, setCargandoPerfiles] = useState(true);
   const [loadingHistorial, setLoadingHistorial] = useState(true);
-  const [guardando, setGuardando] = useState(false);
+  const [guardados, setGuardados] = useState(0);
+  const guardando = guardados > 0;
   // Id del perfil cuyos datos ya están cargados en `data`. Se compara contra
   // el perfil logueado para derivar `loading` en el MISMO render en que el
   // login setea perfilActual: con un booleano puesto desde el efecto, entre
@@ -404,12 +406,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // no está habilitado no registra ingresos, y si se le rechaza recién en
     // insertIngresos la venta y el ticket ya quedaron grabados.
     const hayIngresosNuevos = altas(previous.ingresos, patch.ingresos).length > 0;
-    const [ventaDuplicada, diaCerrado, enTurno] = await Promise.all([
-      ventasNuevas.length ? hayVentaPlanDuplicada(ventasNuevas) : false,
-      // Sin red no se frena acá: insertVentas/insertIngresos lo vuelven a mirar.
-      fechasAltas.length ? hayAltaEnDiaCerrado(fechasAltas).catch(() => false) : false,
-      hayIngresosNuevos ? puedoRegistrarIngresosAhora().catch(() => true) : true,
-    ]);
+    // Deshace solo lo que este commit puso en pantalla (ver revertirPatch).
+    const revertir = () => {
+      const restaurado = revertirPatch(dataRef.current, previous, patch);
+      dataRef.current = restaurado;
+      setData(restaurado);
+    };
+    let ventaDuplicada: boolean, diaCerrado: boolean, enTurno: boolean;
+    try {
+      [ventaDuplicada, diaCerrado, enTurno] = await Promise.all([
+        ventasNuevas.length ? hayVentaPlanDuplicada(ventasNuevas) : false,
+        // Sin red no se frena acá: insertVentas/insertIngresos lo vuelven a mirar.
+        fechasAltas.length ? hayAltaEnDiaCerrado(fechasAltas).catch(() => false) : false,
+        hayIngresosNuevos ? puedoRegistrarIngresosAhora().catch(() => true) : true,
+      ]);
+    } catch (err) {
+      // Sin este catch, un corte de red acá dejaba la venta pintada como
+      // guardada: no se revertía ni se avisaba, y el commit siguiente ya la
+      // daba por existente, así que nunca llegaba a la base.
+      console.error("No se pudo revisar si la venta está duplicada: se aborta el commit completo", err);
+      revertir();
+      setStorageReady(false);
+      volverAlLoginSiVencio();
+      return false;
+    }
     if (ventaDuplicada || diaCerrado || !enTurno) {
       console.error(
         ventaDuplicada
@@ -418,8 +438,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? "Venta o ingreso nuevo en un día con la caja cerrada: se aborta el commit completo"
             : "Ingreso nuevo de un operador que no está en turno: se aborta el commit completo"
       );
-      dataRef.current = previous;
-      setData(previous);
+      revertir();
       return false;
     }
 
@@ -439,8 +458,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // completa sin efecto en vez de a medias.
     if (!clientesOk) {
       console.error("No se pudo guardar el cliente: se aborta el resto del commit para no dejar ventas huérfanas");
-      dataRef.current = previous;
-      setData(previous);
+      revertir();
       setStorageReady(false);
       volverAlLoginSiVencio();
       return false;
@@ -520,8 +538,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       volverAlLoginSiVencio();
       // Revertimos el estado local: si no se guardó en Supabase, la app no debe
       // seguir mostrando el cambio como aplicado (otras sesiones nunca lo verán).
-      dataRef.current = previous;
-      setData(previous);
+      revertir();
     } else if (auditoria.length) {
       // Best-effort: un fallo acá no revierte la escritura de negocio, que
       // ya se confirmó guardada (ver insertAuditoria en @/lib/serverActions).
@@ -545,8 +562,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // llevar su propio estado (ver el comentario de `guardando` arriba).
   const commit = useCallback(
     (patch: Partial<AppData>): Promise<boolean> => {
-      setGuardando(true);
-      return commitInterno(patch).finally(() => setGuardando(false));
+      // Contador y no booleano: con dos guardados a la vez, el primero que
+      // terminaba desbloqueaba los botones con el otro todavía en camino.
+      setGuardados((n) => n + 1);
+      return commitInterno(patch).finally(() => setGuardados((n) => n - 1));
     },
     [commitInterno]
   );

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { categoriasProducto, productos } from "@/db/schema";
 import type { CategoriaProducto, Producto } from "@/types";
@@ -89,10 +89,26 @@ export function productoFromRow(r: ProductoRow): Producto {
   };
 }
 
-export async function upsertProductos(rows: Producto[]): Promise<boolean> {
+/** El stock que dice la base ahora, o null si ya no existe. */
+export async function leerStockProducto(id: string): Promise<number | null> {
+  const [fila] = await getDb().select({ stock: productos.stock }).from(productos).where(eq(productos.id, id)).limit(1);
+  return fila ? fila.stock || 0 : null;
+}
+
+/** `sinTocarStock`: ids de filas que ya existen y cuyo stock la pantalla no
+ * cambió. Se guardan sin esa columna: el valor que trae el navegador es el de
+ * cuando cargó la página, y escribirlo devolvía el stock a ese momento,
+ * borrando lo que el POS había vendido entretanto. */
+export async function upsertProductos(rows: Producto[], sinTocarStock: string[] = []): Promise<boolean> {
   if (!rows.length) return true;
   try {
-    await upsertRows(productos, productos.id, rows.map(productoToRow));
+    const intactas = new Set(sinTocarStock);
+    const completas = rows.filter((r) => !intactas.has(r.id));
+    if (completas.length) await upsertRows(productos, productos.id, completas.map(productoToRow));
+    for (const fila of rows.filter((r) => intactas.has(r.id))) {
+      const { id, stock: _stock, ...resto } = productoToRow(fila);
+      await getDb().update(productos).set(resto).where(eq(productos.id, id));
+    }
     return true;
   } catch (error) {
     console.error("Error guardando productos", error);

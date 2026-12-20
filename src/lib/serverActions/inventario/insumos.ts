@@ -18,9 +18,14 @@ export async function deleteCategoriasInsumo(ids: string[]): Promise<boolean> {
   return dataAccess.deleteCategoriasInsumo(ids);
 }
 
-export async function upsertInsumos(rows: Insumo[]): Promise<boolean> {
+export async function leerStockInsumo(id: string): Promise<number | null> {
+  if (!(await tieneModulo("inventario"))) return null;
+  return dataAccess.leerStockInsumo(id);
+}
+
+export async function upsertInsumos(rows: Insumo[], sinTocarStock: string[] = []): Promise<boolean> {
   if (!(await tieneModulo("inventario"))) return false;
-  return dataAccess.upsertInsumos(rows);
+  return dataAccess.upsertInsumos(rows, sinTocarStock);
 }
 
 export async function deleteInsumos(ids: string[]): Promise<boolean> {

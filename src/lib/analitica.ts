@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import type { PostHog } from "posthog-js";
 import { detenerPixelMeta, iniciarPixelMeta } from "@/lib/metaPixel";
 
 // Analítica de producto (PostHog: embudos, grabaciones de sesión, mapas de
@@ -71,18 +71,33 @@ export function guardarConsentimiento(valor: Consentimiento): void {
   else detenerAnalitica();
 }
 
+// posthog-js pesa más que casi todo el resto del sitio: se baja recién cuando
+// la persona acepta, no en cada página para quien no decidió o rechazó.
+let cargado: PostHog | null = null;
+// Lo último que eligió en esta visita: si rechaza mientras la librería todavía
+// baja, no se llega a inicializar.
+let permitida = false;
+
 /** Inicializa PostHog (y el pixel de Meta, ver @/lib/metaPixel) si hay
  * analítica disponible y todavía no está cargado. */
 export function iniciarAnalitica(): void {
   if (!KEY || !analiticaDisponible()) return;
   iniciarPixelMeta();
+  permitida = true;
+  void cargarPostHog(KEY);
+}
+
+async function cargarPostHog(key: string): Promise<void> {
   try {
+    const { default: posthog } = await import("posthog-js");
+    if (!permitida) return;
+    cargado = posthog;
     if (posthog.__loaded) {
       // Había rechazado después de aceptar en esta misma visita.
       posthog.opt_in_capturing();
       return;
     }
-    posthog.init(KEY, {
+    posthog.init(key, {
       api_host: "https://eu.i.posthog.com",
       defaults: "2026-08-30",
       person_profiles: "identified_only",
@@ -108,8 +123,9 @@ export function iniciarAnalitica(): void {
 /** Rechazó (o cambió de opinión): deja de capturar y de grabar. */
 export function detenerAnalitica(): void {
   detenerPixelMeta();
+  permitida = false;
   try {
-    if (posthog.__loaded) posthog.opt_out_capturing();
+    if (cargado?.__loaded) cargado.opt_out_capturing();
   } catch (error) {
     console.error("No se pudo detener PostHog", error);
   }
