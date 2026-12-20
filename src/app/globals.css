@@ -4005,26 +4005,20 @@ body:has(.aviso-cookies) #app {
   color: var(--gray);
   font-size: 12.5px;
 }
-.app-cupon {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 16px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--green) 35%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--green) 11%, transparent);
+/* Descuento que lleva a Comprar o a Tickets (ui/admit-one-ticket.tsx). */
+.app-ticket-descuento {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
-.app-cupon-valor {
-  color: var(--green);
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-}
-.app-cupon-detalle {
-  font-size: 12.5px;
-  line-height: 1.4;
+/* En Comprar: los números grandes de abajo sobresalen de su recuadro. */
+.app-descuento-compra {
+  margin-bottom: 20px;
 }
 /* Ticket con talón: la línea punteada y las dos muescas lo separan del código. */
 .app-ticket {

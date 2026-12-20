@@ -1,4 +1,5 @@
 import { fmtCaducidad } from "./fechas";
+import { formatoPatente } from "./validadores";
 import { PLANES, PLAN_X3, fmtCLP } from "./precios";
 import type { OfertaPlan } from "./ofertasPlan";
 
@@ -24,11 +25,14 @@ export interface Beneficio {
   /** Upgrade del lavado: lo que cuesta sumar esos lavados. Va con el número
    * grande, igual que en Comprar. */
   suma?: number;
+  /** Es un descuento: va en el ticket de TicketDescuento. `enCompra`: en
+   * qué precios de Comprar ya viene restado (ver ofertaConCupon; los packs no). */
+  descuento?: { para: string; uso: string; enCompra?: string; hasta?: string; talon: string };
   /** Dónde se usa. Sin destino se usa solo en el local. */
   destino?: "comprar" | "tickets";
 }
 
-const valorDescuento = (beneficio: string) => beneficio.replace(/ de descuento$/, "");
+export const valorDescuento = (beneficio: string) => beneficio.replace(/ de descuento$/, "");
 const hasta = (fecha: string) => `álido hasta el ${fmtCaducidad(fecha)} (incluido)`;
 const enFullTunel = "de descuento en el Lavado Full Túnel";
 const enPlanX3 = `de descuento en tu primer mes del ${PLAN_X3}`;
@@ -72,6 +76,19 @@ export function beneficiosDeLaCuenta({
         pie: d.fechaCaducidad ? `${uso}, v${hasta(d.fechaCaducidad)}` : uso,
         patente,
         destino: d.soloPlanX3 || online ? "comprar" : undefined,
+        descuento: {
+          para: d.soloPlanX3 ? `el primer mes del ${PLAN_X3}` : "Lavado Full Túnel",
+          uso,
+          enCompra: d.soloPlanX3
+            ? `Ya restado en el ${PLAN_X3} de abajo`
+            : o?.contratacion
+              ? "Ya restado en los planes y el lavado único"
+              : online
+                ? "Ya restado en el precio de abajo"
+                : undefined,
+          hasta: d.fechaCaducidad,
+          talon: formatoPatente(patente),
+        },
       });
     }
     // Esos precios ya traen restado el descuento de arriba: que no espere otra rebaja.
@@ -116,6 +133,7 @@ export function beneficiosDeLaCuenta({
         pie: `Código ${c.codigo}, v${hasta(c.fechaCaducidad)}`,
         patente: c.patente ?? undefined,
         destino: "tickets",
+        descuento: { para: "Lavado Full Túnel", uso: "Di el código al pagar en el local", hasta: c.fechaCaducidad, talon: c.codigo },
       });
   const lavados = disponibles.filter((c) => c.tipo === "vale").length;
   if (lavados)

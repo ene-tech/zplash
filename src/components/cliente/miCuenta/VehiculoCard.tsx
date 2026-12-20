@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MoreVertical } from "lucide-react";
-import { PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLANES, PLAN_X3, fmtCaducidad, fmtCLP, fmtFecha, fmtVencimiento, ilimitadoVencido, pasesIncluidos } from "@/lib/helpers";
+import { PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLANES, PLAN_X3, fmtCaducidad, fmtCLP, fmtFecha, fmtVencimiento, formatoPatente, ilimitadoVencido, pasesIncluidos } from "@/lib/helpers";
 import type { OfertaPlan } from "@/lib/helpers";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,8 @@ import { redirigirAInscripcionOneclick } from "@/lib/webpayClient";
 import { LavadosApp } from "@/components/cliente/miCuenta/PiezasApp";
 import { OpcionCompra } from "@/components/cliente/miCuenta/OpcionCompra";
 import Patente from "@/components/cliente/Patente";
+import { TicketDescuento } from "@/components/cliente/miCuenta/TicketDescuento";
+import { valorDescuento } from "@/lib/helpers/beneficiosCuenta";
 
 type Accion = "cambio" | "quitar" | "eliminar-plan" | null;
 
@@ -267,20 +269,18 @@ export function VehiculoCard({
           ej. el que manda la regla "cerca del local" por push— y no como nota
           de precio, porque la tarjeta ya no tiene los precios debajo. */}
       {descuento && vista === "estado" && (
-        <div className="app-cupon">
-          <div className="app-cupon-valor">{descuento.beneficio.replace(/ de descuento$/, "")}</div>
-          <div className="app-cupon-detalle">
-            {descuento.soloPlanX3 ? `de descuento en tu primer mes del ${PLAN_X3}` : "de descuento en el Lavado Full Túnel"}
-            {descuento.fechaCaducidad && <>, válido hasta el {fmtCaducidad(descuento.fechaCaducidad)} (incluido)</>}.{" "}
-            {descuento.soloPlanX3
-              ? "Se aplica al contratarlo en Comprar."
-              : descuento.soloWeb
-                ? "Se aplica solo al comprar en Comprar."
-                : "Solo di tu patente en el mesón, o úsalo al comprar en Comprar."}
-          </div>
+        <div style={{ marginTop: 16 }}>
+          <TicketDescuento
+            valor={valorDescuento(descuento.beneficio)}
+            para={descuento.soloPlanX3 ? `el primer mes del ${PLAN_X3}` : "Lavado Full Túnel"}
+            uso={descuento.soloPlanX3 || descuento.soloWeb ? "Se aplica al comprar en Comprar" : "Di tu patente en el mesón o compra acá"}
+            hasta={descuento.fechaCaducidad}
+            talon={formatoPatente(v.patente)}
+          />
         </div>
       )}
-      {descuento && vista !== "estado" && (
+      {/* En Comprar de la app va como ticket, bajo las patentes (MiCuentaTab). */}
+      {descuento && vista === "completa" && (
         <div style={{ color: "var(--green)", fontSize: 12.5, marginTop: 6 }}>
           Cupón {descuento.codigo} ({descuento.beneficio}) — ya aplicado en {descuento.soloPlanX3 ? `el primer mes del ${PLAN_X3}` : "los precios de abajo"}.
         </div>

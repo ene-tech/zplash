@@ -7,6 +7,7 @@ import type { Beneficio } from "@/lib/helpers/beneficiosCuenta";
 import { fmtCLP } from "@/lib/helpers";
 import { OpcionCompra } from "./OpcionCompra";
 import { Aparece } from "./PiezasApp";
+import { TicketDescuento } from "./TicketDescuento";
 
 const A_LA_VISTA = 3;
 
@@ -35,7 +36,15 @@ export function BeneficiosApp({ beneficios, variosAutos, onIr }: { beneficios: B
             );
             return (
               <li key={b.clave}>
-                {b.suma ? (
+                {b.descuento ? (
+                  b.destino ? (
+                    <button type="button" className="app-ticket-descuento" onClick={() => onIr(b)}>
+                      <TicketDescuento valor={b.valor} {...b.descuento} />
+                    </button>
+                  ) : (
+                    <TicketDescuento valor={b.valor} {...b.descuento} />
+                  )
+                ) : b.suma ? (
                   <OpcionCompra
                     plan
                     numero={b.valor}

@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { fmtCaducidad } from "@/lib/helpers";
+import { valorDescuento } from "@/lib/helpers/beneficiosCuenta";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
 import { AgregarCupon } from "./AgregarCupon";
 import { PacksTicketsGestion } from "./PacksTicketsGestion";
+import { TicketDescuento } from "./TicketDescuento";
 
 // Lo que devuelve GET /api/cliente/mi-cuenta en `cupones` (ver
 // cuponesDeLaCuenta ahí): ya viene con el estado y el beneficio resueltos, así
@@ -131,7 +133,21 @@ export function TicketsYCuponesSection({
         </div>
         {sueltos.length > 0 && enTarjetas ? (
           <div style={{ display: "grid", gap: 10 }}>
-            {sueltos.map((c) => (
+            {sueltos.map((c) =>
+              c.tipo === "descuento" && c.estado === "Disponible" ? (
+                <article key={c.codigo}>
+                  <TicketDescuento
+                    valor={valorDescuento(c.beneficio)}
+                    // Los que no son del lavado (tienda, plan) o tienen condiciones dicen de dónde vienen.
+                    para={c.anunciable ? "Lavado Full Túnel" : undefined}
+                    origen={c.nombreLote}
+                    uso={c.patente ? `Para la patente ${c.patente}` : c.abierto ? "Cualquier patente, con el código" : "Con el código"}
+                    hasta={c.fechaCaducidad}
+                    talon={c.codigo}
+                  />
+                  {c.compartible && <div style={{ marginTop: 8 }}>{acciones(c)}</div>}
+                </article>
+              ) : (
               <article key={c.codigo} className={c.estado === "Disponible" ? "app-ticket" : "app-ticket apagado"}>
                 <div className="app-ticket-cuerpo">
                   <strong>{c.beneficio}</strong>
@@ -152,7 +168,8 @@ export function TicketsYCuponesSection({
                   {acciones(c)}
                 </div>
               </article>
-            ))}
+              )
+            )}
           </div>
         ) : sueltos.length > 0 ? (
           <div className="table-scroll">

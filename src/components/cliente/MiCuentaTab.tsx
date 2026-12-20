@@ -31,6 +31,7 @@ import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsA
 import { CitasApp } from "@/components/cliente/miCuenta/CitasApp";
 import { BeneficiosApp } from "@/components/cliente/miCuenta/BeneficiosApp";
 import { beneficiosDeLaCuenta } from "@/lib/helpers/beneficiosCuenta";
+import { TicketDescuento } from "@/components/cliente/miCuenta/TicketDescuento";
 import { ChasisApp } from "@/components/cliente/miCuenta/ChasisApp";
 import { ComprarAbierto } from "@/components/cliente/miCuenta/ComprarAbierto";
 import Patente from "@/components/cliente/Patente";
@@ -362,6 +363,8 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   if (nativa) {
     // Sin vehículos solo queda "Abierto".
     const vCompra = patenteComprar === ABIERTO ? undefined : (sesion.vehiculos.find((v) => v.patente === patenteComprar) ?? sesion.vehiculos[0]);
+    const beneficios = beneficiosDeLaCuenta({ patentes: sesion.vehiculos.map((v) => v.patente), descuentos, ofertas, ticketsReactivacion, cupones });
+    const descuentoCompra = vCompra && beneficios.find((b) => b.descuento && b.patente === vCompra.patente);
     return (
       <div className="app-tabs-contenido">
         {pestana === "inicio" && (
@@ -376,7 +379,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             {sesion.vehiculos.length === 0 && sinVehiculos}
             <CitasApp citas={detailing} onCambio={cargarMiCuenta} />
             <BeneficiosApp
-              beneficios={beneficiosDeLaCuenta({ patentes: sesion.vehiculos.map((v) => v.patente), descuentos, ofertas, ticketsReactivacion, cupones })}
+              beneficios={beneficios}
               variosAutos={sesion.vehiculos.length > 1}
               onIr={(b) => (b.destino === "comprar" && b.patente ? irAComprar(b.patente) : cambiarPestana("tickets"))}
             />
@@ -402,6 +405,15 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
                 }}
               />
             </div>
+            {descuentoCompra?.descuento && (
+              <div className="app-descuento-compra">
+                <TicketDescuento
+                  valor={descuentoCompra.valor}
+                  {...descuentoCompra.descuento}
+                  uso={descuentoCompra.descuento.enCompra ?? descuentoCompra.descuento.uso}
+                />
+              </div>
+            )}
             {vCompra ? vehiculoCard(vCompra, "ofertas") : <ComprarAbierto />}
             <ChasisApp patente={vCompra?.patente} />
           </>
