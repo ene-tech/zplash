@@ -418,6 +418,11 @@ export function useIngresoActions(
     return `Este lavado ya tiene su upgrade: se compró ${donde} (${fmtFecha(v.fecha)}, ${fmtHora(v.fecha)}). No lo cobres de nuevo: recarga la página para ver sus tickets y, si no le aparecen, avisa a Administración.${propia ? " Si el cliente alcanzó a pagar dos veces, devuélvele una." : ""}`;
   };
 
+  // Ni se guardó ni se pudo preguntar: sin señal, o el cliente tiene un pago
+  // web confirmándose en este momento (ver conCandadoUpgrade).
+  const ERROR_UPGRADE_SIN_REVISAR =
+    "No se pudo guardar, y tampoco revisar si el cliente lo compró en la web. No le cobres de nuevo: recarga la página y revisa su ficha antes de reintentar.";
+
   // Upgrade a Promo 4 Lavados (ver UPGRADE_PACK_KEY): cobra el adicional y
   // deja los 3 tickets que le faltan al lavado único que ya pagó. Sin
   // cupón, como los packs.
@@ -447,7 +452,7 @@ export function useIngresoActions(
           const patch = entregarUpgradePack(data, cliente, upgrade.lavado, upgrade.precio, ui.perfilActual?.nombre);
           const ok = await commitConFicha({ ...patch, ventas: [venta, ...data.ventas] }, cliente, pago);
           if (!ok) {
-            setGuardarErr((await revisarUpgrade(cliente, venta.id).catch(() => null)) ?? ERROR_GUARDADO_INGRESO);
+            setGuardarErr((await revisarUpgrade(cliente, venta.id).catch(() => ERROR_UPGRADE_SIN_REVISAR)) ?? ERROR_GUARDADO_INGRESO);
             return;
           }
           clearPlate();
@@ -485,7 +490,7 @@ export function useIngresoActions(
           const patch = entregarUpgradeDescuento(data, cliente, upgrade.precio, ui.perfilActual?.nombre);
           const ok = await commitConFicha({ ...patch, ventas: [venta, ...data.ventas] }, cliente, pago);
           if (!ok) {
-            setGuardarErr((await revisarUpgrade(cliente, venta.id).catch(() => null)) ?? ERROR_GUARDADO_INGRESO);
+            setGuardarErr((await revisarUpgrade(cliente, venta.id).catch(() => ERROR_UPGRADE_SIN_REVISAR)) ?? ERROR_GUARDADO_INGRESO);
             return;
           }
           clearPlate();

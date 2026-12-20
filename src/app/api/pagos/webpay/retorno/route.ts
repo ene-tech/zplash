@@ -94,12 +94,12 @@ async function procesarRetorno(
     if ("confirmado" in r) return r.confirmado;
     // El mismo retorno llegó dos veces y el otro ya la resolvió: se responde con
     // lo guardado (la rama de arriba, que ya no la ve "iniciada").
-    if (r.sinConfirmar === "ya_resuelta") return procesarRetorno(origin, tokenWs, tbkToken, tbkOrdenCompra);
+    if (r.sinConfirmar === "ya_resuelta") return await procesarRetorno(origin, tokenWs, tbkToken, tbkOrdenCompra);
     return redirectResultado(origin, r.sinConfirmar === "repetido" ? "upgrade_repetido" : "en_revision", previo.buyOrder, true);
   } catch (error) {
-    // No se alcanzó a confirmar: la orden sigue "iniciada" y la resuelve la
-    // conciliación, así que no se le puede decir ni que pagó ni que no.
-    console.error("No se pudo revisar el upgrade antes de confirmar", previo.buyOrder, error);
+    // Acá no se sabe cómo quedó la orden (si sigue "iniciada" la resuelve la
+    // conciliación), así que no se le puede decir ni que pagó ni que no.
+    console.error("No se pudo resolver el retorno de un upgrade", previo.buyOrder, error);
     return redirectResultado(origin, "en_revision", previo.buyOrder, true);
   }
 }
