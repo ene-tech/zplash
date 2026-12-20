@@ -4,3 +4,4 @@ export * from "./reglas";
 export * from "./disparos";
 export * from "./gasto";
 export * from "./opiniones";
+export * from "./derivaciones";

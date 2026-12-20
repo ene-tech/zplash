@@ -285,22 +285,23 @@ export async function recibioPlantillaReciente(conversacionId: string, horas = 4
   return !!ultimo;
 }
 
+/** Mensaje escrito a mano por alguien del equipo (el criterio de arriba). */
+export function escritoPorPersona() {
+  return and(
+    eq(mensajesWhatsapp.direccion, "saliente"),
+    eq(mensajesWhatsapp.tipo, "texto"),
+    isNotNull(mensajesWhatsapp.enviadoPor),
+    // El agente con IA firma sus respuestas pero no es una persona.
+    ne(mensajesWhatsapp.enviadoPor, ENVIADO_POR_AGENTE)
+  );
+}
+
 export async function humanoAtendiendo(conversacionId: string, horas = 12): Promise<boolean> {
   const desde = new Date(Date.now() - horas * 60 * 60 * 1000).toISOString();
   const [ultimo] = await getDb()
     .select({ id: mensajesWhatsapp.id })
     .from(mensajesWhatsapp)
-    .where(
-      and(
-        eq(mensajesWhatsapp.conversacionId, conversacionId),
-        eq(mensajesWhatsapp.direccion, "saliente"),
-        eq(mensajesWhatsapp.tipo, "texto"),
-        isNotNull(mensajesWhatsapp.enviadoPor),
-        // El agente con IA firma sus respuestas pero no es una persona.
-        ne(mensajesWhatsapp.enviadoPor, ENVIADO_POR_AGENTE),
-        gt(mensajesWhatsapp.creadoEn, desde)
-      )
-    )
+    .where(and(eq(mensajesWhatsapp.conversacionId, conversacionId), escritoPorPersona(), gt(mensajesWhatsapp.creadoEn, desde)))
     .limit(1);
   return !!ultimo;
 }
