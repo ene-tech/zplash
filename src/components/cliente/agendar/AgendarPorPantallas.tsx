@@ -228,7 +228,7 @@ export default function AgendarPorPantallas({
                 <Montos total={total} />
               </dl>
               <button type="button" className={`btn ${css.avanzar}`} onClick={() => irA(3)}>
-                Agendar hora gratis
+                Agendar Hora
               </button>
               <p className={css.nota}>No pagas nada ahora: pagas en el local, con boleta o factura.</p>
             </>

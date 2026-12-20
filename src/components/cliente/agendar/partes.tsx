@@ -226,7 +226,7 @@ function FormularioDatos({ a }: { a: AgendaServicio }) {
         </div>
       )}
       <button type="button" className="btn" style={{ marginTop: 16, width: "100%" }} onClick={() => a.reservar()} disabled={enviando || a.cargando}>
-        {comprobante ? (enviando ? "Confirmando..." : "Confirmar hora") : enviando ? (a.sinCodigo ? "Agendando..." : "Enviando código...") : "Agendar hora gratis"}
+        {comprobante ? (enviando ? "Confirmando..." : "Confirmar hora") : enviando ? (a.sinCodigo ? "Agendando..." : "Enviando código...") : "Agendar Hora"}
       </button>
       <p style={{ color: "var(--gray)", fontSize: 12.5, marginTop: 10 }}>
         No pagas nada ahora: pagas {fmtCLP(agenda.precio)} en el local, con boleta o factura.

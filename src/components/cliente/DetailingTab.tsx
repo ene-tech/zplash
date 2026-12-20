@@ -80,7 +80,7 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
                   className="btn"
                   style={{ display: "block", maxWidth: 420, margin: "0 auto 20px", textAlign: "center", textDecoration: "none", fontSize: 16 }}
                 >
-                  Agendar hora gratis
+                  Agendar Hora
                 </Link>
               ))}
               {planos.length > 0 && (
