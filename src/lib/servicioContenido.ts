@@ -55,8 +55,8 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
     // completo (pedido del dueño, 19-dic-2026). El entorno lo completó Gemini y
     // el chasis lleva Ducha Grafitada: por eso el pie dice "referencial".
     fondo: {
-      alto: "/servicios/chasis-completo-alto.jpg",
-      ancho: "/servicios/chasis-completo-ancho.jpg",
+      alto: "/servicios/chasis-completo-alto-v2.jpg",
+      ancho: "/servicios/chasis-completo-ancho-v2.jpg",
       pie: "Foto: chasis con Ducha Grafitada, imagen referencial.",
     },
     puntos: ["Limpieza de grasas y aceites", "Limpieza de residuos férricos y óxidos"],
@@ -75,14 +75,14 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
   },
   "transformador-oxido-wurth": {
     eyebrow: "Cuidado del chasis",
-    imagen: "/servicios/transformador-oxido-wurth.jpg",
+    imagen: "/servicios/transformador-oxido-wurth-v2.jpg",
     puntos: ["Convierte el óxido superficial en una capa protectora", "Protege contra la corrosión", "Deja el chasis pintado"],
     descripcion:
       "Para vehículos con principios de óxido. Se agrega a un Lavado de Chasis: pintamos el chasis con un anticorrosivo de triple acción, que convierte el óxido superficial en una capa protectora.",
   },
   "antigravilla-bajos": {
     eyebrow: "Cuidado del chasis",
-    imagen: "/servicios/antigravilla-bajos.jpg",
+    imagen: "/servicios/antigravilla-bajos-v2.jpg",
     descripcion:
       "Se agrega a un Lavado de Chasis: aplicación de antigravilla y protector de bajos, que protege el chasis de los golpes de piedras y de la corrosión.",
   },

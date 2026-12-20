@@ -1,5 +1,5 @@
 /* Banner del chasis en la portada: la foto partida en diagonal (antes/después)
-   y encima el recuadro con lo que hace cada servicio. */
+   y encima un recuadro por servicio: qué hace y cuánto cuesta. */
 .banner {
   position: relative;
   isolation: isolate;
@@ -43,13 +43,17 @@
 
 /* Medio transparente para que se siga viendo el chasis (pedido del dueño,
    20-dic-2026); el desenfoque leve es lo que deja leer la letra encima. */
-.recuadro {
-  display: grid;
-  gap: 16px;
-  padding: 16px;
+.servicio {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
   border-radius: 14px;
   background: rgb(12 12 12 / 0.6);
   backdrop-filter: blur(3px);
+}
+.recuadros {
+  display: grid;
+  gap: 8px;
 }
 .servicio h3 {
   margin: 0 0 6px;
@@ -67,6 +71,15 @@
 }
 .servicio li::marker {
   color: #ffc72c;
+}
+/* Abajo a la derecha, a la misma altura en los tres recuadros. */
+.precio {
+  margin: auto 0 0;
+  padding-top: 8px;
+  text-align: right;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 @media (min-width: 768px) {
@@ -90,9 +103,14 @@
   .despues {
     right: 16px;
   }
-  .recuadro {
+  .recuadros {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 24px;
-    padding: 18px 22px;
+    gap: 12px;
+  }
+  .servicio {
+    padding: 16px 18px;
+  }
+  .precio {
+    font-size: 20px;
   }
 }
