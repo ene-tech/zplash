@@ -28,10 +28,10 @@ beforeEach(() => {
 describe("commitCitas", () => {
   // Un panel abierto desde antes de que la hora se cobrara en otro equipo no
   // puede devolverle los servicios, la ficha ni las notas que tenía entonces.
-  it("al cambiar el estado manda solo el estado", async () => {
+  it("al cambiar el estado no se guarda la cita entera", async () => {
     const recibida: Cita = { ...CITA, estado: "recibido" };
     expect((await commitCitas([CITA, OTRA], [recibida, OTRA], "Pedro")).ok).toBe(true);
-    expect(cambiarEstadoCitas).toHaveBeenCalledWith([{ id: "agw-1", estado: "recibido" }]);
+    expect(cambiarEstadoCitas).toHaveBeenCalledWith([recibida]);
     expect(upsertCitas).not.toHaveBeenCalled();
   });
 

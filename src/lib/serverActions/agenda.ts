@@ -53,15 +53,18 @@ export async function upsertCitas(rows: Cita[]): Promise<boolean> {
   return dataAccess.upsertCitas(filas);
 }
 
-/** Cambia solo el estado, con los mismos resguardos que upsertCitas. */
-export async function cambiarEstadoCitas(cambios: Pick<Cita, "id" | "estado">[]): Promise<boolean> {
+/** Cambia solo el estado, con los mismos resguardos que upsertCitas. La cita que
+ * todavía no está en la base va entera: el mesón registra el servicio y marca
+ * "Recibido" al tiro, con el alta todavía en camino. */
+export async function cambiarEstadoCitas(rows: Cita[]): Promise<boolean> {
   if (!(await tieneSesionValida())) return false;
-  const estadosActuales = await dataAccess.getEstadosCitas(cambios.map((c) => c.id));
-  const validos = cambios.filter(({ id, estado }) => {
-    const actual = estadosActuales.get(id);
-    return actual && !esEstadoFinal(actual) && !esRetrocesoInvalido(actual, estado);
+  const estadosActuales = await dataAccess.getEstadosCitas(rows.map((r) => r.id));
+  const validas = rows.filter((r) => {
+    const actual = estadosActuales.get(r.id);
+    return actual && !esEstadoFinal(actual) && !esRetrocesoInvalido(actual, r.estado);
   });
-  return dataAccess.cambiarEstadoCitas(validos);
+  const porCrear = rows.filter((r) => !estadosActuales.has(r.id));
+  return (await dataAccess.upsertCitas(porCrear)) && dataAccess.cambiarEstadoCitas(validas);
 }
 
 /** Horas que esta patente agendó en la web, pagadas y por cobrar. Sin sesión

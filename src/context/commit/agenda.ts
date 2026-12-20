@@ -46,15 +46,16 @@ export async function commitCitas(
   if (!siguientes) return { ok: true, auditoria: [] };
   try {
     const { cambiados, eliminados } = diffPorId(previous, siguientes);
-    // Un cambio de estado va solo: la copia del panel puede ser de antes de que
-    // la hora se pagara en la web o se cobrara en otro equipo, y guardarla
-    // entera le devolvería los servicios, la ficha y las notas de entonces.
+    // Un cambio de estado guarda solo el estado: la copia del panel puede ser de
+    // antes de que la hora se pagara en la web o se cobrara en otro equipo, y
+    // guardarla entera le devolvería los servicios, la ficha y las notas de
+    // entonces.
     const prevById = new Map(previous.map((c) => [c.id, c]));
     const deEstado = cambiados.filter((c) => soloCambioElEstado(prevById.get(c.id), c));
     const enteras = cambiados.filter((c) => !deEstado.includes(c));
     const resultados = await Promise.all([
       enteras.length ? upsertCitas(enteras) : true,
-      deEstado.length ? cambiarEstadoCitas(deEstado.map(({ id, estado }) => ({ id, estado }))) : true,
+      deEstado.length ? cambiarEstadoCitas(deEstado) : true,
       eliminados.length ? deleteCitas(eliminados) : true,
     ]);
     return { ok: resultados.every(Boolean), auditoria: auditEntries("citas", previous, cambiados, eliminados, usuario) };

@@ -113,10 +113,11 @@ const DIAS_EN_EL_LOCAL = 7;
  * Horas que una patente agendó en la web, para el formulario donde el mesón
  * cobra los servicios (ver AvisoHorasWeb). Se leen de la base y no del panel,
  * que carga sus datos al entrar y no ve lo que se agendó o pagó después.
- * - `pagadas`: para que no las cobre de nuevo. También salen las canceladas y
- *   las que no vino, porque la plata sigue acá.
- * - `porCobrar`: las que se agendaron sin pagar, para cobrarlas sobre la misma
- *   cita. De una que nadie recibió, solo si es de hoy en adelante.
+ * - `pagadas`: para que no las cobre de nuevo. Las pagadas en la web salen
+ *   también canceladas o sin asistir, porque la plata sigue acá. Las que cobró
+ *   el mesón (quizás en otro equipo), solo mientras siguen en curso.
+ * - `porCobrar`: las que se agendaron sin pagar y siguen en curso, para
+ *   cobrarlas sobre la misma cita.
  */
 export async function horasWebDePatente(patente: string): Promise<{ pagadas: { cita: Cita; texto: string }[]; porCobrar: Cita[] }> {
   const db = getDb();
@@ -137,17 +138,18 @@ export async function horasWebDePatente(patente: string): Promise<{ pagadas: { c
   const horas = filas.map((c) => citaFromRow(c, servicios.filter((s) => s.citaId === c.id).map((s) => s.servicioId)));
   const cobradas = ventasPorCita(await ventasDeCitas(ids));
 
+  /** Agendada en la web, y por venir o con el auto en el local. */
+  const enCurso = (c: Cita) =>
+    c.id.startsWith(PREFIJO_CITA_SIN_PAGO) && !esEstadoFinal(c.estado) && (c.estado !== "agendado" || diaDe(c) >= hoy);
+  const textoDelMeson = (suyas: Venta[]) =>
+    suyas.some((v) => v.estadoPago === "abono50") ? "Con abono en el local, falta el saldo" : "Ya se cobró en el local";
+
   return {
     pagadas: horas.flatMap((cita) => {
-      const aviso = avisoPagoWeb(cita.estado, cobradas.get(cita.id));
-      return aviso ? [{ cita, texto: aviso.texto }] : [];
+      const suyas = cobradas.get(cita.id);
+      const texto = avisoPagoWeb(cita.estado, suyas)?.texto ?? (suyas && enCurso(cita) ? textoDelMeson(suyas) : null);
+      return texto ? [{ cita, texto }] : [];
     }),
-    porCobrar: horas.filter(
-      (c) =>
-        c.id.startsWith(PREFIJO_CITA_SIN_PAGO) &&
-        !esEstadoFinal(c.estado) &&
-        !cobradas.has(c.id) &&
-        (c.estado !== "agendado" || diaDe(c) >= hoy)
-    ),
+    porCobrar: horas.filter((c) => enCurso(c) && !cobradas.has(c.id)),
   };
 }

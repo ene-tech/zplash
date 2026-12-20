@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { useApp } from "@/context/AppContext";
 import {
   PATENTE_FORMATO_MSG,
@@ -29,7 +29,10 @@ import {
 import { useHorasWeb } from "./useHorasWeb";
 import { useServicioSeleccion } from "./useServicioSeleccion";
 
-const ERROR_GUARDADO = "No se pudo guardar el servicio (sin conexión con el almacenamiento). Verifica tu conexión e inténtalo de nuevo.";
+// Recargar, porque si alcanzó a crear la ficha de un cliente nuevo este panel no
+// la conoce, y al reintentar choca con ella.
+const ERROR_GUARDADO =
+  "No se pudo guardar el servicio (sin conexión con el almacenamiento). Verifica tu conexión e inténtalo de nuevo. Si vuelve a fallar, recarga la página.";
 const CAMBIO_EN_LA_WEB = "Cambió lo que esta patente agendó o pagó en la web. Revisa el aviso de arriba y vuelve a registrar.";
 export const CATEGORIA_ADICIONALES = "Servicios Adicionales";
 export const AJUSTES = [5000, 10000] as const;
@@ -162,11 +165,33 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
     telefonoRef.current.value = fmtTelefono(raw);
   };
 
+  // La Entrega vuelve a calcularse sola: la editada a mano era para otra hora.
+  const ponerInicio = (fecha: string, hora: string) => {
+    setFechaCita(fecha);
+    setHoraCita(hora);
+    setFechaEntregaManual("");
+    setHoraEntregaManual("");
+    setEntregaEditadaManualmente(false);
+  };
+
+  // Datos del cliente que puso la reserva y no el operador. Al soltarla se
+  // sacan: pudo agendarla otra persona con la patente mal escrita.
+  const prestados = useRef<{ campo: HTMLInputElement; antes: string; puesto: string }[]>([]);
+  const prestar = (campo: HTMLInputElement | null, puesto: string) => {
+    if (!campo) return;
+    prestados.current.push({ campo, antes: campo.value, puesto });
+    campo.value = puesto;
+  };
+  const devolverPrestados = () => {
+    for (const { campo, antes, puesto } of prestados.current) if (campo.value === puesto) campo.value = antes;
+    prestados.current = [];
+  };
+
   const soltarHoraWeb = () => {
     web.setElegidaId(null);
+    devolverPrestados();
     seleccion.resetSeleccion();
-    setFechaCita(todayYMD());
-    setHoraCita("");
+    ponerInicio(todayYMD(), "");
   };
 
   const resetFormulario = () => {
@@ -175,9 +200,6 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
     setEstadoPago(null);
     setMontoAbonoTexto("");
     setMetodoPago(null);
-    setFechaEntregaManual("");
-    setHoraEntregaManual("");
-    setEntregaEditadaManualmente(false);
   };
 
   const buscarPatente = () => {
@@ -206,15 +228,15 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
   // si faltan: manda lo de la ficha y lo que ya escribió el operador.
   const cobrarHoraWeb = (cita: Cita) => {
     web.setElegidaId(cita.id);
+    devolverPrestados();
     const { auto, tamano: tamanoAgendado } = autoYTamanoDeNota(cita.notas);
     seleccion.cargarReserva(cita.servicioIds, tamanoAgendado);
     const inicio = new Date(cita.fechaHora);
-    setFechaCita(ymd(inicio));
-    setHoraCita(inicio.toTimeString().slice(0, 5));
-    if (nombreRef.current && !nombreRef.current.value.trim()) nombreRef.current.value = cita.nombre;
-    if (vehiculoRef.current && !vehiculoRef.current.value.trim()) vehiculoRef.current.value = auto;
-    if (telefonoRef.current && cita.telefono && !isValidTelefono(telefonoRef.current.value)) {
-      telefonoRef.current.value = fmtTelefono(cita.telefono);
+    ponerInicio(ymd(inicio), inicio.toTimeString().slice(0, 5));
+    if (!nombreRef.current?.value.trim()) prestar(nombreRef.current, cita.nombre);
+    if (!vehiculoRef.current?.value.trim()) prestar(vehiculoRef.current, auto);
+    if (cita.telefono && !isValidTelefono(telefonoRef.current?.value ?? "")) {
+      prestar(telefonoRef.current, fmtTelefono(cita.telefono));
     }
     setErr("");
   };
@@ -315,6 +337,9 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
     );
     if (!ok) {
       setErr(ERROR_GUARDADO);
+      // La hora se guarda antes que la venta: si se cortó entremedio, que el
+      // operador la vea como quedó.
+      web.consultar(patenteBuscada);
       return;
     }
     if (patenteRef.current) patenteRef.current.value = "";
