@@ -28,6 +28,7 @@ import { Aparece, BarraPestanas, SaludoApp, type Pestana } from "@/components/cl
 import { FilaEnVivo } from "@/components/cliente/miCuenta/FilaEnVivo";
 import { RewardsApp, type Rewards } from "@/components/cliente/miCuenta/RewardsApp";
 import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
+import { CitasApp } from "@/components/cliente/miCuenta/CitasApp";
 import { BeneficiosApp } from "@/components/cliente/miCuenta/BeneficiosApp";
 import { beneficiosDeLaCuenta } from "@/lib/helpers/beneficiosCuenta";
 import { ChasisApp } from "@/components/cliente/miCuenta/ChasisApp";
@@ -368,6 +369,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             <SaludoApp nombre={sesion.nombre} categoria={rewards?.nivel} />
             {avisosArriba}
             {sesion.vehiculos.length === 0 && sinVehiculos}
+            <CitasApp citas={detailing} />
             <BeneficiosApp
               beneficios={beneficiosDeLaCuenta({ patentes: sesion.vehiculos.map((v) => v.patente), descuentos, ofertas, ticketsReactivacion, cupones })}
               variosAutos={sesion.vehiculos.length > 1}

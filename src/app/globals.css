@@ -4072,6 +4072,15 @@ body:has(.aviso-cookies) #app {
   overflow-wrap: anywhere;
 }
 
+/* Hora agendada en Inicio (miCuenta/CitasApp.tsx), con las filas de abajo. */
+.app-cita > span > b {
+  font-size: 16px;
+  font-weight: 800;
+}
+.app-cita > span > b::first-letter {
+  text-transform: uppercase;
+}
+
 /* Descuentos y promociones en Inicio (miCuenta/BeneficiosApp.tsx). */
 .app-beneficios {
   margin-bottom: 26px;
@@ -4131,6 +4140,9 @@ button.app-beneficio {
 .app-beneficio svg {
   flex-shrink: 0;
   color: var(--gray);
+}
+.app-beneficio.app-cita > svg {
+  color: var(--green);
 }
 
 /* Tarjeta de sellos en Inicio (miCuenta/RewardsApp.tsx). */

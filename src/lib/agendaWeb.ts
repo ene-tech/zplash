@@ -110,6 +110,15 @@ export function isoDesdeSantiago(fecha: string, hora: string): string {
   return new Date(tentativo - desfase).toISOString();
 }
 
+/** Horas agendadas que siguen por venir, la más próxima primero. La de hoy se
+ * queda hasta que termina el día: quien viene atrasado todavía la ve. */
+export function citasPorVenir<T extends { fechaHora: string; estado: string }>(citas: T[], ahora = new Date()): T[] {
+  const hoy = enSantiago(ahora).fecha;
+  return citas
+    .filter((c) => c.estado === "agendado" && enSantiago(c.fechaHora).fecha >= hoy)
+    .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
+}
+
 export function sumarDiasYMD(fecha: string, dias: number): string {
   const [y, m, d] = fecha.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10);

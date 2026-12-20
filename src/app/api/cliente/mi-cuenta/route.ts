@@ -275,7 +275,8 @@ export async function GET() {
     detailing: citasRows.map((c) => ({
       id: c.id,
       patente: c.patente,
-      fechaHora: c.fechaHora,
+      // En ISO: el formato de Postgres no lo lee Safari, y el Inicio de la app se caería.
+      fechaHora: new Date(c.fechaHora).toISOString(),
       estado: c.estado,
       servicios: serviciosPorCita.get(c.id) ?? [],
     })),

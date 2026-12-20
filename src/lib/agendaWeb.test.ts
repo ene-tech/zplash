@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasAgendaWeb, enSantiago, horasLibresDelDia, isoDesdeSantiago, jornadaDelDia, textoDuracion, textoSmsCitaAgendada, textoSmsRecordatorioCita } from "./agendaWeb";
+import { citasPorVenir, diasAgendaWeb, enSantiago, horasLibresDelDia, isoDesdeSantiago, jornadaDelDia, textoDuracion, textoSmsCitaAgendada, textoSmsRecordatorioCita } from "./agendaWeb";
 import { MAX_SEGMENTOS_SMS, normalizarSms, segmentosSms } from "./sms/texto";
 
 // Lunes a viernes 9-19, sábado 9-18 (el horario real de producción).
@@ -30,6 +30,19 @@ describe("hora de Chile", () => {
     const dias = diasAgendaWeb(new Date("2026-12-16T01:30:00Z"));
     expect(dias[0]).toBe("2026-12-15");
     expect(dias).toHaveLength(30);
+  });
+});
+
+describe("citasPorVenir", () => {
+  it("la más próxima primero, con la de hoy aunque ya haya pasado la hora", () => {
+    const hoyTemprano = cita("2026-12-15T10:30:00Z");
+    const manana = cita("2026-12-16T13:00:00Z");
+    const ayer = cita("2026-12-15T01:30:00Z"); // 22:30 del 14 en Chile
+    expect(citasPorVenir([manana, ayer, hoyTemprano], AHORA)).toEqual([hoyTemprano, manana]);
+  });
+  it("solo las que siguen agendadas", () => {
+    const otras = ["cancelada", "no_asistio", "recibido", "retirado", "pendiente_pago"].map((e) => cita("2026-12-16T13:00:00Z", e));
+    expect(citasPorVenir(otras, AHORA)).toEqual([]);
   });
 });
 
