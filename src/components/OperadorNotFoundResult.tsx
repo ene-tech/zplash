@@ -5,6 +5,8 @@ import { useAppData } from "@/context/AppContext";
 import { PLAN_X3, beneficioCupon, fmtCLP } from "@/lib/helpers";
 import { useOperadorNotFoundResult } from "@/components/operador/useOperadorNotFoundResult";
 import { QrPlanConTarjeta } from "@/components/operador/OperadorFoundOfertas";
+import AvisoPlanAMedias from "@/components/operador/AvisoPlanAMedias";
+import { usePlanAMedias } from "@/components/operador/usePlanAMedias";
 
 export default function OperadorNotFoundResult({
   plate,
@@ -38,12 +40,24 @@ export default function OperadorNotFoundResult({
     qCuponRef,
   });
 
+  // Empezó a contratar el plan en la web y nunca llegó a tener ficha.
+  const planAMedias = usePlanAMedias(plate, true);
+  const precioAMedias = planAMedias?.plan === PLAN_X3 ? r.precioPlanX3Web : r.precioPlanWeb;
+
   return (
     <div className="result-card notfound">
       <div className="result-head">
         <h3>Patente no registrada</h3>
         <span className="status-pill bad">{plate.toUpperCase()}</span>
       </div>
+      {planAMedias && precioAMedias > 0 && (
+        <AvisoPlanAMedias
+          aMedias={planAMedias}
+          patente={plate}
+          precio={{ primerCobro: precioAMedias, mensual: precioAMedias }}
+          perfilId={r.perfilId}
+        />
+      )}
       {r.err && <div className="err" style={{ marginBottom: 10 }}>{r.err}</div>}
       <div className="hint" style={{ textAlign: "left", color: "var(--gray)", fontSize: 13 }}>
         Este vehículo no tiene un plan activo. Elige el tipo de lavado:

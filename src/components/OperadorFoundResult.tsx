@@ -14,12 +14,15 @@ import {
   pasesIncluidos,
   plateEstadoCls,
   DIAS_VENTANA_NIVEL,
+  PLAN_X3,
 } from "@/lib/helpers";
 import type { Cliente, Ingreso } from "@/types";
 import { DetailList, DetailRow } from "@/components/DetailList";
 import NivelBadge from "@/components/NivelBadge";
 import { useOperadorFoundResult } from "@/components/operador/useOperadorFoundResult";
-import OperadorFoundOfertas from "@/components/operador/OperadorFoundOfertas";
+import OperadorFoundOfertas, { AvisoPasaAX5 } from "@/components/operador/OperadorFoundOfertas";
+import AvisoPlanAMedias from "@/components/operador/AvisoPlanAMedias";
+import { usePlanAMedias } from "@/components/operador/usePlanAMedias";
 import AvisoContactoCliente from "@/components/operador/AvisoContactoCliente";
 import CambiosContactoCliente from "@/components/CambiosContactoCliente";
 import { useAppData } from "@/context/AppContext";
@@ -42,6 +45,10 @@ export default function OperadorFoundResult({
   const emailRef = useRef<HTMLInputElement>(null);
   const r = useOperadorFoundResult(cliente, clearPlate, { nombreRef, vehiculoRef, telefonoRef, emailRef }, codigoDescuento);
   const { c } = r;
+  // Quiso el plan y quedó a medio camino: solo al que hoy no tiene plan.
+  const aMedias = usePlanAMedias(c.patente, !r.planVigente && !c.nonGrato);
+  const precioAMedias = aMedias?.plan === PLAN_X3 ? r.precioX3 : r.precioQrTarjeta;
+  const planAMedias = precioAMedias && precioAMedias.primerCobro > 0 ? aMedias : null;
   // Nombre, teléfono o correo ya guardados que el operador está corrigiendo
   // (botón "Editar"). Va atado al id para que buscar otra patente no deje
   // abierto el campo en la ficha siguiente.
@@ -121,8 +128,17 @@ export default function OperadorFoundResult({
           </div>
         </div>
       )}
+      {planAMedias && precioAMedias && (
+        <AvisoPlanAMedias
+          aMedias={planAMedias}
+          patente={c.patente}
+          precio={precioAMedias}
+          perfilId={r.perfilId}
+          aviso={planAMedias.plan === PLAN_X3 ? undefined : <AvisoPasaAX5 plan={c.plan} precioAdicional={r.precioAdicional} />}
+        />
+      )}
       <AvisoContactoCliente cliente={c} onActualizado={r.updateResult} />
-      <OperadorFoundOfertas {...r} />
+      <OperadorFoundOfertas {...r} planAMedias={planAMedias} />
       {r.guardarErr && <div className="err" style={{ marginBottom: 10 }}>{r.guardarErr}</div>}
       <div className="result-card found">
         <div className="result-head">
