@@ -334,7 +334,7 @@ export function TarjetaEmpresa({ precios, enApp }: { precios: PreciosPublicos | 
     incluyeTitulo: "Incluye",
     incluye: [
       "Abierto a cualquier patente",
-      "Gestión su uso desde la APP",
+      "Gestiona su uso desde la APP",
       "Recibe informe de uso",
       `Válido ${tickets.vigenciaDias} días desde la compra`,
       `Agrega los que quieras desde ${tickets.cantidadMinima}`,
