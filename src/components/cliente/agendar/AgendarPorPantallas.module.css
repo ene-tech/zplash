@@ -91,11 +91,22 @@
   line-height: 1.5;
 }
 
-/* 15% transparente para que se vea la foto (pedido del dueño, 19-dic-2026). */
+/* 30% transparente para que se vea la foto (pedido del dueño, 19-dic-2026). Con
+   menos fondo, la letra secundaria necesita más contraste que en una tarjeta. */
 .panel {
+  --gray: var(--silver);
   margin-top: 20px;
-  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+  background: color-mix(in srgb, var(--bg-card) 70%, transparent);
   animation: entrar 0.25s ease-out;
+}
+:global(.tema-claro) .panel {
+  --gold: #5a4400;
+  --red: #8f1219;
+}
+/* Lo elegido va con fondo sólido: con la foto detrás, el dorado transparente de
+   siempre se veía más apagado que lo no elegido. */
+.panel :global(.service-btn.selected) {
+  background: color-mix(in srgb, var(--gold-relleno) 40%, var(--bg-card));
 }
 @keyframes entrar {
   from {
@@ -112,6 +123,7 @@
 .pregunta {
   margin: 0 0 14px;
   font-size: 18px;
+  text-wrap: balance;
 }
 .avanzar {
   display: block;
@@ -286,6 +298,9 @@
   margin: 0 0 14px;
   color: var(--gray);
   font-size: 14px;
+}
+.pagar .resumen {
+  margin-bottom: 14px;
 }
 
 .elegido {

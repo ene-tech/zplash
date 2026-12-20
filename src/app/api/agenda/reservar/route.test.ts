@@ -72,7 +72,9 @@ describe("POST /api/agenda/reservar", () => {
       ok: true,
       citaId: "agw-1",
       precio: 29990,
-      tokenPago: JSON.stringify({ citaId: "agw-1", precio: 29990, servicio: "Chasis" }),
+      // 10% menos por pagar online, y es lo que queda firmado para cobrar.
+      precioOnline: 26991,
+      tokenPago: JSON.stringify({ citaId: "agw-1", precio: 26991, servicio: "Chasis" }),
     });
     expect(m.verificar).not.toHaveBeenCalled();
     // Solo la confirmación: no se gasta un SMS de código.

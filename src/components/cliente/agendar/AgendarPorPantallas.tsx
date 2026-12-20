@@ -50,8 +50,8 @@ const PASOS = ["Tu auto", "Servicio", "Hora y datos"];
 /** Foto de fondo: vertical en el celular y ancha en escritorio. */
 function Fondo({ alto, ancho }: { alto: string; ancho: string }) {
   const comun = { alt: "", sizes: "100vw", loading: "eager", fetchPriority: "high" } as const;
-  const { srcSet: anchoSet } = getImageProps({ ...comun, src: ancho, width: 1194, height: 1104 }).props;
-  const { alt, ...altoProps } = getImageProps({ ...comun, src: alto, width: 896, height: 1613 }).props;
+  const { srcSet: anchoSet } = getImageProps({ ...comun, src: ancho, width: 1920, height: 1072 }).props;
+  const { alt, ...altoProps } = getImageProps({ ...comun, src: alto, width: 1080, height: 1935 }).props;
   return (
     <picture className={css.fondo}>
       <source media="(min-width: 768px)" srcSet={anchoSet} sizes="100vw" />
@@ -271,7 +271,7 @@ export default function AgendarPorPantallas({
                 <Montos total={a.reservada.precio} />
               </dl>
               <NotaReservada reservada={a.reservada} />
-              <PagarOnline token={a.reservada.tokenPago} precio={a.reservada.precio} />
+              <PagarOnline reservada={a.reservada} />
               <Link href="/" className={`btn ghost ${css.avanzar}`}>
                 Volver al inicio
               </Link>

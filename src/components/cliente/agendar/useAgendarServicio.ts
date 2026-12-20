@@ -54,7 +54,16 @@ export function useAgendarServicio({
   // comprobante firmado; el segundo envío lleva comprobante + código.
   const [comprobante, setComprobante] = useState<string | null>(null);
   const [codigo, setCodigo] = useState("");
-  const [reservada, setReservada] = useState<{ servicio: string; fecha: string; hora: string; termina: string | null; precio: number; tokenPago: string } | null>(null);
+  const [reservada, setReservada] = useState<{
+    servicio: string;
+    fecha: string;
+    hora: string;
+    termina: string | null;
+    precio: number;
+    /** Lo que cuesta si la deja pagada online (ver PagarOnline). */
+    precioOnline: number;
+    tokenPago: string;
+  } | null>(null);
 
   function llenarDatos(cuenta: SesionCliente | null) {
     // Con más de un auto elige el cliente: adivinar agendaría el equivocado.
@@ -161,7 +170,15 @@ export function useAgendarServicio({
         return;
       }
       trackAgendaMeta(data.citaId);
-      setReservada({ servicio: nombreServicio, fecha, hora: horaValida, termina, precio: data.precio, tokenPago: data.tokenPago });
+      setReservada({
+        servicio: nombreServicio,
+        fecha,
+        hora: horaValida,
+        termina,
+        precio: data.precio,
+        precioOnline: data.precioOnline,
+        tokenPago: data.tokenPago,
+      });
     } catch {
       setErr("Sin conexión. Intenta de nuevo.");
     } finally {

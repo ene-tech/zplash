@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { citas, pagosWebpay, pagosWebpayItems, ventas } from "@/db/schema";
+import { citas, pagosWebpay, pagosWebpayItems } from "@/db/schema";
 import { leerPagoCita } from "@/lib/agendaPagoToken";
 import { guardarAtribucionPendiente } from "@/lib/atribucion/guardar";
 import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
@@ -41,10 +41,33 @@ export async function POST(request: NextRequest) {
     if (!cita || cita.estado === "cancelada") {
       return NextResponse.json({ error: "Esta hora ya no está agendada. Escríbenos por WhatsApp." }, { status: 409 });
     }
-    const [yaPagada] = await db.select({ id: ventas.id }).from(ventas).where(eq(ventas.citaId, pago.citaId)).limit(1);
-    if (yaPagada) return NextResponse.json({ error: "Esta hora ya está pagada." }, { status: 409 });
     if ((await buscarClientePorPatente(cita.patente))?.nonGrato) {
       return NextResponse.json({ error: MENSAJE_PAGO_NON_GRATO }, { status: 403 });
+    }
+    // Intentos anteriores de pagar esta misma hora: si uno ya cobró, o si
+    // Transbank lo cobró y todavía no lo registramos (lo resuelve
+    // /api/pagos/webpay/conciliar), no se abre un segundo cobro.
+    const previos = await db
+      .select({ estado: pagosWebpay.estado, token: pagosWebpay.token })
+      .from(pagosWebpay)
+      .where(
+        and(
+          eq(pagosWebpay.tipo, TIPO_PAGO_CITA),
+          eq(pagosWebpay.servicioId, pago.citaId),
+          inArray(pagosWebpay.estado, ["aprobada", "iniciada"])
+        )
+      );
+    if (previos.some((p) => p.estado === "aprobada")) {
+      return NextResponse.json({ error: "Esta hora ya está pagada." }, { status: 409 });
+    }
+    for (const { token } of previos) {
+      const enTransbank = token ? await webpayTransaction().status(token).catch(() => null) : null;
+      if (enTransbank?.status === "AUTHORIZED") {
+        return NextResponse.json(
+          { error: "Estamos confirmando el pago que ya hiciste, así que no lo repitas. Tu hora sigue agendada." },
+          { status: 409 }
+        );
+      }
     }
 
     // Mismo esquema que webpay/crear, con otro prefijo: cabe en los 26

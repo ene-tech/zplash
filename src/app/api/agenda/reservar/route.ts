@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { CAMPANA_SMS_CITA_AGENDADA, textoSmsCitaAgendada } from "@/lib/agendaWeb";
+import { CAMPANA_SMS_CITA_AGENDADA, precioPagoOnline, textoSmsCitaAgendada } from "@/lib/agendaWeb";
 import { emitirPagoCita } from "@/lib/agendaPagoToken";
 import { CAMPANA_SMS_CODIGO_AGENDA, emitirCodigoAgenda, textoSmsCodigoAgenda, verificarCodigoAgenda } from "@/lib/agendaCodigoSms";
 import { leerSesionCliente } from "@/lib/auth/clienteSession";
@@ -154,12 +154,14 @@ export async function POST(request: NextRequest) {
     }).catch((e) => ({ ok: false, error: String(e) }));
     if (!sms.ok) console.error("No salió el SMS de cita agendada", r.citaId, sms.error);
 
+    // Por si quiere dejarla pagada al tiro (/api/pagos/webpay/crear-cita).
+    const precioOnline = precioPagoOnline(servicio.precio);
     return NextResponse.json({
       ok: true,
       citaId: r.citaId,
       precio: servicio.precio,
-      // Por si quiere dejarla pagada al tiro (/api/pagos/webpay/crear-cita).
-      tokenPago: emitirPagoCita({ citaId: r.citaId, precio: servicio.precio, servicio: servicio.nombre }),
+      precioOnline,
+      tokenPago: emitirPagoCita({ citaId: r.citaId, precio: precioOnline, servicio: servicio.nombre }),
     });
   } catch (error) {
     console.error("Error en /api/agenda/reservar", error);

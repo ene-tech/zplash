@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAppData } from "@/context/AppContext";
-import { diaSemanaDe, lunesDe, minutosDesdeMedianoche } from "@/lib/agenda";
+import { avisoPagoWeb, diaSemanaDe, lunesDe, minutosDesdeMedianoche, pagosWebPorCita } from "@/lib/agenda";
 import { sumarDias, todayYMD } from "@/lib/helpers";
 import type { Cita } from "@/types";
 
@@ -50,6 +50,7 @@ export function AgendaSemanal() {
   const { data } = useAppData();
   const hoy = todayYMD();
   const [lunes, setLunes] = useState(() => lunesDe(hoy));
+  const pagosWeb = useMemo(() => pagosWebPorCita(data.ventas), [data.ventas]);
 
   const dias = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
   const citasSemana = data.citas.filter((c) => dias.includes(c.fechaHora.slice(0, 10)));
@@ -200,12 +201,13 @@ export function AgendaSemanal() {
                     const color = COLOR_ESTADO[c.estado];
                     const anulada = c.estado === "cancelada" || c.estado === "no_asistio";
                     const servicios = nombresServicios(c.servicioIds);
+                    const pagoWeb = avisoPagoWeb(c.estado, pagosWeb.get(c.id));
                     return (
                       <div
                         key={c.id}
                         title={`${hhmm(ini)}–${hhmm(ini + c.duracionMinutos)} · ${c.patente} · ${c.nombre}${
                           servicios ? ` · ${servicios}` : ""
-                        }`}
+                        }${pagoWeb ? ` · ${pagoWeb.texto}` : ""}`}
                         style={{
                           position: "absolute",
                           left: 3,
@@ -223,7 +225,10 @@ export function AgendaSemanal() {
                           textDecoration: anulada ? "line-through" : undefined,
                         }}
                       >
-                        <div style={{ color, fontWeight: 700 }}>{hhmm(ini)}</div>
+                        <div style={{ color, fontWeight: 700 }}>
+                          {hhmm(ini)}
+                          {pagoWeb && " · Pagada"}
+                        </div>
                         <div style={{ fontWeight: 700 }}>{c.patente}</div>
                         <div style={{ color: "var(--gray)" }}>{servicios || c.nombre}</div>
                       </div>

@@ -13,7 +13,7 @@ export const DURACION_PAGO_CITA_MS = 2 * 60 * 60 * 1000;
 
 export interface PagoCita {
   citaId: string;
-  /** Total con IVA, en pesos. */
+  /** Lo que se cobra, con IVA y con el descuento por pagar online ya aplicado. */
   precio: number;
   servicio: string;
 }

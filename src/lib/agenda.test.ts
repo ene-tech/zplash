@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { diaSemanaDe, esRetrocesoInvalido, lunesDe, puedeIngresarTunelDetailing, seSuperponen, validarDisponibilidad } from "./agenda";
-import type { BloqueoAgenda, Cita, HorarioAgenda } from "@/types";
+import {
+  avisoPagoWeb,
+  diaSemanaDe,
+  esRetrocesoInvalido,
+  lunesDe,
+  pagosWebPorCita,
+  puedeIngresarTunelDetailing,
+  seSuperponen,
+  validarDisponibilidad,
+} from "./agenda";
+import type { BloqueoAgenda, Cita, HorarioAgenda, Venta } from "@/types";
 
 function horario(diaSemana: number, horaInicio: string, horaFin: string): HorarioAgenda {
   return { id: "h" + diaSemana + horaInicio, diaSemana, horaInicio, horaFin };
@@ -113,6 +122,28 @@ describe("esRetrocesoInvalido", () => {
   it("no restringe estados fuera de la secuencia (finales)", () => {
     expect(esRetrocesoInvalido("retirado", "agendado")).toBe(false);
     expect(esRetrocesoInvalido("listo_entrega", "cancelada")).toBe(false);
+  });
+});
+
+describe("pagosWebPorCita y avisoPagoWeb", () => {
+  const venta = (v: Partial<Venta>) => ({ id: "wp-1", precio: 53982, creadoPor: "Automático (Webpay)", citaId: "c1", ...v }) as Venta;
+  const pagos = (...ventas: Venta[]) => pagosWebPorCita(ventas).get("c1");
+
+  it("cuenta el pago web de la hora, no lo cobrado en el mesón", () => {
+    expect(avisoPagoWeb("agendado", pagos(venta({})))).toEqual({ cls: "ok", texto: "Pagada en la web: $53.982" });
+    expect(avisoPagoWeb("agendado", pagos(venta({ creadoPor: "Pedro" })))).toBeNull();
+    expect(avisoPagoWeb("agendado", pagos(venta({ citaId: undefined })))).toBeNull();
+  });
+
+  it("sigue pagada con una devolución parcial y deja de estarlo con la total", () => {
+    const devolucion = (precio: number) => venta({ id: "reembolso-wp-1", precio, creadoPor: "Automático (Reembolso)", citaId: undefined });
+    expect(pagos(venta({}), devolucion(-10000))).toHaveLength(1);
+    expect(pagos(venta({}), devolucion(-53982))).toBeUndefined();
+  });
+
+  it("marca en rojo lo que hay que devolver: pagada dos veces o con la hora cancelada", () => {
+    expect(avisoPagoWeb("agendado", pagos(venta({}), venta({ id: "wp-2" })))).toMatchObject({ cls: "bad" });
+    expect(avisoPagoWeb("cancelada", pagos(venta({})))).toMatchObject({ cls: "bad" });
   });
 });
 

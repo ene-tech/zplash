@@ -51,10 +51,12 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
     eyebrow: "Cuidado del chasis",
     imagen: "/servicios/chasis-grafitado-real.jpg",
     bajada: "Sacamos el barro, la grasa y el óxido de los bajos de tu auto. Agendas gratis y pagas en el local.",
-    // El "después" de chasis-antes-despues-*: retocado y con Ducha Grafitada, por eso el pie.
+    // El "después" de chasis-antes-despues-* visto desde más lejos, con el auto
+    // completo (pedido del dueño, 19-dic-2026). El entorno lo completó Gemini y
+    // el chasis lleva Ducha Grafitada: por eso el pie dice "referencial".
     fondo: {
-      alto: "/servicios/chasis-limpio-alto.jpg",
-      ancho: "/servicios/chasis-limpio-ancho.jpg",
+      alto: "/servicios/chasis-completo-alto.jpg",
+      ancho: "/servicios/chasis-completo-ancho.jpg",
       pie: "Foto: chasis con Ducha Grafitada, imagen referencial.",
     },
     puntos: ["Limpieza de grasas y aceites", "Limpieza de residuos férricos y óxidos"],

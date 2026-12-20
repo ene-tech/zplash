@@ -34,8 +34,15 @@ const MENSAJES: Record<string, { titulo: string; texto: string; cls: "ok" | "war
 // hora sigue en pie. El texto sale del estado guardado y no del de la URL: si
 // Transbank cobró y falló el registro, la orden sigue "iniciada" (la resuelve
 // /api/pagos/webpay/conciliar) y no hay que decirle que pague en el local.
-const PAGO_CITA: Record<string, { estado: string; titulo?: string; texto: string }> = {
+const PAGO_CITA: Record<string, { estado: string; titulo?: string; texto: string; sinHora?: boolean }> = {
   aprobada: { estado: "ok", texto: "Tu hora quedó pagada: no tienes que pagar nada en el local." },
+  // El local la canceló mientras pagaba: la plata entró y hay que resolverlo.
+  hora_cancelada: {
+    estado: "revisar",
+    titulo: "Recibimos tu pago, pero tu hora estaba cancelada",
+    texto: "Escríbenos al WhatsApp +56 9 5796 9446 y te damos otra hora o te devolvemos la plata.",
+    sinHora: true,
+  },
   rechazada: { estado: "error", texto: "No se hizo el pago, pero tu hora sigue agendada: la pagas en el local." },
   anulada: { estado: "anulado", texto: "No se hizo el pago, pero tu hora sigue agendada: la pagas en el local." },
   iniciada: {
@@ -51,8 +58,14 @@ export default async function ResultadoPage({
   searchParams: Promise<{ estado?: string; buyOrder?: string; origen?: string }>;
 }) {
   const { estado: estadoParam, buyOrder, origen } = await searchParams;
-  const cita = buyOrder ? await citaDeOrden(buyOrder) : null;
-  const pagoCita = cita && PAGO_CITA[cita.estadoPago];
+  // Esta página es la de todos los pagos: si falla esta consulta, se muestra igual.
+  const cita = buyOrder
+    ? await citaDeOrden(buyOrder).catch((error) => {
+        console.error("No se pudo leer la hora de este pago", buyOrder, error);
+        return null;
+      })
+    : null;
+  const pagoCita = cita && PAGO_CITA[cita.pago];
   const estado = pagoCita?.estado ?? (estadoParam || "error");
   const info = MENSAJES[estado] || (pagoCita ? MENSAJES.anulado : MENSAJES.error);
   // Una promoción de plan pagada desde Mi Cuenta (ver
@@ -78,7 +91,13 @@ export default async function ResultadoPage({
         </div>
         {cita && pagoCita ? (
           <p>
-            {pagoCita.texto} Te esperamos el <strong>{cita.dia} a las {cita.hora}</strong> en Prieto Norte 71, Temuco.
+            {pagoCita.texto}
+            {!pagoCita.sinHora && (
+              <>
+                {" "}
+                Te esperamos el <strong>{cita.dia} a las {cita.hora}</strong> en Prieto Norte 71, Temuco.
+              </>
+            )}
           </p>
         ) : (
           <p>{info.texto}</p>

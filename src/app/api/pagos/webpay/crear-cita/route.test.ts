@@ -3,10 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Pagar la hora recién agendada: el monto sale del token firmado, nunca del
 // navegador, y una hora cancelada o ya pagada no llega a Transbank.
 
-const m = vi.hoisted(() => ({ filas: [] as unknown[][], insertar: vi.fn(), crear: vi.fn(), nonGrato: false }));
+const m = vi.hoisted(() => ({ filas: [] as unknown[][], insertar: vi.fn(), crear: vi.fn(), estado: vi.fn(), nonGrato: false }));
 vi.mock("@/db", () => ({
   getDb: () => ({
-    select: () => ({ from: () => ({ where: () => ({ limit: async () => m.filas.shift() ?? [] }) }) }),
+    select: () => ({
+      from: () => ({
+        where: () => {
+          const filas = Promise.resolve(m.filas.shift() ?? []);
+          return Object.assign(filas, { limit: () => filas });
+        },
+      }),
+    }),
     insert: () => ({ values: async (v: unknown) => m.insertar(v) }),
     update: () => ({ set: () => ({ where: async () => undefined }) }),
   }),
@@ -15,7 +22,7 @@ vi.mock("@/lib/atribucion/guardar", () => ({ guardarAtribucionPendiente: async (
 vi.mock("@/lib/dataAccess/clientes", () => ({ buscarClientePorPatente: async () => ({ nonGrato: m.nonGrato }) }));
 vi.mock("@/lib/pagos/pagoCitaAgendada", () => ({ TIPO_PAGO_CITA: "cita" }));
 vi.mock("@/lib/rateLimit", () => ({ clienteIp: () => "1.2.3.4", rateLimited: async () => false }));
-vi.mock("@/lib/transbank", () => ({ webpayTransaction: () => ({ create: m.crear }) }));
+vi.mock("@/lib/transbank", () => ({ webpayTransaction: () => ({ create: m.crear, status: m.estado }) }));
 
 import { NextRequest } from "next/server";
 import { emitirPagoCita } from "@/lib/agendaPagoToken";
@@ -63,8 +70,20 @@ describe("POST /api/pagos/webpay/crear-cita", () => {
     return noCobra(409);
   });
   it("hora ya pagada no se cobra de nuevo", () => {
-    m.filas = [[CITA], [{ id: "wp-1" }]];
+    m.filas = [[CITA], [{ estado: "aprobada", token: "t0" }]];
     return noCobra(409);
+  });
+  it("un pago que Transbank cobró y no alcanzamos a registrar no se repite", () => {
+    m.filas = [[CITA], [{ estado: "iniciada", token: "t0" }]];
+    m.estado.mockResolvedValue({ status: "AUTHORIZED" });
+    return noCobra(409);
+  });
+  it("un intento abandonado no impide pagar, tampoco si Transbank no contesta", async () => {
+    for (const estado of [async () => ({ status: "INITIALIZED" }), async () => Promise.reject(new Error("sin red"))]) {
+      m.filas = [[CITA], [{ estado: "iniciada", token: "t0" }]];
+      m.estado.mockImplementation(estado);
+      expect((await pagar()).status).toBe(200);
+    }
   });
   it("cliente non grato no paga", () => {
     m.nonGrato = true;

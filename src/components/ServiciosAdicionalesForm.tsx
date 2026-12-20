@@ -6,6 +6,7 @@ import PriceInput from "@/components/PriceInput";
 import { fmtCLP, fmtTelefono, todayYMD } from "@/lib/helpers";
 import { DetailList, DetailRow } from "@/components/DetailList";
 import { useServiciosAdicionalesForm } from "@/components/servicios/useServiciosAdicionalesForm";
+import AvisoHoraPagada from "@/components/servicios/AvisoHoraPagada";
 import ServicioCatalogoSelector from "@/components/servicios/ServicioCatalogoSelector";
 
 export default function ServiciosAdicionalesForm() {
@@ -74,6 +75,8 @@ export default function ServiciosAdicionalesForm() {
               Cambiar patente
             </button>
           </div>
+
+          <AvisoHoraPagada patente={r.patenteBuscada} />
 
           <ServicioCatalogoSelector {...r.seleccion} detallePersonalizadoRef={detallePersonalizadoRef} />
 

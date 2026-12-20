@@ -1,5 +1,5 @@
-import { sumarDias } from "@/lib/helpers";
-import type { BloqueoAgenda, Cita, HorarioAgenda } from "@/types";
+import { esTarjetaWeb, fmtCLP, PREFIJO_VENTA_REEMBOLSO, sumarDias } from "@/lib/helpers";
+import type { BloqueoAgenda, Cita, HorarioAgenda, Venta } from "@/types";
 
 // Circuito interno del vehículo, en el orden en que normalmente ocurre;
 // "no_asistio"/"cancelada" son salidas fuera de ese camino feliz. Compartido
@@ -46,6 +46,33 @@ const ESTADOS_INGRESO_TUNEL_DETAILING: Cita["estado"][] = ["recibido", "en_limpi
 
 export function puedeIngresarTunelDetailing(estado: Cita["estado"]): boolean {
   return ESTADOS_INGRESO_TUNEL_DETAILING.includes(estado);
+}
+
+/**
+ * Pagos hechos en la web de cada hora agendada (ver ligarPagoACita en
+ * @/lib/pagos/pagoCitaAgendada), por id de cita. Salen de las ventas y no de
+ * las notas de la cita: el panel la reescribe entera al cambiarle el estado, a
+ * veces con una copia de antes del pago. Lo devuelto por completo no cuenta;
+ * con una devolución parcial la hora sigue pagada.
+ */
+export function pagosWebPorCita(ventas: Venta[]): Map<string, Venta[]> {
+  const porCita = new Map<string, Venta[]>();
+  for (const v of ventas) {
+    if (!v.citaId || !esTarjetaWeb(v.creadoPor)) continue;
+    const devolucion = ventas.find((r) => r.id === PREFIJO_VENTA_REEMBOLSO + v.id);
+    if (devolucion && -devolucion.precio >= v.precio) continue;
+    porCita.set(v.citaId, [...(porCita.get(v.citaId) ?? []), v]);
+  }
+  return porCita;
+}
+
+/** Lo que el mesón tiene que saber de una hora pagada en la web, o null si no
+ * se pagó ahí. En rojo, lo que hay que devolver. */
+export function avisoPagoWeb(estado: Cita["estado"], pagos: Venta[] = []): { cls: "ok" | "bad"; texto: string } | null {
+  if (!pagos.length) return null;
+  if (pagos.length > 1) return { cls: "bad", texto: `Pagada ${pagos.length} veces en la web: devolver` };
+  if (estado === "cancelada") return { cls: "bad", texto: "Pagada en la web: devolver o dar otra hora" };
+  return { cls: "ok", texto: `Pagada en la web: ${fmtCLP(pagos[0].precio)}` };
 }
 
 export function minutosDesdeMedianoche(hhmm: string): number {

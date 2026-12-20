@@ -62,8 +62,9 @@ async function procesarRetorno(
     return redirectResultado(origin, "anulado", tbkOrdenCompra || undefined, volverCuenta);
   }
 
+  // Se le venció el tiempo en Transbank: vuelve con la orden y sin token.
   if (!tokenWs) {
-    return redirectResultado(origin, "error");
+    return redirectResultado(origin, "error", tbkOrdenCompra || undefined);
   }
 
   // ¿Ya procesado? Se mira ANTES del commit: commit() de un token ya
@@ -94,7 +95,7 @@ async function procesarRetorno(
     commitResult = await webpayTransaction().commit(tokenWs);
   } catch (error) {
     console.error("Error al confirmar transacción Webpay", error);
-    return redirectResultado(origin, "error");
+    return redirectResultado(origin, "error", previo?.buyOrder);
   }
 
   const buyOrder = commitResult.buy_order;

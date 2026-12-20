@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DESCUENTO_PAGO_ONLINE } from "@/lib/agendaWeb";
 import { fmtCLP } from "@/lib/helpers";
 import { redirigirAWebpay } from "@/lib/webpayClient";
 import { CamposDocumento } from "@/components/cliente/pagarForm/CamposDocumento";
 import { useDatosDocumento } from "@/components/cliente/pagarForm/useDatosDocumento";
+import type { AgendaServicio } from "./useAgendarServicio";
 import css from "./AgendarPorPantallas.module.css";
 
-/** Pago online opcional de la hora recién agendada (pedido del dueño,
- * 19-dic-2026). Si no paga acá, o el pago no resulta, la hora sigue en pie y
- * se paga en el local. */
-export default function PagarOnline({ token, precio }: { token: string; precio: number }) {
+/** Pago online opcional de la hora recién agendada, con descuento (pedido del
+ * dueño, 19-dic-2026). Si no paga acá, o el pago no resulta, la hora sigue en
+ * pie y se paga completa en el local. */
+export default function PagarOnline({ reservada }: { reservada: NonNullable<AgendaServicio["reservada"]> }) {
+  const { precio, precioOnline, tokenPago } = reservada;
   const doc = useDatosDocumento();
   const [enviando, setEnviando] = useState(false);
   const [err, setErr] = useState("");
@@ -32,7 +35,7 @@ export default function PagarOnline({ token, precio }: { token: string; precio: 
       const res = await fetch("/api/pagos/webpay/crear-cita", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...datos, token }),
+        body: JSON.stringify({ ...datos, token: tokenPago }),
       });
       const data = await res.json();
       if (res.ok) return redirigirAWebpay(data.url, data.token);
@@ -46,8 +49,18 @@ export default function PagarOnline({ token, precio }: { token: string; precio: 
   const mensaje = doc.error || err;
   return (
     <section className={css.pagar}>
-      <h2 className={css.pregunta}>¿Quieres dejarlo pagado?</h2>
+      <h2 className={css.pregunta}>Paga online ahora con {DESCUENTO_PAGO_ONLINE}% de descuento</h2>
       <p>Es opcional: si prefieres, pagas en el local.</p>
+      <dl className={css.resumen}>
+        <div>
+          <dt>Descuento ({DESCUENTO_PAGO_ONLINE}%)</dt>
+          <dd>−{fmtCLP(precio - precioOnline)}</dd>
+        </div>
+        <div className={css.total}>
+          <dt>Total online</dt>
+          <dd>{fmtCLP(precioOnline)}</dd>
+        </div>
+      </dl>
       <CamposDocumento d={doc} />
       {mensaje && (
         <div className="err" role="alert">
@@ -55,7 +68,7 @@ export default function PagarOnline({ token, precio }: { token: string; precio: 
         </div>
       )}
       <button type="button" className={`btn ${css.avanzar}`} onClick={pagar} disabled={enviando}>
-        {enviando ? "Abriendo Webpay..." : `Pagar ${fmtCLP(precio)} online`}
+        {enviando ? "Abriendo Webpay..." : `Pagar ${fmtCLP(precioOnline)} online`}
       </button>
     </section>
   );
