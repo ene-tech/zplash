@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("pideLinkSorteo", () => {
-  it.each(["LAVADO", "lavado!! 🚗", "Lavados", "@ana.perez lavado @juan_1"])("reconoce %s", (t) => expect(pideLinkSorteo(t)).toBe(true));
+  it.each(["LAVADO", "lavado!! 🚗", "Lavados", "LAVADOOO🔥", "@ana.perez lavado @juan_1"])("reconoce %s", (t) => expect(pideLinkSorteo(t)).toBe(true));
   it.each(["¿cuánto sale el lavado?", "ZPLASH", "@lavado", "", undefined])("ignora %s", (t) => expect(pideLinkSorteo(t)).toBe(false));
 });
 

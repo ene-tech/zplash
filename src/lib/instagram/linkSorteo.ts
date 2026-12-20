@@ -24,11 +24,12 @@ export const TEXTO_LINK_SORTEO =
   `¡Hola! Inscríbete gratis en el sorteo de ${SORTEO_PREMIO} aquí: https://zplash.cl/sorteo\n\n` +
   `Tienes hasta el ${SORTEO_CIERRE_TEXTO}. Sorteamos el ${SORTEO_FECHA_CORTA}.`;
 
-/** La palabra LAVADO sola, con signos, emojis o amigos etiquetados. Una
+/** La palabra LAVADO sola, con letras repetidas ("LAVADOOO"), signos, emojis o
+ * amigos etiquetados. Una
  * pregunta ("¿cuánto sale el lavado?") la sigue contestando una persona. */
 export function pideLinkSorteo(texto: string | null | undefined): boolean {
   const sinEtiquetas = (texto || "").replace(/@[\w.]+/g, " ");
-  return /^[^\p{L}\p{N}]*lavados?[^\p{L}\p{N}]*$/iu.test(sinEtiquetas);
+  return /^[^\p{L}\p{N}]*l+a+v+a+d+o+s*[^\p{L}\p{N}]*$/iu.test(sinEtiquetas);
 }
 
 /** Contesta un DM que dice LAVADO. */
