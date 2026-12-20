@@ -23,9 +23,9 @@ function textoPrecio({ id, precio, preciosTamano }: Servicio) {
   return min === max ? monto(min) : `Desde ${monto(min)} hasta ${monto(max)}`;
 }
 
-/** Antes y después del chasis con lo que hace cada servicio encima. Es una sola
- * toma: el "después" de chasis-completo-* y el mismo auto con barro, hecho con
- * Gemini desde la foto real del "antes" (Pictures/Chasis Wayron, 28-nov-2026).
+/** Antes y después del chasis con lo que hace cada servicio encima. Es la
+ * misma camioneta en las fotos reales del local (Pictures/Chasis Wayron,
+ * 28-nov-2026), con el entorno cambiado por árboles y cemento con Gemini.
  * Sin pie de "imagen referencial" por pedido del dueño (20-dic-2026). */
 export default function BannerChasis({ servicios }: { servicios: PreciosPublicos["servicios"] }) {
   // Solo los que están a la venta y tienen sus características escritas.
@@ -39,9 +39,9 @@ export default function BannerChasis({ servicios }: { servicios: PreciosPublicos
   return (
     <figure className="mx-0 mt-0 mb-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
       <div className={css.banner}>
-        <Image src="/servicios/chasis-diagonal-alto-v3.jpg" alt={ALT} width={1080} height={1664} sizes="100vw" className={`${css.foto} ${css.alta}`} />
+        <Image src="/servicios/chasis-diagonal-alto-v5.jpg" alt={ALT} width={1080} height={1935} sizes="100vw" className={`${css.foto} ${css.alta}`} />
         <Image
-          src="/servicios/chasis-diagonal-ancho-v3.jpg"
+          src="/servicios/chasis-diagonal-ancho-v5.jpg"
           alt={ALT}
           width={2000}
           height={1116}
