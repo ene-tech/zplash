@@ -15,6 +15,7 @@ const MENSAJE: Record<MotivoCita, string> = {
   no_existe: "No encontramos esta hora en tu cuenta.",
   ya_no: "Esta hora ya no se puede cambiar desde la app. Escríbenos por WhatsApp.",
   ocupada: "Esa hora se acaba de ocupar. Elige otra.",
+  otro_celular: "Esta hora se agendó con otro celular. Escríbenos por WhatsApp para cambiarla o cancelarla.",
   pagada: "Esta hora ya está pagada. Escríbenos por WhatsApp para cancelarla y devolverte el dinero.",
 };
 const rechazo = (motivo: MotivoCita) => NextResponse.json({ error: MENSAJE[motivo], motivo }, { status: motivo === "no_existe" ? 404 : 409 });
@@ -23,7 +24,7 @@ async function cuenta(): Promise<(DuenoCita & { email: string }) | null> {
   const sesion = await leerSesionCliente();
   if (!sesion) return null;
   const fichas = await getClientesByIds(sesion.clienteIds);
-  return { email: sesion.email, clienteIds: sesion.clienteIds, patentes: fichas.map((f) => f.patente).filter(Boolean) };
+  return { email: sesion.email, clienteIds: sesion.clienteIds, patentes: fichas.map((f) => f.patente).filter(Boolean), telefonos: fichas.map((f) => f.telefono) };
 }
 
 /** Horas libres para mover esta cita: con la duración que ya tiene y sin que

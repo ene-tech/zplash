@@ -4,6 +4,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { DbOrTx } from "@/db";
 import { citas } from "@/db/schema";
 import { diaYHoraDeCita, isoDesdeSantiago } from "@/lib/agendaWeb";
+import { formatTelefono } from "@/lib/helpers";
 import { citaPagadaOnline, citaYaCobrada } from "@/lib/pagos/pagoCitaAgendada";
 import { horaSigueLibre } from "./agendaWeb";
 
@@ -14,16 +15,18 @@ import { horaSigueLibre } from "./agendaWeb";
 export interface DuenoCita {
   clienteIds: string[];
   patentes: string[];
+  /** Celulares de las fichas de la cuenta. */
+  telefonos: (string | null | undefined)[];
 }
 type CitaRow = typeof citas.$inferSelect;
-export type MotivoCita = "no_existe" | "ya_no" | "ocupada" | "pagada";
+export type MotivoCita = "no_existe" | "ya_no" | "ocupada" | "pagada" | "otro_celular";
 
 /** La cita si es de esta cuenta (mismo criterio con que se muestra, ver
  * /api/cliente/mi-cuenta) y todavía se puede mover. */
 export async function citaGestionable(
   db: DbOrTx,
   citaId: string,
-  { clienteIds, patentes }: DuenoCita,
+  { clienteIds, patentes, telefonos }: DuenoCita,
   ahora = new Date(),
   bloquear = false
 ): Promise<{ ok: true; cita: CitaRow } | { ok: false; motivo: MotivoCita }> {
@@ -35,6 +38,12 @@ export async function citaGestionable(
   const [cita] = await (bloquear ? consulta.for("update") : consulta);
   if (!cita) return { ok: false, motivo: "no_existe" };
   if (cita.estado !== "agendado" || new Date(cita.fechaHora) <= ahora) return { ok: false, motivo: "ya_no" };
+  // Cualquiera puede sumar a su cuenta una patente sin ficha (ver
+  // vincularPatenteACuenta), así que la patente sola no prueba que la hora sea
+  // suya: el celular de la cuenta tiene que ser el que agendó, la misma regla
+  // con que reserva sin código (ver confirmadoPorCuenta en agenda/reservar).
+  const celular = formatTelefono(cita.telefono);
+  if (!celular || !telefonos.some((t) => formatTelefono(t) === celular)) return { ok: false, motivo: "otro_celular" };
   return { ok: true, cita };
 }
 
