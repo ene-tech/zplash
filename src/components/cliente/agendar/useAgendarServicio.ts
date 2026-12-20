@@ -27,10 +27,11 @@ export function useAgendarServicio({
   auto,
 }: {
   servicioId: string;
-  /** Con el adicional elegido incluido: queda en `reservada` tal como se envió. */
+  /** Con los adicionales elegidos incluidos: queda en `reservada` tal como se envió. */
   nombreServicio: string;
   // null = todavía no elige el auto: no se carga nada.
   tamano: TamanoVehiculo | null;
+  /** Ids separados por coma si son más de uno (ver conjuntoParaAgendar). */
   adicionalId?: string | null;
   auto?: { marca: string; modelo: string };
 }) {

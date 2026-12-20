@@ -37,29 +37,35 @@ export async function servicioParaAgendar(db: DbOrTx, servicioId: string, tamano
   return { id: s.id, nombre: s.nombre, precio, duracion, eligeTamano: !!porTamano };
 }
 
-/** El servicio más el adicional elegido (o null/"" = sin adicional), como una
- * sola cita: precio sumado y duración con la misma regla del mesón
- * (duracionCita), redondeada hacia arriba al paso de la agenda. null = el
- * servicio o el adicional no se venden, o no van juntos. */
+/** El servicio más los adicionales elegidos, como una sola cita: precio sumado
+ * y duración con la misma regla del mesón (duracionCita), redondeada hacia
+ * arriba al paso de la agenda. `adicionalId` trae los ids separados por coma
+ * (null/"" = sin adicionales). null = algo no se vende, o no va junto. */
 export async function conjuntoParaAgendar(db: DbOrTx, servicioId: string, tamano: TamanoVehiculo, adicionalId?: string | null) {
   const servicio = await servicioParaAgendar(db, servicioId, tamano);
   if (!servicio) return null;
-  if (!adicionalId) return { ...servicio, servicioIds: [servicio.id] };
-  if (!ADICIONALES_AGENDA_WEB[servicio.id]?.includes(adicionalId)) return null;
-  const adicional = await servicioParaAgendar(db, adicionalId, tamano);
-  if (!adicional) return null;
+  const pedidos = new Set(adicionalId?.split(",").filter(Boolean));
+  if (!pedidos.size) return { ...servicio, servicioIds: [servicio.id] };
+  const ids = (ADICIONALES_AGENDA_WEB[servicio.id] ?? []).filter((id) => pedidos.has(id));
+  if (ids.length !== pedidos.size) return null;
+  const conjunto = [servicio];
+  for (const id of ids) {
+    const adicional = await servicioParaAgendar(db, id, tamano);
+    if (!adicional) return null;
+    conjunto.push(adicional);
+  }
   const [cfg] = await db
     .select({ agendaDescuentoCombinadoPct: config.agendaDescuentoCombinadoPct, agendaTopeMinutos: config.agendaTopeMinutos })
     .from(config)
     .limit(1);
-  const minutos = duracionCita([servicio.duracion, adicional.duracion], cfg ?? { agendaDescuentoCombinadoPct: 0, agendaTopeMinutos: 0 });
+  const minutos = duracionCita(conjunto.map((s) => s.duracion), cfg ?? { agendaDescuentoCombinadoPct: 0, agendaTopeMinutos: 0 });
   return {
     ...servicio,
-    nombre: `${servicio.nombre} + ${adicional.nombre}`,
-    precio: servicio.precio + adicional.precio,
+    nombre: conjunto.map((s) => s.nombre).join(" + "),
+    precio: conjunto.reduce((a, s) => a + s.precio, 0),
     // Nunca menos que el servicio solo: el % y el tope del mesón podrían achicarlo.
     duracion: Math.ceil(Math.max(servicio.duracion, minutos) / PASO_AGENDA_WEB_MIN) * PASO_AGENDA_WEB_MIN,
-    servicioIds: [servicio.id, adicional.id],
+    servicioIds: conjunto.map((s) => s.id),
   };
 }
 

@@ -68,7 +68,7 @@ function Fondo({ alto, ancho }: { alto: string; ancho: string }) {
 export default function AgendarPorPantallas({
   servicio,
   precios,
-  adicional,
+  adicionales,
   vehiculoInicial,
   bajada,
   puntos,
@@ -77,8 +77,8 @@ export default function AgendarPorPantallas({
 }: {
   servicio: Servicio;
   precios: Record<TamanoVehiculo, number>;
-  /** Servicio que se puede sumar a la misma hora (ADICIONALES_AGENDA_WEB). */
-  adicional?: Servicio & { puntos: string[]; producto?: { nombre: string; foto: string } };
+  /** Servicios que se pueden sumar a la misma hora (ADICIONALES_AGENDA_WEB). */
+  adicionales: (Servicio & { puntos: string[]; producto?: { nombre: string; foto: string } })[];
   /** Auto ya elegido en la portada (?marca=&modelo=): se parte en la pantalla 2. */
   vehiculoInicial: VehiculoElegido;
   bajada: string;
@@ -89,7 +89,7 @@ export default function AgendarPorPantallas({
   fondo: { alto: string; ancho: string; pie?: string };
 }) {
   const [vehiculo, setVehiculo] = useState(vehiculoInicial);
-  const [conAdicional, setConAdicional] = useState(false);
+  const [sumados, setSumados] = useState<string[]>([]);
   const pasoInicial = vehiculoInicial.tamano ? 2 : 1;
   const [pasoPedido, setPasoPedido] = useState(pasoInicial);
   const { tamano } = vehiculo;
@@ -97,9 +97,15 @@ export default function AgendarPorPantallas({
   // podría caer en una pantalla que todavía no corresponde.
   const paso = tamano ? pasoPedido : 1;
 
-  const adicionalElegido = adicional && conAdicional ? adicional : null;
-  const nombreElegido = adicionalElegido ? `${servicio.nombre} + ${adicionalElegido.nombre}` : servicio.nombre;
-  const a = useAgendarServicio({ servicioId: servicio.id, nombreServicio: nombreElegido, tamano, adicionalId: adicionalElegido?.id, auto: vehiculo });
+  const extras = adicionales.filter((s) => sumados.includes(s.id));
+  const nombreElegido = [servicio, ...extras].map((s) => s.nombre).join(" + ");
+  const a = useAgendarServicio({
+    servicioId: servicio.id,
+    nombreServicio: nombreElegido,
+    tamano,
+    adicionalId: extras.map((s) => s.id).join(","),
+    auto: vehiculo,
+  });
   const lista = !!a.reservada;
 
   // Cada pantalla es una entrada del historial: el "atrás" del celular vuelve
@@ -130,7 +136,7 @@ export default function AgendarPorPantallas({
 
   const precioDe = (s: Servicio) => (tamano && s.preciosTamano?.[tamano]) || s.precio;
   const precioBase = precioDe(servicio);
-  const total = precioBase + (adicionalElegido ? precioDe(adicionalElegido) : 0);
+  const total = extras.reduce((suma, s) => suma + precioDe(s), precioBase);
   const nombreAuto =
     vehiculo.modelo === NO_ESTA
       ? [vehiculo.marca === NO_ESTA ? "" : vehiculo.marca, tamano && TAMANO_DESCRIPCION[tamano]].filter(Boolean).join(" · ")
@@ -197,9 +203,13 @@ export default function AgendarPorPantallas({
                     <p className={css.monto}>{fmtCLP(precioBase)}</p>
                   </div>
                 </div>
-                {adicional && (
-                  <label className={`${css.opcion} ${css.sumable} ${conAdicional ? css.elegida : ""}`}>
-                    <input type="checkbox" checked={conAdicional} onChange={(e) => setConAdicional(e.target.checked)} />
+                {adicionales.map((adicional) => (
+                  <label key={adicional.id} className={`${css.opcion} ${css.sumable} ${sumados.includes(adicional.id) ? css.elegida : ""}`}>
+                    <input
+                      type="checkbox"
+                      checked={sumados.includes(adicional.id)}
+                      onChange={(e) => setSumados((ids) => (e.target.checked ? [...ids, adicional.id] : ids.filter((id) => id !== adicional.id)))}
+                    />
                     <div>
                       <p className={css.opcionNombre}>Agregar {adicional.nombre}</p>
                       <div className={css.conEnvase}>
@@ -214,7 +224,7 @@ export default function AgendarPorPantallas({
                       <p className={css.monto}>+ {fmtCLP(precioDe(adicional))}</p>
                     </div>
                   </label>
-                )}
+                ))}
               </div>
 
               <h2 className={css.pregunta}>Resumen</h2>

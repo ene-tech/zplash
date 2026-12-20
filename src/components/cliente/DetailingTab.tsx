@@ -31,10 +31,10 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
         <div className="empty">Cargando servicios...</div>
       ) : (
         categorias.map((cat) => {
-          const servicios = precios.servicios.filter((s) => (s.categoria || "Otros") === cat);
+          const servicios = precios.servicios.filter((s) => (s.categoria || "Otros") === cat && !SUMABLES.has(s.id));
           // El precio depende del auto, que se elige en la página de agenda: acá
           // va solo el botón que lleva a ella (pedido del dueño, 19-dic-2026).
-          const porTamano = servicios.filter((s) => s.preciosTamano && !SUMABLES.has(s.id));
+          const porTamano = servicios.filter((s) => s.preciosTamano);
           const planos = servicios.filter((s) => !s.preciosTamano);
           return (
             <div key={cat} style={{ marginBottom: 22 }}>

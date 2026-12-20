@@ -15,8 +15,9 @@ export const DIAS_AGENDA_WEB = 30;
 /** Cada cuántos minutos arranca un cupo dentro del horario. */
 export const PASO_AGENDA_WEB_MIN = 30;
 /** Adicionales que se pueden sumar al agendar cada servicio en la web: van en
- * la misma cita y alargan el bloque (pedido del dueño, 19-dic-2026). */
-export const ADICIONALES_AGENDA_WEB: Record<string, string[]> = { "chasis-grafitado": ["ducha-grafitada"] };
+ * la misma cita y alargan el bloque (pedido del dueño, 19 y 20-dic-2026). Se
+ * puede elegir más de uno; se ofrecen en este orden. */
+export const ADICIONALES_AGENDA_WEB: Record<string, string[]> = { "chasis-grafitado": ["ducha-grafitada", "transformador-oxido-wurth"] };
 /** La hora queda tomada mientras el cliente paga en Transbank; pasado esto sin
  * confirmar se libera sola (pago abandonado). */
 export const RESERVA_PAGO_MIN = 20;

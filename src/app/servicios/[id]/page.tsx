@@ -36,7 +36,7 @@ export default async function ServicioLandingPage({
   const vehiculoInicial = vehiculoDesdeUrl({ ...q, tamano: TAMANOS_VEHICULO.find((x) => x === q.tamano) ?? null });
   const precios = await getPreciosPublicos();
   const servicio = precios.servicios.find((s) => s.id === id);
-  const adicional = precios.servicios.find((s) => ADICIONALES_AGENDA_WEB[id]?.includes(s.id));
+  const adicionales = (ADICIONALES_AGENDA_WEB[id] ?? []).flatMap((x) => precios.servicios.find((s) => s.id === x) ?? []);
   const contenido = obtenerContenidoServicio(id);
   const imagen = contenido.imagen ?? IMAGEN_SERVICIO_GENERICA;
 
@@ -48,7 +48,7 @@ export default async function ServicioLandingPage({
         <AgendarPorPantallas
           servicio={servicio}
           precios={servicio.preciosTamano}
-          adicional={adicional && { puntos: [], ...obtenerContenidoServicio(adicional.id), ...adicional }}
+          adicionales={adicionales.map((s) => ({ puntos: [], ...obtenerContenidoServicio(s.id), ...s }))}
           vehiculoInicial={vehiculoInicial}
           bajada={contenido.bajada ?? contenido.descripcion}
           puntos={contenido.puntos ?? [contenido.descripcion]}
