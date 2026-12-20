@@ -2,14 +2,14 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import type { EstadoNivel } from "@/lib/helpers/niveles";
-import { SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
+import { SELLOS_DE_PARTIDA, SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
 
 // Rewards en Inicio de la app: la tarjeta de 10 sellos (ver
 // @/lib/helpers/fidelidad). La categoría (ver @/lib/helpers/niveles) va aparte,
-// chica bajo el nombre en SaludoApp (pedido del dueño, 20-dic-2026). Las dos
-// van por cuenta (correo) y suman todas sus patentes, pero son programas
+// con su barra bajo el nombre, en SaludoApp (pedido del dueño, 20-dic-2026).
+// Las dos van por cuenta (correo) y suman todas sus patentes, pero son programas
 // distintos: la categoría mira los lavados de los últimos 90 días y la tarjeta
-// los junta sin plazo hasta el regalo.
+// los junta sin plazo hasta el lavado gratis.
 
 function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelidad; regaloDisponible: boolean }) {
   const quieto = useReducedMotion();
@@ -44,10 +44,10 @@ function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelida
       </div>
       <p>
         {faltan === 0
-          ? `¡Completaste tu tarjeta! ${regaloDisponible ? "Tu regalo está en Tickets y Descuentos." : "Tu próximo lavado empieza una nueva."}`
-          : sellos === 0
-            ? `Junta ${SELLOS_POR_TARJETA} lavados y llévate un regalo: un producto Zuper o un lavado gratis.`
-            : `Te ${faltan === 1 ? "falta 1 lavado" : `faltan ${faltan} lavados`} para tu regalo: un producto Zuper o un lavado gratis.`}
+          ? `¡Completaste tu tarjeta! ${regaloDisponible ? "Tu lavado gratis está en Tickets y Descuentos." : "Tu próximo lavado empieza una nueva."}`
+          : `${completas === 0 && sellos === SELLOS_DE_PARTIDA ? `Te regalamos ${SELLOS_DE_PARTIDA} lavados para partir. ` : ""}Te ${
+              faltan === 1 ? "falta 1 lavado" : `faltan ${faltan} lavados`
+            } para ganar un lavado gratis. Lo puedes usar en cualquier auto.`}
         {completas > 0 && faltan > 0 && ` Ya completaste ${completas}.`}
       </p>
     </section>
@@ -57,7 +57,7 @@ function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelida
 export interface Rewards {
   nivel: EstadoNivel;
   fidelidad: TarjetaFidelidad;
-  /** Le queda un regalo sin usar: si no, la tarjeta llena no lo anuncia. */
+  /** Le queda un lavado gratis sin usar: si no, la tarjeta llena no lo anuncia. */
   regaloDisponible: boolean;
 }
 

@@ -70,4 +70,15 @@ describe("niveles", () => {
     expect(top.nivel.id).toBe("platino");
     expect(top).toMatchObject({ siguiente: null, faltaParaSubir: 0, avance: 1 });
   });
+
+  it("todos parten en Plata, y desde el 19-mar-2027 mandan las pasadas", () => {
+    const dia = (d: string) => new Date(`${d}T15:00:00Z`);
+    const una = [{ fecha: "2027-03-10T12:00:00-03:00" }];
+    const partida = estadoNivel(una, dia("2027-03-18"));
+    expect(partida).toMatchObject({ pasadas: 1, faltaParaSubir: 9, avance: 0 });
+    expect(partida.nivel.id).toBe("plata");
+    expect(partida.siguiente?.id).toBe("oro");
+    expect(estadoNivel([], dia("2026-12-20")).nivel.id).toBe("plata");
+    expect(estadoNivel(una, dia("2027-03-19"))).toMatchObject({ nivel: { id: "bronce" }, faltaParaSubir: 4 });
+  });
 });

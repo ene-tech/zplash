@@ -83,7 +83,7 @@ export async function insertIngresos(rows: Ingreso[]): Promise<boolean> {
       )
     );
     // Tarjeta de fidelidad: si esta pasada completó los 10 sellos, emite el
-    // ticket de regalo. Mismo after() y mismo criterio best-effort.
+    // ticket del lavado gratis. Mismo after() y mismo criterio best-effort.
     after(() =>
       emitirRegalosFidelidad(rows.map((i) => i.clienteId)).catch((error) =>
         console.error("Error emitiendo regalos de fidelidad", error)

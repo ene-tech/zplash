@@ -33,6 +33,11 @@ export const NIVELES: readonly Nivel[] = [
 
 export const DIAS_VENTANA_NIVEL = 90;
 
+/** El dueño puso a todos en Plata para partir (20-dic-2026). Nadie baja de ahí
+ * hasta haber tenido una ventana completa desde ese día: desde el 19-mar-2027
+ * manda solo la cantidad de pasadas, y quien tenga menos de 5 pasa a Bronce. */
+export const PARTIDA_EN_PLATA = "2026-12-20";
+
 /** Primer día ("YYYY-MM-DD", Chile) que entra en la ventana que termina hoy. */
 export function inicioVentanaNivel(ahora: Date = new Date()): string {
   return sumarDias(diaCaja(ahora.toISOString()), -(DIAS_VENTANA_NIVEL - 1));
@@ -87,7 +92,8 @@ export interface EstadoNivel {
 
 export function estadoNivel(ingresos: readonly Pasada[], ahora: Date = new Date()): EstadoNivel {
   const pasadas = pasadasVentana(ingresos, ahora);
-  const nivel = nivelPorPasadas(pasadas);
+  const enPartida = inicioVentanaNivel(ahora) < PARTIDA_EN_PLATA;
+  const nivel = nivelPorPasadas(enPartida ? Math.max(pasadas, NIVELES[1].desde) : pasadas);
   const siguiente = NIVELES[NIVELES.indexOf(nivel) + 1] ?? null;
   if (!siguiente) return { nivel, pasadas, siguiente: null, faltaParaSubir: 0, avance: 1 };
   return {
@@ -95,6 +101,6 @@ export function estadoNivel(ingresos: readonly Pasada[], ahora: Date = new Date(
     pasadas,
     siguiente,
     faltaParaSubir: siguiente.desde - pasadas,
-    avance: (pasadas - nivel.desde) / (siguiente.desde - nivel.desde),
+    avance: Math.max(0, pasadas - nivel.desde) / (siguiente.desde - nivel.desde),
   };
 }

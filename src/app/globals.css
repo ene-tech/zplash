@@ -3868,14 +3868,54 @@ body:has(.aviso-cookies) #app {
   line-height: 1.15;
   letter-spacing: -0.03em;
 }
-.app-saludo p {
-  /* Los colores de NivelBadge son fondos oscuros: acá se aclaran para el texto. */
-  min-height: 18px;
+.app-saludo > p {
   margin: 4px 0 0;
-  color: color-mix(in srgb, var(--nivel, var(--gray)) 45%, #fff);
+  color: var(--gray);
+  font-size: 14px;
+}
+.app-categoria {
+  /* Los colores de NivelBadge son fondos oscuros: acá se aclaran. */
+  --claro: color-mix(in srgb, var(--nivel, var(--gray)) 45%, #fff);
+  min-height: 54px;
+  margin-top: 4px;
+}
+.app-categoria p {
+  margin: 0;
+  color: var(--claro);
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
+}
+.app-categoria ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.app-categoria li {
+  color: var(--gray);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.app-categoria li.actual {
+  color: var(--white);
+  font-weight: 700;
+}
+.app-categoria span {
+  display: block;
+  height: 4px;
+  margin-bottom: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+}
+.app-categoria i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--claro);
 }
 .app-tabs-contenido :is(.card, .vehicle-card) {
   border-radius: 20px;

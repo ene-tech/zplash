@@ -107,7 +107,7 @@ describe("POST /api/cliente/mi-cuenta/agregar-cupon", () => {
   // Los emitidos se cuentan por correo: con el de otra cuenta encima, la que
   // lo guarda no recibiría el suyo.
   it("no se queda con el regalo de fidelidad de una cuenta eliminada", async () => {
-    fila({ id: "fidelidad-i12", tipo: "vale", nombreLote: "Regalo fidelidad" });
+    fila({ id: "fidelidad-i8", tipo: "vale", nombreLote: "Tarjeta de fidelidad" });
     const res = await pedir({ codigo: "K7M4PQ" });
 
     expect(res.status).toBe(409);

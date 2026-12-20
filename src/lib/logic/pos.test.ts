@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armarVentaPos, descuentoDeCarrito, rebajaDescuento, resolverDescuentoPos, type DatosVentaPos } from "./pos";
+import { armarVentaPos, rebajaDescuento, resolverDescuentoPos, type DatosVentaPos } from "./pos";
 import type { Cupon } from "@/types";
 
 const base: DatosVentaPos = {
@@ -160,15 +160,9 @@ describe("resolverDescuentoPos", () => {
     expect(resolverDescuentoPos("ABC123", "", [cupon({ tipo: "vale" })], []).ok).toBe(false);
   });
 
-  it("el regalo de fidelidad sí se usa en la tienda, una vez y dentro de su plazo", () => {
-    const regalo = { id: "fidelidad-i12", tipo: "vale" as const, nombreLote: "Regalo fidelidad", valor: 0 };
-    expect(resolverDescuentoPos("ABC123", "", [cupon(regalo)], []).ok).toBe(true);
-    expect(resolverDescuentoPos("ABC123", "", [cupon({ ...regalo, usado: true })], []).ok).toBe(false);
-    expect(resolverDescuentoPos("ABC123", "", [cupon({ ...regalo, fechaCaducidad: "2020-01-01T00:00:00.000Z" })], []).ok).toBe(false);
-  });
-
-  it("un Pack de Tickets al que le pusieron el nombre del regalo sigue siendo solo para el túnel", () => {
-    expect(resolverDescuentoPos("ABC123", "", [cupon({ tipo: "vale", nombreLote: "Regalo fidelidad" })], []).ok).toBe(false);
+  it("el lavado gratis de la tarjeta de fidelidad no paga productos", () => {
+    const premio = { id: "fidelidad-i8", tipo: "vale" as const, nombreLote: "Tarjeta de fidelidad", valor: 0 };
+    expect(resolverDescuentoPos("ABC123", "", [cupon(premio)], []).ok).toBe(false);
   });
 
   it("los cupones del lavado se rechazan siempre, con o sin cliente, avisando que van en el mesón", () => {
@@ -187,23 +181,5 @@ describe("rebajaDescuento", () => {
     expect(rebajaDescuento({ valor: 10, esPorcentaje: true }, 4990)).toBe(499);
     expect(rebajaDescuento({ valor: 99999, esPorcentaje: false }, 5000)).toBe(5000);
     expect(rebajaDescuento({ valor: -500, esPorcentaje: false }, 5000)).toBe(0);
-  });
-});
-
-describe("descuentoDeCarrito", () => {
-  it("el regalo paga una unidad, la del producto más caro", () => {
-    const regalo = { id: "fidelidad-i12", valor: 0, esPorcentaje: false, codigo: "ABC123" };
-    const descuento = descuentoDeCarrito(regalo, base.lineas);
-    expect(descuento.valor).toBe(2990);
-    const r = armarVentaPos({ ...base, descuento });
-    expect("venta" in r && r.venta.precio).toBe(2000);
-    const solo = [{ productoId: "b", cantidad: 1, precioUnitario: 2990 }];
-    const gratis = armarVentaPos({ ...base, lineas: solo, metodoPago: undefined, descuento: descuentoDeCarrito(regalo, solo) });
-    expect("venta" in gratis && gratis.venta.precio).toBe(0);
-  });
-
-  it("los demás códigos quedan igual", () => {
-    const vale = { id: "c1", valor: 2000, esPorcentaje: false };
-    expect(descuentoDeCarrito(vale, base.lineas)).toBe(vale);
   });
 });

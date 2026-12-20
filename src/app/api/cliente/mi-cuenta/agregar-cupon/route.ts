@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     // saldría el propio (ver regalosPorEmitir en @/lib/regaloFidelidad).
     if (esRegaloFidelidad(cupon) && !cupon.email) {
       return NextResponse.json(
-        { ok: false, error: "Ese regalo no se guarda en la cuenta: dinos el código al llegar al local." },
+        { ok: false, error: "Ese lavado gratis no se guarda en la cuenta: dinos el código al llegar al local." },
         { status: 409 }
       );
     }

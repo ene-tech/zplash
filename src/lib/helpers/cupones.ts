@@ -1,7 +1,6 @@
 import type { Cliente, Cupon, Venta } from "@/types";
 import { findClient } from "./clientes";
 import { diaCaja, finDelDiaSantiago, fmtCaducidad, fmtFecha } from "./fechas";
-import { esRegaloFidelidad } from "./fidelidad";
 import {
   DIAS_PROMO_VIP,
   HORAS_VENTANA_RECOMPRA_PACK,
@@ -665,8 +664,7 @@ export function cuponDelLoteUsadoPorPatente(
  * Distinto de valorCupon (@/components/tabs/ventaEmpresa/useCuponesList), que
  * es la vista del admin y muestra lo que costó el cupón: un "vale" de un pack
  * pagado sigue siendo un lavado gratis para quien lo canjea. */
-export function beneficioCupon(c: Pick<Cupon, "tipo" | "valor" | "esPorcentaje"> & { id?: string }): string {
-  if (esRegaloFidelidad(c)) return "Lavado gratis o un producto Zuper";
+export function beneficioCupon(c: Pick<Cupon, "tipo" | "valor" | "esPorcentaje">): string {
   if (c.tipo !== "descuento") return "Lavado gratis";
   return c.esPorcentaje ? `${c.valor}% de descuento` : `${fmtCLP(c.valor)} de descuento`;
 }

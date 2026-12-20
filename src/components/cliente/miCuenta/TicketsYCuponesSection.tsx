@@ -23,8 +23,6 @@ export interface CuponCuenta {
   /** Solo en un Pack de Tickets web de este correo: se gestiona en PacksTicketsGestion. */
   loteId: string | null;
   tipo: "vale" | "descuento";
-  /** El regalo de la tarjeta de fidelidad: un lavado o un producto Zuper. */
-  regaloFidelidad: boolean;
   /** Lo canjea cualquier patente tipeando el código en el local. */
   abierto: boolean;
   /** Abierto, disponible y no "solo web": se puede regalar por WhatsApp. */
@@ -37,9 +35,7 @@ export function linkCompartir(c: CuponCuenta): string {
   const regalo =
     c.tipo === "descuento"
       ? `${c.beneficio} en el Lavado Full Túnel de Zplash`
-      : c.regaloFidelidad
-        ?"un lavado gratis o un producto Zuper en Zplash, lo que prefieras"
-        : "un lavado gratis en Zplash";
+      : "un lavado gratis en Zplash";
   const texto =
     `¡Hola! Te regalo ${regalo} 🎁🚗\n` +
     `Usa el código *${c.codigo}*: dilo al pagar en el local.\n` +

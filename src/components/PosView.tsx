@@ -16,7 +16,7 @@ import {
   uidVenta,
 } from "@/lib/helpers";
 import { clientePorPatente, cotizarVentaPos, registrarVentaPos, type VentaPosInput } from "@/lib/serverActions";
-import { descuentoDeCarrito, rebajaDescuento, type LineaPos } from "@/lib/logic";
+import { rebajaDescuento, type LineaPos } from "@/lib/logic";
 import { anularPosIntegrado } from "@/lib/posIntegrado";
 import type { Cliente, DatosFacturacion, PagoInfo, Producto } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ export default function PosView() {
   // pintar la rebaja mientras se arma el carrito. El cobro lo vuelve a
   // validar y lo quema dentro de la transacción de la venta.
   const [codigoDescuento, setCodigoDescuento] = useState("");
-  const [descuento, setDescuento] = useState<{ id: string; codigo: string; beneficio: string; valor: number; esPorcentaje: boolean } | null>(null);
+  const [descuento, setDescuento] = useState<{ codigo: string; beneficio: string; valor: number; esPorcentaje: boolean } | null>(null);
   const [validandoCodigo, setValidandoCodigo] = useState(false);
   const buscadorRef = useRef<HTMLInputElement>(null);
 
@@ -191,7 +191,7 @@ export default function PosView() {
   const subtotal = carrito.reduce((s, l) => s + (l.cantidad || 0) * (l.precioUnitario || 0), 0);
   // Mismo cálculo que armarVentaPos; el monto que se cobra de verdad lo
   // confirma el servidor antes de abrir el pago.
-  const rebaja = rebajaDescuento(descuento && descuentoDeCarrito(descuento, carrito), subtotal);
+  const rebaja = rebajaDescuento(descuento, subtotal);
   const total = subtotal - rebaja;
   const unidades = carrito.reduce((s, l) => s + (l.cantidad || 0), 0);
   const empresa = data.empresas.find((e) => e.id === empresaId);
@@ -238,8 +238,8 @@ export default function PosView() {
       if (r.descuento) {
         // Se guarda la regla (monto fijo o %), no el monto: así la rebaja se
         // recalcula sola si el carrito cambia después de aplicar el código.
-        const { id, beneficio, valor, esPorcentaje } = r.descuento;
-        setDescuento({ id, codigo, beneficio, valor, esPorcentaje });
+        const { beneficio, valor, esPorcentaje } = r.descuento;
+        setDescuento({ codigo, beneficio, valor, esPorcentaje });
         setCodigoDescuento(codigo);
       }
     } catch (error) {

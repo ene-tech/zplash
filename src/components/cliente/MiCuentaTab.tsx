@@ -358,7 +358,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
       <div className="app-tabs-contenido">
         {pestana === "inicio" && (
           <>
-            <SaludoApp nombre={sesion.nombre} nivel={rewards?.nivel.nivel} />
+            <SaludoApp nombre={sesion.nombre} categoria={rewards?.nivel} />
             {avisosArriba}
             {sesion.vehiculos.length === 0 && sinVehiculos}
             {rewards && (

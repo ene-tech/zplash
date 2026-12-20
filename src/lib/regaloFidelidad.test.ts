@@ -13,24 +13,24 @@ describe("regalosPorEmitir", () => {
   const ids = (l: ReturnType<typeof lavados>, emitidos: string[] = []) => regalosPorEmitir("ana@correo.cl", l, emitidos, ahora).map((r) => r.id);
 
   it("un ticket abierto por tarjeta completa, válido 30 días", () => {
-    expect(ids(lavados(9))).toEqual([]);
-    const [r, ...resto] = regalosPorEmitir("ana@correo.cl", lavados(10), [], ahora);
+    expect(ids(lavados(7))).toEqual([]);
+    const [r, ...resto] = regalosPorEmitir("ana@correo.cl", lavados(8), [], ahora);
     expect(resto).toEqual([]);
-    expect(r).toMatchObject({ id: "fidelidad-i10", tipo: "vale", email: "ana@correo.cl", nombreLote: "Regalo fidelidad" });
+    expect(r).toMatchObject({ id: "fidelidad-i8", tipo: "vale", email: "ana@correo.cl", nombreLote: "Tarjeta de fidelidad" });
     expect(r.patentesAutorizadas).toBeUndefined();
     // 23:59:59 del 19 de enero en Chile.
     expect(new Date(r.fechaCaducidad).toISOString().slice(0, 16)).toBe("2027-01-20T02:59");
   });
 
   it("no repite los que ya emitió", () => {
-    expect(ids(lavados(19), ["fidelidad-i10"])).toEqual([]);
-    expect(ids(lavados(20), ["fidelidad-i10"])).toEqual(["fidelidad-i20"]);
-    expect(ids(lavados(20))).toEqual(["fidelidad-i10", "fidelidad-i20"]);
+    expect(ids(lavados(17), ["fidelidad-i8"])).toEqual([]);
+    expect(ids(lavados(18), ["fidelidad-i8"])).toEqual(["fidelidad-i18"]);
+    expect(ids(lavados(18))).toEqual(["fidelidad-i8", "fidelidad-i18"]);
   });
 
   it("borrar un ingreso ya premiado no regala otro", () => {
-    const sinUno = [...lavados(10).filter((l) => l.id !== "i5"), ...lavados(1, 11)];
-    expect(ids(sinUno, ["fidelidad-i10"])).toEqual([]);
-    expect(ids([...sinUno, ...lavados(10, 12)], ["fidelidad-i10"])).toEqual(["fidelidad-i21"]);
+    const sinUno = [...lavados(8).filter((l) => l.id !== "i5"), ...lavados(1, 9)];
+    expect(ids(sinUno, ["fidelidad-i8"])).toEqual([]);
+    expect(ids([...sinUno, ...lavados(10, 10)], ["fidelidad-i8"])).toEqual(["fidelidad-i19"]);
   });
 });

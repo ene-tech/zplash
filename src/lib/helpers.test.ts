@@ -1601,10 +1601,6 @@ describe("beneficioCupon", () => {
   it("un vale es lavado gratis aunque el lote se haya pagado", () => {
     expect(beneficioCupon({ tipo: "vale", valor: 8000 })).toBe("Lavado gratis");
   });
-
-  it("el regalo de fidelidad es un lavado o un producto", () => {
-    expect(beneficioCupon({ id: "fidelidad-i12", tipo: "vale", valor: 0 })).toBe("Lavado gratis o un producto Zuper");
-  });
 });
 
 describe("montoDescuento", () => {

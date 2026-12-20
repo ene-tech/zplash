@@ -35,7 +35,6 @@ import {
 import {
   armarDevolucionPos,
   armarVentaPos,
-  descuentoDeCarrito,
   resolverDescuentoPos,
   type LineaDevolucion,
   type LineaPos,
@@ -201,7 +200,7 @@ async function prepararVentaPos(db: DbOrTx, input: VentaPosInput, sesion: Sesion
     nombre: input.nombre,
     notas: input.notas,
     datosFactura: input.datosFactura,
-    descuento: cupon && descuentoDeCarrito(cupon, input.lineas),
+    descuento: cupon,
   });
   if ("error" in armado) throw new RechazoVenta(armado.error);
   return { ...armado, cupon, patente, ids };
@@ -226,7 +225,7 @@ export async function clientePorPatente(patente: string): Promise<Cliente | null
 }
 
 export type CotizacionPos =
-  | { ok: true; bruto: number; total: number; descuento?: { id: string; codigo: string; beneficio: string; monto: number; valor: number; esPorcentaje: boolean } }
+  | { ok: true; bruto: number; total: number; descuento?: { codigo: string; beneficio: string; monto: number; valor: number; esPorcentaje: boolean } }
   | { ok: false; error: string };
 
 /** Total que va a cobrar registrarVentaPos, calculado igual que ella pero sin
@@ -252,7 +251,6 @@ export async function cotizarVentaPos(input: VentaPosInput): Promise<CotizacionP
       total: v.venta.precio,
       descuento: v.cupon
         ? {
-            id: v.cupon.id,
             codigo: v.cupon.codigo,
             beneficio: beneficioCupon(v.cupon),
             monto: bruto - v.venta.precio,

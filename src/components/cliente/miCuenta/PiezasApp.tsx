@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { animate, motion, useReducedMotion } from "motion/react";
 import { Gift, House, ShoppingBag, Ticket, UserRound, type LucideIcon } from "lucide-react";
 import { fmtFecha } from "@/lib/helpers";
-import type { Nivel } from "@/lib/helpers/niveles";
+import { NIVELES, type EstadoNivel } from "@/lib/helpers/niveles";
 import { COLOR_NIVEL } from "@/components/NivelBadge";
 
 // Piezas visuales que solo usa Mi Cuenta dentro de la app nativa (ver
@@ -35,18 +35,36 @@ function Numero({ valor }: { valor: number }) {
   return <>{quieto ? valor : visto}</>;
 }
 
-export function SaludoApp({ nombre, nivel }: { nombre: string | null; nivel?: Nivel }) {
+export function SaludoApp({ nombre, categoria }: { nombre: string | null; categoria?: EstadoNivel }) {
   const hora = new Date().getHours();
   const saludo = hora < 12 ? "Buenos días" : hora < 20 ? "Buenas tardes" : "Buenas noches";
   const primero = nombre?.trim().split(/\s+/)[0] ?? "";
   // Muchas fichas vienen escritas en mayúsculas desde el mesón.
   const corto = primero ? primero.charAt(0).toUpperCase() + primero.slice(1).toLowerCase() : "";
+  const actual = NIVELES.findIndex((n) => n.id === categoria?.nivel.id);
   return (
     <header className="app-saludo">
       <h1>{corto ? `${saludo}, ${corto}` : saludo}</h1>
-      {/* El renglón existe desde el principio: la categoría llega después y no
+      {/* El espacio existe desde el principio: la categoría llega después y no
           tiene que empujar lo de abajo. */}
-      <p style={nivel && ({ "--nivel": COLOR_NIVEL[nivel.id] } as React.CSSProperties)}>{nivel && `Categoría ${nivel.nombre}`}</p>
+      <div className="app-categoria" style={categoria && ({ "--nivel": COLOR_NIVEL[categoria.nivel.id] } as React.CSSProperties)}>
+        {categoria && (
+          <>
+            <p>Categoría {categoria.nivel.nombre}</p>
+            <ol>
+              {NIVELES.map((n, i) => (
+                <li key={n.id} className={i === actual ? "actual" : undefined} aria-current={i === actual ? "step" : undefined}>
+                  {/* Cada tramo se llena con lo avanzado hacia la categoría siguiente. */}
+                  <span aria-hidden>
+                    <i style={{ width: `${i < actual ? 100 : i === actual ? Math.max(8, categoria.avance * 100) : 0}%` }} />
+                  </span>
+                  {n.nombre}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </div>
     </header>
   );
 }

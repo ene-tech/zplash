@@ -2,9 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useApp } from "@/context/AppContext";
-import { beneficioCupon, fmtCaducidad, fmtCLP, fmtFecha, fmtHora } from "@/lib/helpers";
+import { fmtCaducidad, fmtCLP, fmtFecha, fmtHora } from "@/lib/helpers";
 import { desgloseVenta, indexarCuponesPorCodigo } from "@/lib/helpers/desgloseVenta";
-import { esRegaloFidelidad } from "@/lib/helpers/fidelidad";
 import type { Cupon } from "@/types";
 import { buscarCuponVigente } from "./reglaVigente";
 
@@ -89,9 +88,7 @@ export default function ConsultaCodigo() {
           </div>
           <div>
             {cupon.tipo === "vale"
-              ? esRegaloFidelidad(cupon)
-                ? beneficioCupon(cupon)
-                : "Lavado de regalo (ticket)"
+              ? "Lavado de regalo (ticket)"
               : cupon.esPorcentaje
                 ? `${cupon.valor}% de descuento`
                 : `${fmtCLP(cupon.valor)} de descuento`}
