@@ -1,14 +1,16 @@
 import crypto from "crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { atenderDmInstagram } from "@/lib/instagram/cuponSeguidor";
+import { enviarLinkSorteo, pideLinkSorteo } from "@/lib/instagram/linkSorteo";
 import { rateLimited } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
 // Webhook de mensajes directos de Instagram (campo "messages" del objeto
-// "instagram" en la app de Meta). Hoy solo atiende el descuento por seguirnos:
+// "instagram" en la app de Meta). Atiende el descuento por seguirnos:
 // quien responde ZPLASH a una historia (o lo escribe por DM) recibe su link
-// (ver @/lib/instagram/cuponSeguidor). El resto de los DM no se toca.
+// (ver @/lib/instagram/cuponSeguidor). Quien escribe LAVADO recibe el link del
+// sorteo (ver @/lib/instagram/linkSorteo). El resto de los DM no se toca.
 //
 // Mismo secreto y token de verificación que el webhook de WhatsApp, salvo que
 // se configuren los propios de Instagram.
@@ -74,7 +76,7 @@ export async function POST(request: NextRequest) {
       if (mid && (await rateLimited(`instagram-mid:${mid}`, 1, 24 * 60 * 60 * 1000))) continue;
       // Después de responderle a Meta: consulta el perfil y manda el DM, y
       // Meta reintenta si no recibe el 200 a tiempo.
-      after(() => atenderDmInstagram(igId, texto).catch((error) => console.error("Error atendiendo DM de Instagram", igId, error)));
+      after(() => (pideLinkSorteo(texto) ? enviarLinkSorteo(igId) : atenderDmInstagram(igId, texto)).catch((error) => console.error("Error atendiendo DM de Instagram", igId, error)));
     }
   }
   return NextResponse.json({ ok: true });
