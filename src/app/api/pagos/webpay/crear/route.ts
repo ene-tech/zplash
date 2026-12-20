@@ -135,6 +135,11 @@ export async function POST(request: NextRequest) {
     if (cantidadPlanes > 1) {
       return NextResponse.json({ error: "Solo se puede pagar un plan por transacción" }, { status: 400 });
     }
+    // El upgrade va una vez por lavado: cada ítem se valida abajo contra las
+    // ventas ya guardadas, así que repetido en el carrito pasaría todas las veces.
+    if (body.items.filter((i) => i.tipo === "upgrade_pack" || i.tipo === "upgrade_descuento").length > 1) {
+      return NextResponse.json({ error: "Esta promoción se puede comprar una sola vez" }, { status: 400 });
+    }
     // Cliente non grato (ver nonGrato en @/db/schema/clientes): no compra nada.
     if ((await buscarClientePorPatente(patente))?.nonGrato) {
       return NextResponse.json({ error: MENSAJE_PAGO_NON_GRATO }, { status: 403 });

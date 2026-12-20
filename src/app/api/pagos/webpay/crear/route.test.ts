@@ -93,6 +93,18 @@ describe("POST /api/pagos/webpay/crear", () => {
       expect(insertados[1]).toMatchObject([{ tipo: "upgrade_descuento", nombre: UPGRADE_DESCUENTO_KEY, monto: PRECIO_UPGRADE_DESCUENTO }]);
     });
 
+    it("repetido en el mismo carrito no inicia el pago: va una vez por lavado", async () => {
+      h.cliente = { id: "c1", nombre: "Juan", patente: "AB1234", creadoEn: "2026-01-01T00:00:00.000Z" };
+      h.ofertas = { upgradeDescuento: { precio: PRECIO_UPGRADE_DESCUENTO, tickets: 2, vence: "2027-01-17T02:59:59.000Z" } };
+      const res = await pedir({
+        patente: "AB1234",
+        telefono: "+56912345678",
+        items: [{ tipo: "upgrade_descuento" }, { tipo: "upgrade_descuento" }],
+      });
+      expect(res.status).toBe(400);
+      expect(create).not.toHaveBeenCalled();
+    });
+
     it("sin la oferta vigente (o sin ficha) no inicia el pago", async () => {
       h.cliente = { id: "c1", nombre: "Juan", patente: "AB1234", creadoEn: "2026-01-01T00:00:00.000Z" };
       // Solo le corresponde el de la Promo 4: no sirve para cobrar este.
