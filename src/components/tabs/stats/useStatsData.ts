@@ -98,7 +98,14 @@ function calcularStats(data: AppData, desde: string, hasta: string, patentesOnec
   // El lavado extra plan se grababa como "Lavado único" hasta el 26-oct-2026:
   // sigue en el mismo grupo para que los períodos se puedan comparar.
   const tiposLavadoUnico = new Set(["Lavado único", LAVADO_EXTRA_PLAN_TIPO, LAVADO_UNICO_WEB_KEY, SOLO_TUNEL_KEY, `${SOLO_TUNEL_KEY} (Web)`]);
-  const tiposPacks = new Set(["Cupón Venta Empresa", UPGRADE_PACK_KEY, UPGRADE_DESCUENTO_KEY, PROMO_VIP_KEY, PROMO_RECOMPRA_2_KEY]);
+  // Los dos upgrades del lavado único también se venden en Mi Cuenta, y ahí la
+  // venta queda marcada esServicioAdicional: sin su variante " (Web)" ese monto
+  // se sumaba en "Limpiezas" en vez de en los tickets.
+  const tiposPacks = new Set(["Cupón Venta Empresa", PROMO_VIP_KEY, PROMO_RECOMPRA_2_KEY]);
+  for (const key of [UPGRADE_PACK_KEY, UPGRADE_DESCUENTO_KEY]) {
+    tiposPacks.add(key);
+    tiposPacks.add(`${key} (Web)`);
+  }
   for (const id of IDS_PROMOS_LAVADOS) {
     tiposPacks.add(PROMOS_LAVADOS[id].key);
     tiposPacks.add(`${PROMOS_LAVADOS[id].key} (Web)`);
