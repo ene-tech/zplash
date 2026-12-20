@@ -9,6 +9,7 @@ import { cuponFromRow, cuponesDeLaCuentaWhere } from "@/lib/dataAccess/cupones";
 import { preciosFromRows } from "@/lib/dataAccess/precios";
 import {
   ESTADOS_TARJETA_VIVA,
+  PREFIJO_VALE_TIENDA,
   beneficioCupon,
   calcularOfertasPlan,
   correoDeCuenta,
@@ -19,6 +20,7 @@ import {
   ofertaConCupon,
   pasesIncluidos,
   planVigente,
+  restriccionDeUso,
   visitasPeriodoPlan,
   type OfertaPlan,
 } from "@/lib/helpers";
@@ -83,6 +85,12 @@ async function cuponesDeLaCuenta(email: string, clienteIds: string[]) {
         esTicketGestionable(c) && (c.email || "").trim().toLowerCase() === emailSesion ? loteIdDeTicket(c.id) : null,
       tipo: c.tipo,
       regaloFidelidad: esRegaloFidelidad(c),
+      // Se anuncia en Inicio de la app (ver beneficiosDeLaCuenta): hoy se puede
+      // usar y, si es descuento, es del lavado y vale en el local. Los del plan
+      // y los solo web ya salen por patente en `descuentos`.
+      anunciable:
+        !restriccionDeUso(c) &&
+        (c.tipo !== "descuento" || (c.canal !== "web" && !c.soloClientesNuevos && !c.unUsoPorPatente && !esCuponSoloX3(c) && !c.nombreLote.startsWith(PREFIJO_VALE_TIENDA))),
       abierto,
       // Uno "solo web" no se comparte: la web no pide código, así que quien lo
       // reciba no tendría dónde usarlo. Tampoco uno con condiciones que el mesón

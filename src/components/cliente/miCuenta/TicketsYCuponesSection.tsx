@@ -27,6 +27,8 @@ export interface CuponCuenta {
   abierto: boolean;
   /** Abierto, disponible y no "solo web": se puede regalar por WhatsApp. */
   compartible: boolean;
+  /** Se puede usar hoy en un lavado: va en Inicio de la app. */
+  anunciable: boolean;
 }
 
 /** Link de WhatsApp con el mensaje para regalar el código: wa.me sin número

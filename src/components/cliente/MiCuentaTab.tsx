@@ -28,6 +28,8 @@ import { Aparece, BarraPestanas, SaludoApp, type Pestana } from "@/components/cl
 import { FilaEnVivo } from "@/components/cliente/miCuenta/FilaEnVivo";
 import { RewardsApp, type Rewards } from "@/components/cliente/miCuenta/RewardsApp";
 import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
+import { BeneficiosApp } from "@/components/cliente/miCuenta/BeneficiosApp";
+import { beneficiosDeLaCuenta } from "@/lib/helpers/beneficiosCuenta";
 import { ChasisApp } from "@/components/cliente/miCuenta/ChasisApp";
 import { ComprarAbierto } from "@/components/cliente/miCuenta/ComprarAbierto";
 import Patente from "@/components/cliente/Patente";
@@ -366,6 +368,11 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             <SaludoApp nombre={sesion.nombre} categoria={rewards?.nivel} />
             {avisosArriba}
             {sesion.vehiculos.length === 0 && sinVehiculos}
+            <BeneficiosApp
+              beneficios={beneficiosDeLaCuenta({ patentes: sesion.vehiculos.map((v) => v.patente), descuentos, ofertas, ticketsReactivacion, cupones })}
+              variosAutos={sesion.vehiculos.length > 1}
+              onIr={(b) => (b.destino === "comprar" && b.patente ? irAComprar(b.patente) : cambiarPestana("tickets"))}
+            />
             {rewards && (
               <Aparece>
                 <RewardsApp fidelidad={rewards.fidelidad} regaloDisponible={rewards.regaloDisponible} />

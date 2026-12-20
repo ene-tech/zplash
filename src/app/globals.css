@@ -4072,6 +4072,67 @@ body:has(.aviso-cookies) #app {
   overflow-wrap: anywhere;
 }
 
+/* Descuentos y promociones en Inicio (miCuenta/BeneficiosApp.tsx). */
+.app-beneficios {
+  margin-bottom: 26px;
+}
+.app-beneficios ul {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.app-beneficio {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--green) 35%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--green) 11%, transparent);
+  color: var(--white);
+  font: inherit;
+  text-align: left;
+}
+button.app-beneficio {
+  cursor: pointer;
+}
+.app-beneficio > b {
+  min-width: 78px;
+  color: var(--green);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.app-beneficio > span {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.app-beneficio small {
+  color: var(--gray);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.app-beneficio .patente-cl {
+  margin-top: 3px;
+  font-size: 11px;
+  padding: 1px 6px;
+}
+.app-beneficio svg {
+  flex-shrink: 0;
+  color: var(--gray);
+}
+
 /* Tarjeta de sellos en Inicio (miCuenta/RewardsApp.tsx). */
 .app-rewards {
   display: grid;
