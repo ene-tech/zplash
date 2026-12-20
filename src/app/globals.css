@@ -4189,8 +4189,64 @@ body:has(.aviso-cookies) #app {
 .opciones-compra.app .opciones-compra-sep {
   margin: 0 0 -4px;
 }
-.offer-card > .opcion-compra--numero {
+/* Para qué patente se compra: cada una como su placa, y "Abierto" con la misma
+   forma en dorado. La elegida lleva el aro. */
+.app-elegir {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -7px 8px;
+}
+.app-elegir button {
+  min-height: 48px;
+  padding: 6px 7px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* Con este tamaño caben tres por fila en un teléfono común. */
+.app-elegir .patente-cl {
+  display: block;
+  padding: 5px 8px;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}
+.app-elegir .patente-cl.abierto {
+  background: var(--gold-relleno);
+}
+.app-elegir [aria-pressed="false"] .patente-cl {
+  opacity: 0.6;
+}
+.app-elegir [aria-pressed="true"] .patente-cl {
+  outline: 3px solid var(--gold-relleno);
+  outline-offset: 2px;
+}
+/* Los productos sueltos: el renglón y, debajo, sus condiciones en chico. */
+.app-oferta {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 22px;
+}
+.app-oferta > .opcion-compra--numero {
   margin-top: 30px;
+}
+.app-oferta :is(.hint, .msg) {
+  margin: 0;
+  color: var(--gray);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+/* !important: los textos que comparte con la web traen su margen en línea. */
+.app-oferta > .hint {
+  order: 1;
+  margin: 8px 0 0 !important;
+}
+.app-notas .hint {
+  margin: 0 !important;
+}
+.app-notas {
+  display: grid;
+  gap: 6px;
+  margin-top: -20px;
 }
 .opcion-compra--numero {
   min-height: 72px;
@@ -4202,6 +4258,11 @@ body:has(.aviso-cookies) #app {
 .opcion-compra--numero.opcion-compra--plan {
   border: 2px solid var(--gold-relleno);
   background: #fff8e1;
+}
+/* Borde dorado: la parte del número que se sale cae sobre el fondo oscuro. */
+.opcion-compra--numero > :first-child {
+  -webkit-text-stroke: 3px var(--gold-relleno);
+  paint-order: stroke fill;
 }
 .opcion-compra--numero .oc-texto {
   flex: 1;

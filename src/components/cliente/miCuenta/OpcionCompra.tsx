@@ -16,7 +16,8 @@ export function OpcionCompra({
   onClick,
   disabled,
 }: {
-  numero?: number;
+  /** Texto ("10+") si es un mínimo: va más chico porque ocupa más ancho. */
+  numero?: number | string;
   titulo: string;
   sub: string;
   precio: string;
@@ -33,7 +34,16 @@ export function OpcionCompra({
   const clases = ["opcion-compra", plan && "opcion-compra--plan", numero != null && "opcion-compra--numero tarjeta-clara"];
   return (
     <button type="button" className={clases.filter(Boolean).join(" ")} onClick={onClick} disabled={disabled}>
-      {numero != null && <NumeroLavados lavados={numero} className="-mt-[30px] ml-0 self-start text-[76px] leading-[0.8] max-[370px]:text-[60px]" />}
+      {numero != null && (
+        <NumeroLavados
+          lavados={numero}
+          className={
+            typeof numero === "string"
+              ? "-mt-[26px] ml-0 self-start text-[56px] leading-[0.8] tracking-tighter max-[370px]:text-[46px]"
+              : "-mt-[30px] ml-0 self-start text-[76px] leading-[0.8] max-[370px]:text-[60px]"
+          }
+        />
+      )}
       <span className="oc-texto">
         <span className="oc-titulo">
           {corto ? (

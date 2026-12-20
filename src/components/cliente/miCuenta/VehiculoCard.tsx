@@ -134,6 +134,9 @@ export function VehiculoCard({
   // grande (ver OpcionCompra); la web sigue con sus botones.
   const enApp = vista === "ofertas";
   const num = (n: number) => (enApp ? n : undefined);
+  // ...y van sueltos, sin recuadro ni títulos (pedido del dueño, 20-dic-2026):
+  // la patente ya está elegida arriba. Solo quedan las condiciones, en chico.
+  const caja = enApp ? "app-oferta" : "offer-card";
   const verEstado = vista !== "ofertas";
   const verOfertas = vista !== "estado";
   // Mismas condiciones que pintan cada tarjeta de compra más abajo.
@@ -155,6 +158,20 @@ export function VehiculoCard({
     <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
       Se inscribe tu tarjeta para el pago automático mensual y el cobro se hace al instante.
     </div>
+  );
+
+  // Condiciones de los planes a contratar: en la web van antes de las opciones
+  // y en la app justo bajo los planes.
+  const notasPlanes = co && (
+    <>
+      {conDescuento && (
+        <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
+          Tu descuento se aplica en este primer mes. Desde el siguiente, {fmtCLP(co.mensual)}/mes el {PLANES[0]} o{" "}
+          {fmtCLP(co.mensualX3)}/mes el {PLAN_X3}.
+        </div>
+      )}
+      {avisoInscripcion}
+    </>
   );
 
   // Mismo endpoint que AgregarTarjeta pero sin el paso de elegir
@@ -188,7 +205,8 @@ export function VehiculoCard({
   }
 
   return (
-    <div className={vista === "estado" ? `vehicle-card app-hero ${v.estado.cls}` : "vehicle-card"}>
+    <div className={vista === "estado" ? `vehicle-card app-hero ${v.estado.cls}` : enApp ? undefined : "vehicle-card"}>
+      {!enApp && (
       <div className="cabecera">
         <div className="cabecera-id">
           <Patente patente={v.patente} />
@@ -219,6 +237,7 @@ export function VehiculoCard({
           )}
         </div>
       </div>
+      )}
       {verEstado && (
         <>
       {v.vencimiento &&<div style={{ color: "var(--gray)", fontSize: 12.5, marginTop: 6 }}>{v.estado.cls === "bad" ? "Fue válido" : "Válido"} hasta el {fmtVencimiento(v.vencimiento)} (incluido)</div>}
@@ -284,11 +303,11 @@ export function VehiculoCard({
       {oferta && <AvisoPasaAX5 plan={v.plan} vencimiento={v.estado.cls !== "bad" ? v.vencimiento : null} />}
 
       {ra && !(sinOfertaReal && tarjeta) && (
-        <div className="offer-card">
+        <div className={caja}>
           {sinOfertaReal ? (
             <>
               <div className="offer-head">
-                <span className="badge">Recordatorio</span>
+                {!enApp && <span className="badge">Recordatorio</span>}
                 <h4>{ra.diasRestantes === undefined ? "Tu plan está por vencer" : fraseVenceEn(ra.diasRestantes)}</h4>
               </div>
               <div className="msg">
@@ -303,17 +322,19 @@ export function VehiculoCard({
             </>
           ) : (
             <>
-              <div className="offer-head">
-                <span className="badge">Oferta</span>
-                <h4>{ra.diasRestantes === undefined ? "Renovación anticipada disponible" : fraseVenceEn(ra.diasRestantes)}</h4>
-              </div>
-              <div className="msg">Renueva tu {PLANES[0]} ahora mismo a precio preferencial.</div>
               {!enApp && (
+                <>
+                <div className="offer-head">
+                  <span className="badge">Oferta</span>
+                  <h4>{ra.diasRestantes === undefined ? "Renovación anticipada disponible" : fraseVenceEn(ra.diasRestantes)}</h4>
+                </div>
+                <div className="msg">Renueva tu {PLANES[0]} ahora mismo a precio preferencial.</div>
                 <div className="price-row">
                   <span className="old">{fmtCLP(ra.pNormal)}</span>
                   <span className="new">{fmtCLP(ra.pPromo)}</span>
                   <span className="save">Ahorras {fmtCLP(ra.ahorro)}</span>
                 </div>
+                </>
               )}
               <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
                 Renovar ahora suma un mes a la fecha de vencimiento de tu plan actual: no pierdes los días que ya tienes.
@@ -346,7 +367,9 @@ export function VehiculoCard({
         </div>
       )}
       {oferta?.reactivacion && (
-        <div className="offer-card">
+        <div className={caja}>
+          {!enApp && (
+            <>
           <div className="offer-head">
             <span className="badge">Promoción</span>
             <h4>
@@ -354,10 +377,10 @@ export function VehiculoCard({
             </h4>
           </div>
           <div className="msg">Activa tu {PLANES[0]} ahora mismo a precio preferencial.</div>
-          {!enApp && (
             <div className="price-row">
               <span className="new">{fmtCLP(oferta.reactivacion.precio)}</span>
             </div>
+            </>
           )}
           {/* Lo emite tanto el cobro contra la tarjeta guardada (cobrar-oferta)
               como el primer cobro de una tarjeta recién inscrita (ver
@@ -398,7 +421,9 @@ export function VehiculoCard({
         </div>
       )}
       {oferta?.pagoVencido && (
-        <div className="offer-card">
+        <div className={caja}>
+          {!enApp && (
+            <>
           <div className="offer-head">
             <span className="badge">Plan vencido</span>
             <h4>
@@ -406,10 +431,10 @@ export function VehiculoCard({
             </h4>
           </div>
           <div className="msg">Págalo cuando quieras y vuelves a pasar a lavar.</div>
-          {!enApp && (
             <div className="price-row">
               <span className="new">{fmtCLP(oferta.pagoVencido.precio)}</span>
             </div>
+            </>
           )}
           <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
             {ilimitadoVencido(v)
@@ -445,7 +470,9 @@ export function VehiculoCard({
           para esta patente, por Webpay como los packs — no necesita tarjeta
           inscrita. */}
       {oferta?.upgradePack && (
-        <div className="offer-card">
+        <div className={caja}>
+          {!enApp && (
+            <>
           <div className="offer-head">
             <span className="badge">Promoción</span>
             <h4>Completa tu Promo 4 lavados</h4>
@@ -454,17 +481,17 @@ export function VehiculoCard({
             Pagaste un lavado único hace poco. Suma {oferta.upgradePack.tickets} lavados más para esta patente, válidos
             hasta el {fmtCaducidad(oferta.upgradePack.vence)} (incluido).
           </div>
-          {!enApp && (
             <div className="price-row">
               <span className="new">+{fmtCLP(oferta.upgradePack.precio)}</span>
             </div>
+            </>
           )}
           {enApp ? (
             <OpcionCompra
               plan
               numero={oferta.upgradePack.tickets}
-              titulo={pagando === "upgrade_pack" ? "Redirigiendo..." : `Sumar ${oferta.upgradePack.tickets} lavados`}
-              sub="Lavado Full Túnel"
+              titulo={pagando === "upgrade_pack" ? "Redirigiendo..." : `Sumar ${oferta.upgradePack.tickets} lavados Full Túnel`}
+              sub={`Válidos hasta el ${fmtCaducidad(oferta.upgradePack.vence)} (incluido)`}
               precio={`+${fmtCLP(oferta.upgradePack.precio)}`}
               onClick={comprarUpgradePack}
               disabled={ocupado}
@@ -481,7 +508,9 @@ export function VehiculoCard({
           de arriba — se lleva una Promo 2 Lavados entera. Nunca salen los dos
           juntos (ver calcularOfertasPlan). */}
       {oferta?.upgradeDescuento && (
-        <div className="offer-card">
+        <div className={caja}>
+          {!enApp && (
+            <>
           <div className="offer-head">
             <span className="badge">Promoción</span>
             <h4>Suma {oferta.upgradeDescuento.tickets} lavados más</h4>
@@ -490,17 +519,17 @@ export function VehiculoCard({
             Pagaste un lavado con descuento hace poco. Suma {oferta.upgradeDescuento.tickets} lavados más para esta patente,
             válidos hasta el {fmtCaducidad(oferta.upgradeDescuento.vence)} (incluido).
           </div>
-          {!enApp && (
             <div className="price-row">
               <span className="new">+{fmtCLP(oferta.upgradeDescuento.precio)}</span>
             </div>
+            </>
           )}
           {enApp ? (
             <OpcionCompra
               plan
               numero={oferta.upgradeDescuento.tickets}
-              titulo={pagando === "upgrade_descuento" ? "Redirigiendo..." : `Sumar ${oferta.upgradeDescuento.tickets} lavados`}
-              sub="Lavado Full Túnel"
+              titulo={pagando === "upgrade_descuento" ? "Redirigiendo..." : `Sumar ${oferta.upgradeDescuento.tickets} lavados Full Túnel`}
+              sub={`Válidos hasta el ${fmtCaducidad(oferta.upgradeDescuento.vence)} (incluido)`}
               precio={`+${fmtCLP(oferta.upgradeDescuento.precio)}`}
               onClick={comprarUpgradeDescuento}
               disabled={ocupado}
@@ -520,7 +549,9 @@ export function VehiculoCard({
           de descuento y nada más. El plan se contrata inscribiendo la tarjeta,
           igual que en /pagar: es la única forma de pagarlo por web. */}
       {oferta?.contratacion && (
-        <div className="offer-card">
+        <div className={caja}>
+          {!enApp && (
+            <>
           <div className="offer-head">
             <span className="badge">Sin plan</span>
             <h4>Contrata tu plan</h4>
@@ -529,13 +560,9 @@ export function VehiculoCard({
           <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 8 }}>
             Cargo mensual automático a tu tarjeta.
           </div>
-          {conDescuento && (
-            <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
-              Tu descuento se aplica en este primer mes. Desde el siguiente, {fmtCLP(oferta.contratacion.mensual)}/mes el{" "}
-              {PLANES[0]} o {fmtCLP(oferta.contratacion.mensualX3)}/mes el {PLAN_X3}.
-            </div>
+          {notasPlanes}
+            </>
           )}
-          {avisoInscripcion}
           {errInscripcion && <div className="err">{errInscripcion}</div>}
           {/* pedir(), no registrarTarjeta() directo: con tarjeta guardada
               cobra contra ella (confirmación + /cobrar-oferta) y solo manda a
@@ -567,6 +594,7 @@ export function VehiculoCard({
               onClick={() => pedir("contratacion_x3")}
               disabled={ocupado}
             />
+            {enApp && (conDescuento || avisoInscripcion) && <div className="app-notas">{notasPlanes}</div>}
             <div className="opciones-compra-sep">O sin suscripción (válido 30 días)</div>
             {/* Alternativa sin compromiso, por Webpay: pagar un lavado suelto
                 para esta misma patente sin tener que ir a /pagar a tipearla de

@@ -29,6 +29,7 @@ import { FilaEnVivo } from "@/components/cliente/miCuenta/FilaEnVivo";
 import { RewardsApp, type Rewards } from "@/components/cliente/miCuenta/RewardsApp";
 import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
 import { ChasisApp } from "@/components/cliente/miCuenta/ChasisApp";
+import { ComprarAbierto } from "@/components/cliente/miCuenta/ComprarAbierto";
 import Patente from "@/components/cliente/Patente";
 
 interface Tarjeta {
@@ -62,6 +63,10 @@ interface Compra {
 }
 
 const sinCambios = () => () => {};
+
+// En Comprar de la app, elegido en vez de una patente: tickets para cualquier
+// auto. En minúsculas no calza con ninguna patente (van normalizadas).
+const ABIERTO = "abierto";
 
 function CuentaBar({ email, onLogout }: { email: string; onLogout: () => void }) {
   return (
@@ -352,8 +357,8 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   const tickets = <TicketsYCuponesSection cupones={cupones} vehiculos={sesion.vehiculos} onAgregado={cargarMiCuenta} />;
 
   if (nativa) {
-    const patenteCompra = sesion.vehiculos.some((v) => v.patente === patenteComprar) ? patenteComprar : sesion.vehiculos[0]?.patente;
-    const vCompra = sesion.vehiculos.find((v) => v.patente === patenteCompra);
+    // Sin vehículos solo queda "Abierto".
+    const vCompra = patenteComprar === ABIERTO ? undefined : (sesion.vehiculos.find((v) => v.patente === patenteComprar) ?? sesion.vehiculos[0]);
     return (
       <div className="app-tabs-contenido">
         {pestana === "inicio" && (
@@ -371,28 +376,18 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
         )}
         {pestana === "comprar" && (
           <>
-            {sesion.vehiculos.length > 1 && (
-              <>
-                <div style={{ fontSize: 11, color: "var(--gray)", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 8 }}>
-                  Para la patente
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-                  {sesion.vehiculos.map((v) => (
-                    <button
-                      key={v.patente}
-                      type="button"
-                      className={v.patente === patenteCompra ? "btn" : "btn ghost"}
-                      style={{ marginTop: 0, padding: "6px 14px", fontSize: 13, borderRadius: 999 }}
-                      onClick={() => setPatenteComprar(v.patente)}
-                    >
-                      {v.patente}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {vCompra ? vehiculoCard(vCompra, "ofertas") : sinVehiculos}
-            <ChasisApp patente={patenteCompra} />
+            <div className="app-elegir" role="group" aria-label="Para qué patente compras">
+              <button type="button" aria-pressed={!vCompra} onClick={() => setPatenteComprar(ABIERTO)}>
+                <span className="patente-cl abierto">ABIERTO</span>
+              </button>
+              {sesion.vehiculos.map((v) => (
+                <button key={v.patente} type="button" aria-pressed={v === vCompra} onClick={() => setPatenteComprar(v.patente)}>
+                  <Patente patente={v.patente} />
+                </button>
+              ))}
+            </div>
+            {vCompra ? vehiculoCard(vCompra, "ofertas") : <ComprarAbierto />}
+            <ChasisApp patente={vCompra?.patente} />
           </>
         )}
         {pestana === "tickets" && <GestionTicketsApp cupones={cupones} vehiculos={sesion.vehiculos} onCambio={cargarMiCuenta} />}

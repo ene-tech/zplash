@@ -33,7 +33,7 @@ export function FondoPlan() {
   );
 }
 
-export function NumeroLavados({ lavados, className }: { lavados: number; className?: string }) {
+export function NumeroLavados({ lavados, className }: { lavados: number | string; className?: string }) {
   return (
     <span
       aria-hidden="true"
