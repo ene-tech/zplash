@@ -76,6 +76,7 @@ export function useAgendarServicio({
   useEffect(() => {
     if (!tamano) return;
     let vigente = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- el "cargando" parte junto con la consulta
     setCargando(true);
     fetch(`/api/pagos/agenda?servicio=${encodeURIComponent(servicioId)}&tamano=${tamano}${adicionalId ? `&adicional=${encodeURIComponent(adicionalId)}` : ""}`, { cache: "no-store" })
       .then(async (res) => {

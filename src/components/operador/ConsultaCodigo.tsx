@@ -13,6 +13,8 @@ import { buscarCuponVigente } from "./reglaVigente";
 // qué patente y quién lo usó. El código se lee de la base (pudo emitirse o
 // usarse en la tienda después de abrir el mesón); sus ventas e ingresos, de lo
 // ya cargado. No registra nada.
+const yaCaduco = (fechaISO: string) => new Date(fechaISO).getTime() < Date.now();
+
 export default function ConsultaCodigo() {
   const { data } = useApp();
   const [texto, setTexto] = useState("");
@@ -39,7 +41,7 @@ export default function ConsultaCodigo() {
     return [...ventas, ...ingresos].sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
   }, [codigo, data.ventas, data.ingresos]);
 
-  const vencido = cupon ? new Date(cupon.fechaCaducidad).getTime() < Date.now() : false;
+  const vencido = cupon ? yaCaduco(cupon.fechaCaducidad) : false;
   // Si el cupón dice usado pero no hay venta ni ingreso con el código (ej. se
   // aplicó solo por patente), se muestra el uso que guardó el propio cupón.
   const usoDelCupon =
