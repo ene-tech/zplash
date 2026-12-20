@@ -409,7 +409,7 @@ export function useIngresoActions(
     const v = await upgradeYaVendido(cliente.id);
     if (!v) return null;
     const donde = v.tipo.endsWith("(Web)") ? "en la web" : `en el local${v.creadoPor ? ` (${v.creadoPor})` : ""}`;
-    return `Este lavado ya tiene su upgrade: se compró ${donde} el ${fmtFecha(v.fecha)} a las ${fmtHora(v.fecha)}. No lo cobres de nuevo; recarga la página para ver sus tickets.`;
+    return `Este lavado ya tiene su upgrade: se compró ${donde} (${fmtFecha(v.fecha)}, ${fmtHora(v.fecha)}). No lo cobres de nuevo; recarga la página para ver sus tickets.`;
   };
 
   // Upgrade a Promo 4 Lavados (ver UPGRADE_PACK_KEY): cobra el adicional y

@@ -7,14 +7,18 @@ import type { Venta } from "@/types";
 
 let ficha: { id: string }[] = [];
 let estado = "iniciada";
+const sets: Record<string, unknown>[] = [];
+const status = vi.fn();
+vi.mock("@/lib/transbank", () => ({ webpayTransaction: () => ({ status: (t: string) => status(t) }) }));
 vi.mock("@/db", () => ({
   getDb: () => ({
     select: () => ({
       from: () => {
         const join = { innerJoin: () => join, where: () => ({ limit: () => Promise.resolve(ficha) }) };
-        return { ...join, where: () => ({ limit: () => Promise.resolve([{ estado }]) }) };
+        return { ...join, where: () => ({ limit: () => Promise.resolve([{ estado, token: "tok" }]) }) };
       },
     }),
+    update: () => ({ set: (v: Record<string, unknown>) => ({ where: () => (sets.push(v), Promise.resolve()) }) }),
   }),
 }));
 
@@ -43,6 +47,8 @@ describe("conUpgradeSinRepetir", () => {
     estado = "iniciada";
     ventas = [lavado];
     candados.length = 0;
+    sets.length = 0;
+    status.mockResolvedValue({ status: "INITIALIZED" });
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -57,11 +63,22 @@ describe("conUpgradeSinRepetir", () => {
     expect(candados).toEqual(["c1"]);
   });
 
-  it("ya lo tiene: no confirma", async () => {
+  it("repetida pero ya cobrada, o Transbank no contesta: no la anula, queda para la conciliación", async () => {
+    ventas = [lavado, upgrade];
+    status.mockResolvedValue({ status: "AUTHORIZED", response_code: 0 });
+    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toBe(UPGRADE_REPETIDO);
+    status.mockRejectedValue(new Error("caído"));
+    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toBe(UPGRADE_REPETIDO);
+    expect(sets).toEqual([]);
+  });
+
+  it("ya lo tiene: no confirma y la orden queda anulada", async () => {
     ventas = [lavado, upgrade];
     const confirmar = vi.fn();
     expect(await conUpgradeSinRepetir("wp1", confirmar)).toBe(UPGRADE_REPETIDO);
     expect(confirmar).not.toHaveBeenCalled();
+    expect(status).toHaveBeenCalledWith("tok");
+    expect(sets).toEqual([expect.objectContaining({ estado: "anulada" })]);
   });
 
   it("dos pagos a la vez: se confirma uno solo", async () => {

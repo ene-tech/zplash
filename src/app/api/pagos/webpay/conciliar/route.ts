@@ -30,7 +30,7 @@ const SIN_PAGO = new Set(["INITIALIZED", "FAILED", "REVERSED", "NULLIFIED"]);
  * un pago sin que Transbank lo confirme.
  *
  * La excepción es el upgrade que el lavado ya tiene (ver conUpgradeSinRepetir):
- * ese no se confirma, y queda "anulada". Si Transbank lo da por AUTHORIZED es
+ * ese no se confirma y se cierra igual. Si Transbank lo da por AUTHORIZED es
  * que el retorno ya lo había confirmado y se perdió la escritura: está cobrado,
  * así que se aplica igual, que es mejor que dejar al cliente sin nada.
  */
