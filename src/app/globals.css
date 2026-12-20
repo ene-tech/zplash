@@ -4081,6 +4081,51 @@ body:has(.aviso-cookies) #app {
   text-transform: uppercase;
 }
 
+.app-beneficio.app-cita {
+  flex-wrap: wrap;
+}
+.app-cita-acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex: 1 0 100%;
+}
+.app-cita-acciones .btn {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.app-cita-panel {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.app-cita-panel > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.app-cita-panel > .app-cita-acciones {
+  margin-top: 14px;
+}
+.app-cita-panel > .app-cita-error {
+  margin-top: 12px;
+  color: var(--red);
+}
+.app-cita-error a {
+  color: var(--gold);
+  font-weight: 700;
+}
+.app-cita-aviso {
+  margin: 8px 0 0;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* Descuentos y promociones en Inicio (miCuenta/BeneficiosApp.tsx). */
 .app-beneficios {
   margin-bottom: 26px;
@@ -4167,7 +4212,7 @@ button.app-beneficio {
   margin: 0;
 }
 .app-sellos {
-  padding: 18px 16px;
+  padding: 13px 16px;
   border-radius: 20px;
   background: var(--gold);
   color: #1a1815;
@@ -4178,7 +4223,7 @@ button.app-beneficio {
   justify-content: space-between;
 }
 .app-sellos-cabeza strong {
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
@@ -4188,9 +4233,10 @@ button.app-beneficio {
 }
 .app-sellos-grilla {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin: 12px 0 14px;
+  grid-template-columns: repeat(5, 46px);
+  justify-content: space-between;
+  gap: 7px 0;
+  margin: 8px 0 9px;
 }
 .app-sellos-grilla span {
   display: grid;
@@ -4209,7 +4255,7 @@ button.app-beneficio {
 }
 .app-sellos p {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 

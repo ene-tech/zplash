@@ -28,8 +28,13 @@ function EnlaceWhatsapp({ servicio, children }: { servicio: string; children: st
   );
 }
 
+/** Lo que usa ElegirDiaHora: también mueve una hora ya agendada (miCuenta/CitasApp). */
+type EleccionHora = Pick<AgendaServicio, "cargando" | "dia" | "fecha" | "elegida" | "horaValida" | "elegirDia" | "setElegida"> & {
+  agenda: Pick<NonNullable<AgendaServicio["agenda"]>, "duracion" | "dias"> | null;
+};
+
 /** Días con horas libres, el día dibujado y sus horas. */
-export function ElegirDiaHora({ a, servicio }: { a: AgendaServicio; servicio: string }) {
+export function ElegirDiaHora({ a, servicio }: { a: EleccionHora; servicio: string }) {
   const { agenda, cargando, dia, elegida, horaValida } = a;
   if (cargando && !agenda) return <p style={{ color: "var(--gray)", fontSize: 14 }}>Cargando horas disponibles…</p>;
   if (!agenda) return null;

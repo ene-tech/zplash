@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, gte, inArray, isNotNull, lt, lte } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNotNull, lt, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import { citaServicios, citas, mensajesSms, servicios } from "@/db/schema";
 import { campanaRecordatorioCita, enSantiago, isoDesdeSantiago, sumarDiasYMD, textoSmsRecordatorioCita } from "@/lib/agendaWeb";
@@ -11,6 +11,9 @@ export const runtime = "nodejs";
 /** Una cita agendada hace menos que esto acaba de recibir la confirmación:
  * no se le manda además el recordatorio. */
 const SIN_RECORDATORIO_SI_AGENDO_HACE_MIN = 3 * 60;
+/** Un recordatorio más viejo que esto era para otro día: el cliente cambió su
+ * hora después de recibirlo (ver /api/cliente/mi-cuenta/cita). */
+const RECORDATORIO_VALE_HORAS = 20;
 
 // Disparado por el cron de Vercel (vercel.json) una vez al día en la tarde.
 // SMS de recordatorio a cada cita agendada desde la web para mañana (decisión
@@ -48,7 +51,13 @@ export async function GET(request: NextRequest) {
     db
       .select({ campana: mensajesSms.campana })
       .from(mensajesSms)
-      .where(and(inArray(mensajesSms.campana, ids.map(campanaRecordatorioCita)), eq(mensajesSms.estado, "enviado"))),
+      .where(
+        and(
+          inArray(mensajesSms.campana, ids.map(campanaRecordatorioCita)),
+          eq(mensajesSms.estado, "enviado"),
+          gt(mensajesSms.creadoEn, new Date(ahora.getTime() - RECORDATORIO_VALE_HORAS * 60 * 60_000).toISOString())
+        )
+      ),
   ]);
   const enviados = new Set(yaEnviados.map((m) => m.campana));
   const servicioDe = new Map<string, string[]>();

@@ -69,8 +69,9 @@ export async function conjuntoParaAgendar(db: DbOrTx, servicioId: string, tamano
   };
 }
 
-/** Horario, bloqueos y citas entre dos días (Chile), ambos incluidos. */
-async function agendaEntre(db: DbOrTx, desde: string, hasta: string) {
+/** Horario, bloqueos y citas entre dos días (Chile), ambos incluidos. `salvo`:
+ * la cita que se está moviendo, que no se estorba a sí misma. */
+async function agendaEntre(db: DbOrTx, desde: string, hasta: string, salvo?: string) {
   const [horarios, bloqueos, citasRango] = await Promise.all([
     db.select().from(horariosAgenda),
     db.select().from(bloqueosAgenda).where(and(gte(bloqueosAgenda.fecha, desde), lt(bloqueosAgenda.fecha, sumarDiasYMD(hasta, 1)))),
@@ -87,7 +88,8 @@ async function agendaEntre(db: DbOrTx, desde: string, hasta: string) {
         and(
           gte(citas.fechaHora, isoDesdeSantiago(desde, "00:00")),
           lt(citas.fechaHora, isoDesdeSantiago(sumarDiasYMD(hasta, 1), "00:00")),
-          ne(citas.estado, "cancelada")
+          ne(citas.estado, "cancelada"),
+          salvo ? ne(citas.id, salvo) : undefined
         )
       ),
   ]);
@@ -100,9 +102,9 @@ async function agendaEntre(db: DbOrTx, desde: string, hasta: string) {
 
 /** Días con al menos una hora libre para esta duración, de hoy a
  * DIAS_AGENDA_WEB, con la jornada de cada uno para dibujarla. */
-export async function disponibilidadWeb(db: DbOrTx, duracion: number, ahora = new Date()) {
+export async function disponibilidadWeb(db: DbOrTx, duracion: number, ahora = new Date(), salvo?: string) {
   const dias = diasAgendaWeb(ahora);
-  const agenda = await agendaEntre(db, dias[0], dias[DIAS_AGENDA_WEB - 1]);
+  const agenda = await agendaEntre(db, dias[0], dias[DIAS_AGENDA_WEB - 1], salvo);
   return dias
     .map((fecha) => ({
       fecha,
@@ -114,9 +116,9 @@ export async function disponibilidadWeb(db: DbOrTx, duracion: number, ahora = ne
 
 /** ¿Sigue libre esa hora? Se llama con el candado de agenda tomado (ver
  * webpay/crear), justo antes de reservarla. */
-export async function horaSigueLibre(db: DbOrTx, fecha: string, hora: string, duracion: number, ahora = new Date()) {
+export async function horaSigueLibre(db: DbOrTx, fecha: string, hora: string, duracion: number, ahora = new Date(), salvo?: string) {
   if (!diasAgendaWeb(ahora).includes(fecha)) return false;
-  const agenda = await agendaEntre(db, fecha, fecha);
+  const agenda = await agendaEntre(db, fecha, fecha, salvo);
   return horasLibresDelDia(fecha, duracion, agenda.horarios, agenda.bloqueos, agenda.citas, ahora).includes(hora);
 }
 

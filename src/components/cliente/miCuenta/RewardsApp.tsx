@@ -16,9 +16,9 @@ function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelida
   const { sellos, completas } = tarjeta;
   const faltan = SELLOS_POR_TARJETA - sellos;
   return (
-    <section className="app-sellos" aria-label={`Tarjeta de fidelidad: ${sellos} de ${SELLOS_POR_TARJETA} sellos`}>
+    <section className="app-sellos" aria-label={`Tarjeta de Socio: ${sellos} de ${SELLOS_POR_TARJETA} sellos`}>
       <div className="app-sellos-cabeza">
-        <h3>Tarjeta de fidelidad</h3>
+        <h3>Tarjeta de Socio</h3>
         <strong>
           {sellos}
           <small>/{SELLOS_POR_TARJETA}</small>
@@ -62,7 +62,6 @@ export interface Rewards {
 export function RewardsApp({ fidelidad, regaloDisponible }: Omit<Rewards, "nivel">) {
   return (
     <div className="app-rewards">
-      <h3>Tus rewards</h3>
       <TarjetaSellos tarjeta={fidelidad} regaloDisponible={regaloDisponible} />
     </div>
   );

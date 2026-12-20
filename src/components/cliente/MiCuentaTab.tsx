@@ -367,19 +367,19 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
         {pestana === "inicio" && (
           <>
             <SaludoApp nombre={sesion.nombre} categoria={rewards?.nivel} />
-            {avisosArriba}
-            {sesion.vehiculos.length === 0 && sinVehiculos}
-            <CitasApp citas={detailing} />
-            <BeneficiosApp
-              beneficios={beneficiosDeLaCuenta({ patentes: sesion.vehiculos.map((v) => v.patente), descuentos, ofertas, ticketsReactivacion, cupones })}
-              variosAutos={sesion.vehiculos.length > 1}
-              onIr={(b) => (b.destino === "comprar" && b.patente ? irAComprar(b.patente) : cambiarPestana("tickets"))}
-            />
             {rewards && (
               <Aparece>
                 <RewardsApp fidelidad={rewards.fidelidad} regaloDisponible={rewards.regaloDisponible} />
               </Aparece>
             )}
+            {avisosArriba}
+            {sesion.vehiculos.length === 0 && sinVehiculos}
+            <CitasApp citas={detailing} onCambio={cargarMiCuenta} />
+            <BeneficiosApp
+              beneficios={beneficiosDeLaCuenta({ patentes: sesion.vehiculos.map((v) => v.patente), descuentos, ofertas, ticketsReactivacion, cupones })}
+              variosAutos={sesion.vehiculos.length > 1}
+              onIr={(b) => (b.destino === "comprar" && b.patente ? irAComprar(b.patente) : cambiarPestana("tickets"))}
+            />
             {permisosApp && <FilaEnVivo />}
           </>
         )}
