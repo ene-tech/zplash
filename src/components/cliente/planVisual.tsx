@@ -33,13 +33,14 @@ export function FondoPlan() {
   );
 }
 
-export function NumeroLavados({ lavados }: { lavados: number }) {
+export function NumeroLavados({ lavados, className }: { lavados: number; className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
         russo.className,
         "relative z-10 -mt-16 -ml-1 inline-block shrink-0 -skew-x-12 text-[120px] leading-[0.8] text-neutral-950 select-none",
+        className,
       )}
       style={{ textShadow: "-4px 3px 0 #FFC72C" }}
     >

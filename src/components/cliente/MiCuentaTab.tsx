@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
+import { useSearchParams } from "next/navigation";
 import { enAppNativa } from "@/lib/appNativa";
 import { fmtCLP, fmtDate, fmtFecha, patentesQueRecibenTarjeta } from "@/lib/helpers";
 import type { OfertaPlan } from "@/lib/helpers";
@@ -26,6 +27,7 @@ import { EliminarCuenta } from "@/components/cliente/miCuenta/EliminarCuenta";
 import { Aparece, BarraPestanas, SaludoApp, type Pestana } from "@/components/cliente/miCuenta/PiezasApp";
 import { RewardsApp, type Rewards } from "@/components/cliente/miCuenta/RewardsApp";
 import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
+import { ChasisApp } from "@/components/cliente/miCuenta/ChasisApp";
 import Patente from "@/components/cliente/Patente";
 
 interface Tarjeta {
@@ -163,7 +165,9 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   // Dentro de la app nativa Mi Cuenta se reparte en 5 pestañas (Inicio,
   // Comprar, Tickets, Invita, Cuenta) con barra abajo; la web sigue en una sola página.
   const nativa = useSyncExternalStore(sinCambios, enAppNativa, () => false);
-  const [pestana, setPestana] = useState<Pestana>("inicio");
+  // ?ver=comprar: viene de vuelta de la agenda del chasis (ver ChasisApp).
+  const verComprar = useSearchParams().get("ver") === "comprar";
+  const [pestana, setPestana] = useState<Pestana>(verComprar ? "comprar" : "inicio");
   const [patenteComprar, setPatenteComprar] = useState("");
   const cambiarPestana = (p: Pestana) => {
     setPestana(p);
@@ -384,6 +388,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
               </>
             )}
             {vCompra ? vehiculoCard(vCompra, "ofertas") : sinVehiculos}
+            <ChasisApp />
           </>
         )}
         {pestana === "tickets" && <GestionTicketsApp cupones={cupones} vehiculos={sesion.vehiculos} onCambio={cargarMiCuenta} />}

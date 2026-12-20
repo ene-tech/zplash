@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronDown, Send, Settings2 } from "lucide-react";
 import { fmtCaducidad } from "@/lib/helpers";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
 import type { PreciosPublicos } from "@/components/cliente/types";
-import TicketsCard from "@/components/cliente/tiposLavado/TicketsCard";
+import { TarjetaEmpresa } from "@/components/cliente/tiposLavado/PreciosLavados";
 import { EditorRegla, agruparLotes, reglaDelLote, textoRegla } from "./PacksTicketsGestion";
 import { TicketsYCuponesSection, linkCompartir, type CuponCuenta } from "./TicketsYCuponesSection";
 
@@ -181,7 +181,7 @@ function ComprarPack({ onVolver }: { onVolver: () => void }) {
       {error ? (
         <p className="card">No pudimos cargar los precios. Vuelve atrás e intenta de nuevo.</p>
       ) : (
-        <TicketsCard precios={precios} linkLanding={false} />
+        <TarjetaEmpresa precios={precios} enApp />
       )}
     </>
   );

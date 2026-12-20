@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MoreVertical } from "lucide-react";
-import { PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLANES, PLAN_X3, fmtCaducidad, fmtCLP, fmtFecha, fmtVencimiento, ilimitadoVencido } from "@/lib/helpers";
+import { PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLANES, PLAN_X3, fmtCaducidad, fmtCLP, fmtFecha, fmtVencimiento, ilimitadoVencido, pasesIncluidos } from "@/lib/helpers";
 import type { OfertaPlan } from "@/lib/helpers";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { AvisoPasaAX5 } from "@/components/cliente/AvisoPasaAX5";
 import { useOfertaPlan, type TarjetaGuardada, type TipoOfertaPlan } from "@/components/cliente/miCuenta/useOfertaPlan";
 import { redirigirAInscripcionOneclick } from "@/lib/webpayClient";
 import { LavadosApp } from "@/components/cliente/miCuenta/PiezasApp";
+import { OpcionCompra } from "@/components/cliente/miCuenta/OpcionCompra";
 import Patente from "@/components/cliente/Patente";
 
 type Accion = "cambio" | "quitar" | "eliminar-plan" | null;
@@ -128,6 +129,10 @@ export function VehiculoCard({
   // tachar y que explicar.
   const co = oferta?.contratacion;
   const conDescuento = !!co && (co.primerCobro < co.mensual || co.primerCobroX3 < co.mensualX3);
+  // Comprar de la app: las ofertas se compran con los renglones del número
+  // grande (ver OpcionCompra); la web sigue con sus botones.
+  const enApp = vista === "ofertas";
+  const num = (n: number) => (enApp ? n : undefined);
   const verEstado = vista !== "ofertas";
   const verOfertas = vista !== "estado";
   // Mismas condiciones que pintan cada tarjeta de compra más abajo.
@@ -297,24 +302,39 @@ export function VehiculoCard({
                 <h4>{ra.diasRestantes === undefined ? "Renovación anticipada disponible" : fraseVenceEn(ra.diasRestantes)}</h4>
               </div>
               <div className="msg">Renueva tu {PLANES[0]} ahora mismo a precio preferencial.</div>
-              <div className="price-row">
-                <span className="old">{fmtCLP(ra.pNormal)}</span>
-                <span className="new">{fmtCLP(ra.pPromo)}</span>
-                <span className="save">Ahorras {fmtCLP(ra.ahorro)}</span>
-              </div>
+              {!enApp && (
+                <div className="price-row">
+                  <span className="old">{fmtCLP(ra.pNormal)}</span>
+                  <span className="new">{fmtCLP(ra.pPromo)}</span>
+                  <span className="save">Ahorras {fmtCLP(ra.ahorro)}</span>
+                </div>
+              )}
               <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
                 Renovar ahora suma un mes a la fecha de vencimiento de tu plan actual: no pierdes los días que ya tienes.
               </div>
               {avisoInscripcion}
-              <button className="btn secondary" onClick={() => pedir("renovacion_temprana")} disabled={ocupado}>
-                {pagando === "renovacion_temprana"
-                  ? "Procesando..."
-                  : inscribiendo
-                    ? "Redirigiendo..."
-                    : v.requiereValidacionX5
-                      ? `Contratar ${PLANES[0]} a precio preferencial`
-                      : "Renovar a precio preferencial"}
-              </button>
+              {enApp ? (
+                <OpcionCompra
+                  plan
+                  numero={PASES_INCLUIDOS_X5}
+                  titulo={pagando === "renovacion_temprana" ? "Procesando..." : inscribiendo ? "Redirigiendo..." : v.requiereValidacionX5 ? `Contratar ${PLANES[0]}` : `Renovar ${PLANES[0]}`}
+                  sub={`${PASES_INCLUIDOS_X5} lavados al mes · ahorras ${fmtCLP(ra.ahorro)}`}
+                  antes={ra.pNormal}
+                  precio={fmtCLP(ra.pPromo)}
+                  onClick={() => pedir("renovacion_temprana")}
+                  disabled={ocupado}
+                />
+              ) : (
+                <button className="btn secondary" onClick={() => pedir("renovacion_temprana")} disabled={ocupado}>
+                  {pagando === "renovacion_temprana"
+                    ? "Procesando..."
+                    : inscribiendo
+                      ? "Redirigiendo..."
+                      : v.requiereValidacionX5
+                        ? `Contratar ${PLANES[0]} a precio preferencial`
+                        : "Renovar a precio preferencial"}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -328,9 +348,11 @@ export function VehiculoCard({
             </h4>
           </div>
           <div className="msg">Activa tu {PLANES[0]} ahora mismo a precio preferencial.</div>
-          <div className="price-row">
-            <span className="new">{fmtCLP(oferta.reactivacion.precio)}</span>
-          </div>
+          {!enApp && (
+            <div className="price-row">
+              <span className="new">{fmtCLP(oferta.reactivacion.precio)}</span>
+            </div>
+          )}
           {/* Lo emite tanto el cobro contra la tarjeta guardada (cobrar-oferta)
               como el primer cobro de una tarjeta recién inscrita (ver
               /api/pagos/oneclick/inscripcion/retorno), que son los dos únicos
@@ -347,13 +369,26 @@ export function VehiculoCard({
             </div>
           )}
           {avisoInscripcion}
-          <button className="btn secondary" onClick={() => pedir("reactivacion")} disabled={ocupado}>
-            {pagando === "reactivacion"
-              ? "Procesando..."
-              : inscribiendo
-                ? "Redirigiendo..."
-                : `Reactivar plan (${fmtCLP(oferta.reactivacion.precio)})`}
-          </button>
+          {enApp ? (
+            <OpcionCompra
+              plan
+              numero={PASES_INCLUIDOS_X5}
+              titulo={pagando === "reactivacion" ? "Procesando..." : inscribiendo ? "Redirigiendo..." : `Reactivar ${PLANES[0]}`}
+              sub={`${PASES_INCLUIDOS_X5} lavados al mes`}
+              precio={fmtCLP(oferta.reactivacion.precio)}
+              nota={oferta.reactivacion.pNormal > 0 ? "1er mes" : undefined}
+              onClick={() => pedir("reactivacion")}
+              disabled={ocupado}
+            />
+          ) : (
+            <button className="btn secondary" onClick={() => pedir("reactivacion")} disabled={ocupado}>
+              {pagando === "reactivacion"
+                ? "Procesando..."
+                : inscribiendo
+                  ? "Redirigiendo..."
+                  : `Reactivar plan (${fmtCLP(oferta.reactivacion.precio)})`}
+            </button>
+          )}
         </div>
       )}
       {oferta?.pagoVencido && (
@@ -365,9 +400,11 @@ export function VehiculoCard({
             </h4>
           </div>
           <div className="msg">Págalo cuando quieras y vuelves a pasar a lavar.</div>
-          <div className="price-row">
-            <span className="new">{fmtCLP(oferta.pagoVencido.precio)}</span>
-          </div>
+          {!enApp && (
+            <div className="price-row">
+              <span className="new">{fmtCLP(oferta.pagoVencido.precio)}</span>
+            </div>
+          )}
           <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
             {ilimitadoVencido(v)
               ? `El plan ilimitado no se renueva atrasado: contratas el ${PLANES[0]} y tu mes parte hoy.`
@@ -379,11 +416,23 @@ export function VehiculoCard({
               Incluye 1 lavado full túnel gratis, para usar en cualquier patente o regalárselo a quien quieras.
             </div>
           )}
-          <button className="btn secondary" onClick={pagarPlanVencido} disabled={pagando !== null}>
-            {pagando === "renovacion"
-              ? "Procesando..."
-              : `${ilimitadoVencido(v) ? `Contratar ${PLANES[0]}` : "Pagar mi plan"} (${fmtCLP(oferta.pagoVencido.precio)})`}
-          </button>
+          {enApp ? (
+            <OpcionCompra
+              plan
+              numero={ilimitadoVencido(v) ? PASES_INCLUIDOS_X5 : (pasesIncluidos(v.plan) ?? undefined)}
+              titulo={pagando === "renovacion" ? "Procesando..." : ilimitadoVencido(v) ? `Contratar ${PLANES[0]}` : "Pagar mi plan"}
+              sub={ilimitadoVencido(v) ? `${PASES_INCLUIDOS_X5} lavados al mes` : v.plan}
+              precio={fmtCLP(oferta.pagoVencido.precio)}
+              onClick={pagarPlanVencido}
+              disabled={pagando !== null}
+            />
+          ) : (
+            <button className="btn secondary" onClick={pagarPlanVencido} disabled={pagando !== null}>
+              {pagando === "renovacion"
+                ? "Procesando..."
+                : `${ilimitadoVencido(v) ? `Contratar ${PLANES[0]}` : "Pagar mi plan"} (${fmtCLP(oferta.pagoVencido.precio)})`}
+            </button>
+          )}
         </div>
       )}
       {/* Upgrade a Promo 4 Lavados (ver OfertaPlan.upgradePack): tickets
@@ -399,12 +448,26 @@ export function VehiculoCard({
             Pagaste un lavado único hace poco. Suma {oferta.upgradePack.tickets} lavados más para esta patente, válidos
             hasta el {fmtCaducidad(oferta.upgradePack.vence)} (incluido).
           </div>
-          <div className="price-row">
-            <span className="new">+{fmtCLP(oferta.upgradePack.precio)}</span>
-          </div>
-          <button className="btn secondary" onClick={comprarUpgradePack} disabled={ocupado}>
-            {pagando === "upgrade_pack" ? "Redirigiendo..." : `Sumar ${oferta.upgradePack.tickets} lavados (+${fmtCLP(oferta.upgradePack.precio)})`}
-          </button>
+          {!enApp && (
+            <div className="price-row">
+              <span className="new">+{fmtCLP(oferta.upgradePack.precio)}</span>
+            </div>
+          )}
+          {enApp ? (
+            <OpcionCompra
+              plan
+              numero={oferta.upgradePack.tickets}
+              titulo={pagando === "upgrade_pack" ? "Redirigiendo..." : `Sumar ${oferta.upgradePack.tickets} lavados`}
+              sub="Lavado Full Túnel"
+              precio={`+${fmtCLP(oferta.upgradePack.precio)}`}
+              onClick={comprarUpgradePack}
+              disabled={ocupado}
+            />
+          ) : (
+            <button className="btn secondary" onClick={comprarUpgradePack} disabled={ocupado}>
+              {pagando === "upgrade_pack" ? "Redirigiendo..." : `Sumar ${oferta.upgradePack.tickets} lavados (+${fmtCLP(oferta.upgradePack.precio)})`}
+            </button>
+          )}
         </div>
       )}
       {/* Cliente "Sin plan": nunca contrató, así que ninguna de las tarjetas de
@@ -439,49 +502,52 @@ export function VehiculoCard({
           {/* Cada opción es un renglón: qué compra a la izquierda, precio a
               la derecha. Antes eran botones-pastilla con todo el texto
               centrado, que en mobile saltaba a 3 líneas y no se leía. */}
-          <div className="opciones-compra">
-            <button className="opcion-compra opcion-compra--plan" onClick={() => pedir("contratacion")} disabled={ocupado}>
-              <span className="oc-texto">
-                <span className="oc-titulo">{inscribiendo ? "Redirigiendo..." : `Contratar ${PLANES[0]}`}</span>
-                <span className="oc-sub">{PASES_INCLUIDOS_X5} lavados al mes · cargo automático</span>
-              </span>
-              <span className="oc-precio">
-                {fmtCLP(oferta.contratacion.primerCobro)}
-                <small>{oferta.contratacion.primerCobro < oferta.contratacion.mensual ? "1er mes" : "/mes"}</small>
-              </span>
-            </button>
-            <button className="opcion-compra opcion-compra--plan" onClick={() => pedir("contratacion_x3")} disabled={ocupado}>
-              <span className="oc-texto">
-                <span className="oc-titulo">{inscribiendo ? "Redirigiendo..." : `Contratar ${PLAN_X3}`}</span>
-                <span className="oc-sub">{PASES_INCLUIDOS_X3} lavados al mes · cargo automático</span>
-              </span>
-              <span className="oc-precio">
-                {fmtCLP(oferta.contratacion.primerCobroX3)}
-                <small>{oferta.contratacion.primerCobroX3 < oferta.contratacion.mensualX3 ? "1er mes" : "/mes"}</small>
-              </span>
-            </button>
+          <div className={enApp ? "opciones-compra app" : "opciones-compra"}>
+            <OpcionCompra
+              plan
+              numero={num(PASES_INCLUIDOS_X5)}
+              titulo={inscribiendo ? "Redirigiendo..." : `Contratar ${PLANES[0]}`}
+              sub={`${PASES_INCLUIDOS_X5} lavados al mes · cargo automático`}
+              precio={fmtCLP(oferta.contratacion.primerCobro)}
+              nota={oferta.contratacion.primerCobro < oferta.contratacion.mensual ? "1er mes" : "/mes"}
+              onClick={() => pedir("contratacion")}
+              disabled={ocupado}
+            />
+            <OpcionCompra
+              plan
+              numero={num(PASES_INCLUIDOS_X3)}
+              titulo={inscribiendo ? "Redirigiendo..." : `Contratar ${PLAN_X3}`}
+              sub={`${PASES_INCLUIDOS_X3} lavados al mes · cargo automático`}
+              precio={fmtCLP(oferta.contratacion.primerCobroX3)}
+              nota={oferta.contratacion.primerCobroX3 < oferta.contratacion.mensualX3 ? "1er mes" : "/mes"}
+              onClick={() => pedir("contratacion_x3")}
+              disabled={ocupado}
+            />
             <div className="opciones-compra-sep">O sin suscripción (válido 30 días)</div>
             {/* Alternativa sin compromiso, por Webpay: pagar un lavado suelto
                 para esta misma patente sin tener que ir a /pagar a tipearla de
                 nuevo. El precio ya viene con el cupón restado (ofertaConCupon),
                 igual que lo cobra /api/pagos/webpay/crear. */}
-            <button className="opcion-compra" onClick={comprarLavadoUnico} disabled={ocupado}>
-              <span className="oc-texto">
-                <span className="oc-titulo">{pagando === "lavado_unico" ? "Redirigiendo..." : "1 lavado Full Túnel"}</span>
-                <span className="oc-sub">Pago único</span>
-              </span>
-              <span className="oc-precio">{fmtCLP(oferta.contratacion.lavadoUnico)}</span>
-            </button>
+            <OpcionCompra
+              numero={num(1)}
+              titulo={pagando === "lavado_unico" ? "Redirigiendo..." : "1 lavado Full Túnel"}
+              sub="Pago único"
+              precio={fmtCLP(oferta.contratacion.lavadoUnico)}
+              onClick={comprarLavadoUnico}
+              disabled={ocupado}
+            />
             {/* Los packs de tickets de /tickets, también por Webpay y sin
                 cupón (el precio que se ve es el que cobra webpay/crear). */}
             {oferta.contratacion.packs.map((p) => (
-              <button key={p.id} className="opcion-compra" onClick={() => comprarPackLavados(p.id)} disabled={ocupado}>
-                <span className="oc-texto">
-                  <span className="oc-titulo">{pagando === p.id ? "Redirigiendo..." : `${p.lavados} lavados Full Túnel`}</span>
-                  <span className="oc-sub">Pack · {fmtCLP(Math.round(p.precio / p.lavados))} c/u</span>
-                </span>
-                <span className="oc-precio">{fmtCLP(p.precio)}</span>
-              </button>
+              <OpcionCompra
+                key={p.id}
+                numero={num(p.lavados)}
+                titulo={pagando === p.id ? "Redirigiendo..." : `${p.lavados} lavados Full Túnel`}
+                sub={`Pack · ${fmtCLP(Math.round(p.precio / p.lavados))} c/u`}
+                precio={fmtCLP(p.precio)}
+                onClick={() => comprarPackLavados(p.id)}
+                disabled={ocupado}
+              />
             ))}
           </div>
         </div>
