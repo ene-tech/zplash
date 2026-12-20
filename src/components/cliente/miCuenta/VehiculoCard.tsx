@@ -295,7 +295,9 @@ export function VehiculoCard({
 
       {verOfertas && (
         <>
-      {vista === "ofertas" && !hayOfertas && (
+      {/* Sin plan siempre hay algo que comprar: si falta es que aún no carga
+          (patente recién agregada). */}
+      {vista === "ofertas" && !hayOfertas && v.plan !== "Sin plan" && (
         <div style={{ color: "var(--gray)", fontSize: 13, marginTop: 10 }}>
           Por ahora no hay compras disponibles para esta patente: su plan está al día.
         </div>

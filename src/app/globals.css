@@ -4246,7 +4246,7 @@ button.app-beneficio {
   flex-wrap: wrap;
   margin: 0 -7px 8px;
 }
-.app-elegir button {
+.app-elegir > button {
   min-height: 48px;
   padding: 6px 7px;
   border: 0;
@@ -4262,6 +4262,17 @@ button.app-beneficio {
 }
 .app-elegir .patente-cl.abierto {
   background: var(--gold-relleno);
+}
+.app-elegir .patente-cl.agregar {
+  border-style: dashed;
+  border-color: var(--silver);
+  outline: 0;
+  background: none;
+  color: var(--white);
+}
+.app-elegir > .card {
+  flex: 1 0 calc(100% - 14px);
+  margin: 8px 7px 0;
 }
 .app-elegir [aria-pressed="false"] .patente-cl {
   opacity: 0.6;

@@ -392,6 +392,13 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
                   <Patente patente={v.patente} />
                 </button>
               ))}
+              <AgregarPatente
+                atajo
+                onAgregado={(p) => {
+                  setPatenteComprar(p);
+                  refrescar();
+                }}
+              />
             </div>
             {vCompra ? vehiculoCard(vCompra, "ofertas") : <ComprarAbierto />}
             <ChasisApp patente={vCompra?.patente} />

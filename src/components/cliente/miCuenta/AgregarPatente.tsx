@@ -9,7 +9,10 @@ import { isValidPatente, normPlate, PATENTE_FORMATO_MSG } from "@/lib/helpers";
 // uno desde cero (mismo criterio que un alta por WhatsApp) o, si la patente
 // ya existe pero está huérfana (sin dueño activo), la reclama para esta
 // cuenta. Con dueño activo el backend igual la rechaza.
-export function AgregarPatente({ onAgregado }: { onAgregado: () => void }) {
+//
+// `atajo`: la placa "+ Patente" junto a las patentes de Comprar en la app (ver
+// .app-elegir), en vez del botón largo.
+export function AgregarPatente({ onAgregado, atajo = false }: { onAgregado: (patente: string) => void; atajo?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [patente, setPatente] = useState("");
   const [nombre, setNombre] = useState("");
@@ -17,6 +20,12 @@ export function AgregarPatente({ onAgregado }: { onAgregado: () => void }) {
   const [enviando, setEnviando] = useState(false);
 
   if (!abierto) {
+    if (atajo)
+      return (
+        <button type="button" aria-label="Agregar otra patente" onClick={() => setAbierto(true)}>
+          <span className="patente-cl agregar">+ Patente</span>
+        </button>
+      );
     return (
       <button type="button" className="btn ghost" style={{ padding: "6px 10px", fontSize: 12.5 }} onClick={() => setAbierto(true)}>
         + Agregar Vehiculo - Inscribir Nueva Patente
@@ -54,8 +63,9 @@ export function AgregarPatente({ onAgregado }: { onAgregado: () => void }) {
         setEnviando(false);
         return;
       }
+      setEnviando(false);
       cerrar();
-      onAgregado();
+      onAgregado(normPlate(patente));
     } catch {
       setError("Sin conexión. Intenta de nuevo.");
       setEnviando(false);
@@ -63,7 +73,7 @@ export function AgregarPatente({ onAgregado }: { onAgregado: () => void }) {
   }
 
   return (
-    <div className="card" style={{ maxWidth: 320 }}>
+    <div className="card" style={{ maxWidth: atajo ? undefined : 320 }}>
       <div className="field" style={{ marginBottom: 8 }}>
         <label>Patente</label>
         <input
@@ -74,6 +84,7 @@ export function AgregarPatente({ onAgregado }: { onAgregado: () => void }) {
           }}
           placeholder="Ej. AB1234"
           maxLength={6}
+          autoFocus={atajo}
           style={{ textTransform: "uppercase" }}
         />
       </div>
