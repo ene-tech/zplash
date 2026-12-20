@@ -115,11 +115,14 @@ const DIAS_EN_EL_LOCAL = 7;
  * que carga sus datos al entrar y no ve lo que se agendó o pagó después.
  * - `pagadas`: para que no las cobre de nuevo. Las pagadas en la web salen
  *   también canceladas o sin asistir, porque la plata sigue acá. Las que cobró
- *   el mesón (quizás en otro equipo), solo mientras siguen en curso.
+ *   el mesón (quizás en otro equipo), solo mientras siguen en curso; con
+ *   `faltaSaldo` si quedaron con abono.
  * - `porCobrar`: las que se agendaron sin pagar y siguen en curso, para
  *   cobrarlas sobre la misma cita.
  */
-export async function horasWebDePatente(patente: string): Promise<{ pagadas: { cita: Cita; texto: string }[]; porCobrar: Cita[] }> {
+export async function horasWebDePatente(
+  patente: string
+): Promise<{ pagadas: { cita: Cita; texto: string; faltaSaldo: boolean }[]; porCobrar: Cita[] }> {
   const db = getDb();
   const hoy = enSantiago(new Date()).fecha;
   const diaDe = (c: { fechaHora: string }) => enSantiago(c.fechaHora).fecha;
@@ -141,14 +144,15 @@ export async function horasWebDePatente(patente: string): Promise<{ pagadas: { c
   /** Agendada en la web, y por venir o con el auto en el local. */
   const enCurso = (c: Cita) =>
     c.id.startsWith(PREFIJO_CITA_SIN_PAGO) && !esEstadoFinal(c.estado) && (c.estado !== "agendado" || diaDe(c) >= hoy);
-  const textoDelMeson = (suyas: Venta[]) =>
-    suyas.some((v) => v.estadoPago === "abono50") ? "Con abono en el local, falta el saldo" : "Ya se cobró en el local";
 
   return {
     pagadas: horas.flatMap((cita) => {
       const suyas = cobradas.get(cita.id);
-      const texto = avisoPagoWeb(cita.estado, suyas)?.texto ?? (suyas && enCurso(cita) ? textoDelMeson(suyas) : null);
-      return texto ? [{ cita, texto }] : [];
+      const aviso = avisoPagoWeb(cita.estado, suyas);
+      if (aviso) return [{ cita, texto: aviso.texto, faltaSaldo: false }];
+      if (!suyas || !enCurso(cita)) return [];
+      const faltaSaldo = suyas.some((v) => v.estadoPago !== "pagado");
+      return [{ cita, texto: faltaSaldo ? "Registrada en el local, falta el saldo" : "Ya se cobró en el local", faltaSaldo }];
     }),
     porCobrar: horas.filter((c) => enCurso(c) && !cobradas.has(c.id)),
   };

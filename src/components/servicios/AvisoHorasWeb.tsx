@@ -29,14 +29,15 @@ export default function AvisoHorasWeb({ horas, error, servicios, cobrandoId, onC
   const nombres = (c: Cita) => c.servicioIds.flatMap((id) => servicios.find((s) => s.id === id)?.nombre ?? []).join(" + ");
   return (
     <>
-      {horas.pagadas.map(({ cita, texto }) => {
+      {horas.pagadas.map(({ cita, texto, faltaSaldo }) => {
         const { dia, hora } = diaYHoraDeCita(cita.fechaHora);
         return (
           <div key={cita.id} className="offer-card" role="status">
             <strong>{texto}</strong>
             <p style={{ margin: "6px 0 0" }}>{nombres(cita)}</p>
             <p style={{ margin: "6px 0 0" }}>
-              Hora del {dia} a las {hora}. No se la cobres de nuevo.
+              Hora del {dia} a las {hora}.{" "}
+              {faltaSaldo ? "El saldo se cobra más abajo, en «Servicios registrados», al pasarla a Retirado." : "No se la cobres de nuevo."}
             </p>
             <p style={{ margin: "6px 0 0", color: "var(--gray)", fontSize: 13 }}>{notasDeHoraPagada(cita.notas)}</p>
           </div>
