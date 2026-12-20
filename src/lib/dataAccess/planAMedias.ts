@@ -15,6 +15,7 @@ export async function buscarPlanAMedias(patente: string): Promise<PlanAMedias | 
       estado: suscripcionesOneclick.estado,
       plan: suscripcionesOneclick.plan,
       tbkUser: suscripcionesOneclick.tbkUser,
+      tokenInscripcion: suscripcionesOneclick.tokenInscripcion,
       creadoEn: suscripcionesOneclick.creadoEn,
       actualizadoEn: suscripcionesOneclick.actualizadoEn,
     })

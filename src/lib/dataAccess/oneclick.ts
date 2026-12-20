@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { clientes, cobrosOneclick, suscripcionesOneclick } from "@/db/schema";
-import { ESTADOS_TARJETA_VIVA, tieneTarjetaViva, uid } from "@/lib/helpers";
+import { ESTADOS_TARJETA_VIVA, esMarcaInscripcionFallida, tieneTarjetaViva, uid } from "@/lib/helpers";
 import { oneclickInscription } from "@/lib/transbank";
 import { insertAuditoria } from "./auditoria";
 
@@ -245,7 +245,14 @@ export async function reactivarSuscripcionOneclick(id: string, actor: string): P
   const anterior = await obtenerSuscripcionOneclickPorId(id);
   await db
     .update(suscripcionesOneclick)
-    .set({ estado: "activa", actualizadoEn: new Date().toISOString() })
+    .set({
+      estado: "activa",
+      // Ya volvió al plan: la inscripción que le falló no puede reaparecer en
+      // el aviso del mesón si más adelante se suspende (ver planAMedias). Un
+      // token en vuelo no se toca.
+      ...(esMarcaInscripcionFallida(anterior?.tokenInscripcion) ? { tokenInscripcion: null } : {}),
+      actualizadoEn: new Date().toISOString(),
+    })
     .where(eq(suscripcionesOneclick.id, id));
   if (anterior) await auditarCambioEstado(anterior, "activa", actor);
   return true;

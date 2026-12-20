@@ -1,3 +1,4 @@
+import { INSCRIPCION_FALLIDA } from "./oneclick";
 import { planDeSuscripcion, type PlanOneclick } from "./precios";
 
 /** Por qué el plan de una patente quedó sin cerrar:
@@ -19,15 +20,19 @@ export interface PlanAMedias {
  * aviso le saldría al operador en cada visita para siempre. */
 export const DIAS_PLAN_A_MEDIAS = 60;
 
+/** Desde acá /inscripcion/retorno deja INSCRIPCION_FALLIDA. Antes, la única
+ * pista de una inscripción fallida es una "cancelada" que nunca tuvo tarjeta
+ * (sin saber si quería el plan). Se puede borrar a fines de febrero de 2027,
+ * cuando todas esas pasen los DIAS_PLAN_A_MEDIAS. */
+const CON_MARCA_DESDE = "2026-12-20T12:00:00.000Z";
+
 /**
  * El plan a medio cerrar de una patente, para que el mesón se lo avise al
  * operador (ver OperadorFoundOfertas). Quien llama descarta al que tiene el
  * plan vigente: ese ya terminó por otro lado.
  *
  * "pendiente_solo_tarjeta" queda fuera: guardaba una tarjeta, no contrataba un
- * plan. Si esa inscripción falla, la fila queda "cancelada" igual que la de un
- * plan y cae en "no_resulto": por eso ese aviso habla de la tarjeta y no de un
- * plan que haya pedido. La "activa" no se filtra por `proximoCobro`: queda en
+ * plan, y si falla lo dice la marca (ver INSCRIPCION_FALLIDA). La "activa" no se filtra por `proximoCobro`: queda en
  * null justo cuando el cron deja de reintentar (ver cortarReintentoAutomatico).
  */
 export function planAMedias(
@@ -35,6 +40,7 @@ export function planAMedias(
     estado: string;
     plan: string | null;
     tbkUser: string | null;
+    tokenInscripcion: string | null;
     creadoEn: string;
     actualizadoEn: string | null;
   },
@@ -45,9 +51,13 @@ export function planAMedias(
   const intento = s.actualizadoEn ?? s.creadoEn;
   let res: PlanAMedias | null = null;
   if (s.estado === "pendiente") res = { motivo: "sin_terminar", plan, fecha: intento };
-  // Cancelada que nunca llegó a tener tarjeta = la inscripción falló (ver
-  // inscripcionFallida en /inscripcion/retorno). Con tarjeta, es una baja.
-  else if (s.estado === "cancelada" && !s.tbkUser) res = { motivo: "no_resulto", plan, fecha: intento };
+  // Suspendida también: el ex cliente conserva ese estado si la tarjeta nueva
+  // no pasa (ver conservaTarjetaAlReinscribir).
+  else if (
+    ((s.estado === "cancelada" || s.estado === "suspendida") && s.tokenInscripcion === INSCRIPCION_FALLIDA.plan) ||
+    (s.estado === "cancelada" && !s.tbkUser && !s.tokenInscripcion && new Date(intento) < new Date(CON_MARCA_DESDE))
+  )
+    res = { motivo: "no_resulto", plan, fecha: intento };
   else if (s.estado === "activa" && ultimoCobro?.estado === "rechazada")
     res = { motivo: "cobro_rechazado", plan, fecha: ultimoCobro.fecha };
   if (!res) return null;

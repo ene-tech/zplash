@@ -8,15 +8,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // contratación normal, le cobra el plan completo en vez de la diferencia.
 
 let suscripcionEnBase: Record<string, unknown> = {};
+const escrito = vi.fn();
 const fakeDb = {
   select: () => ({ from: () => ({ where: () => ({ limit: () => Promise.resolve([suscripcionEnBase]) }) }) }),
-  update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
+  update: () => ({ set: (v: Record<string, unknown>) => (escrito(v), { where: () => Promise.resolve() }) }),
 };
 vi.mock("@/db", () => ({ getDb: () => fakeDb }));
 
+const inscripcionOk = { response_code: 0, tbk_user: "tbk1", card_type: "Visa", card_number: "4321" };
+const finish = vi.fn<() => Promise<{ response_code: number; tbk_user?: string }>>();
 vi.mock("@/lib/transbank", () => ({
   oneclickInscription: () => ({
-    finish: () => Promise.resolve({ response_code: 0, tbk_user: "tbk1", card_type: "Visa", card_number: "4321" }),
+    finish: () => finish(),
   }),
 }));
 
@@ -37,11 +40,12 @@ vi.mock("@/lib/pagos", () => ({
   migrarDeWooCommerceLegacy: () => {},
 }));
 
+import { INSCRIPCION_FALLIDA } from "@/lib/helpers";
 import { GET } from "./route";
 
-function retorno() {
+function retorno(token = "t1") {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return GET({ nextUrl: new URL("https://zplash.cl/api/pagos/oneclick/inscripcion/retorno?TBK_TOKEN=t1") } as any);
+  return GET({ nextUrl: new URL(`https://zplash.cl/api/pagos/oneclick/inscripcion/retorno?TBK_TOKEN=${token}`) } as any);
 }
 
 describe("GET /api/pagos/oneclick/inscripcion/retorno", () => {
@@ -49,6 +53,7 @@ describe("GET /api/pagos/oneclick/inscripcion/retorno", () => {
     vi.clearAllMocks();
     suscripcionEnBase = { id: "s1", patente: "AB1234", email: "ana@ejemplo.cl", estado: "pendiente", username: "AB1234" };
     mockOferta.mockResolvedValue({});
+    finish.mockResolvedValue(inscripcionOk);
   });
 
   it("cliente sin plan con upgrade a Promo 4 Lavados -> la inscripción cobra el plan, no los tickets", async () => {
@@ -81,5 +86,30 @@ describe("GET /api/pagos/oneclick/inscripcion/retorno", () => {
     expect(cobrarSuscripcion).toHaveBeenCalled();
     expect(cobrarOferta).not.toHaveBeenCalled();
     expect(mockOferta).not.toHaveBeenCalled();
+  });
+
+  // Lo que lee el aviso del mesón (ver planAMedias).
+  describe("Transbank devuelve la inscripción sin tarjeta", () => {
+    beforeEach(() => finish.mockResolvedValue({ response_code: -1 }));
+
+    it.each([
+      ["quería el plan", { estado: "pendiente" }, "cancelada", INSCRIPCION_FALLIDA.plan],
+      ["ex cliente, con su tarjeta vieja en la fila", { estado: "pendiente", tbkUser: "viejo" }, "cancelada", INSCRIPCION_FALLIDA.plan],
+      ["solo guardaba la tarjeta", { estado: "pendiente_solo_tarjeta" }, "cancelada", INSCRIPCION_FALLIDA.soloTarjeta],
+      ["suspendida que quería volver al plan", { estado: "suspendida", tbkUser: "viejo" }, "suspendida", INSCRIPCION_FALLIDA.plan],
+      ["activa que cambiaba de tarjeta", { estado: "activa", tbkUser: "viejo" }, "activa", null],
+    ])("%s", async (_, fila, estado, tokenInscripcion) => {
+      suscripcionEnBase = { ...suscripcionEnBase, tokenInscripcion: "t1", ...fila };
+      await retorno();
+      expect(escrito).toHaveBeenCalledTimes(1);
+      expect(escrito).toHaveBeenCalledWith(expect.objectContaining({ estado, tokenInscripcion }));
+      expect(cobrarSuscripcion).not.toHaveBeenCalled();
+    });
+
+    it("la marca mandada como token no calza con ninguna fila", async () => {
+      await retorno(INSCRIPCION_FALLIDA.plan);
+      expect(finish).not.toHaveBeenCalled();
+      expect(escrito).not.toHaveBeenCalled();
+    });
   });
 });

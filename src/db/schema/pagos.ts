@@ -96,7 +96,8 @@ export const pagosWebpayItems = pgTable("pagos_webpay_items", {
 // único marcador de eso cuando la fila ya tenía una tarjeta que cobra: ahí el
 // estado se conserva en vez de bajar a "pendiente" (ver
 // conservaTarjetaAlReinscribir) y el token puede venir con MARCA_SOLO_TARJETA
-// pegada, que es cómo viaja "no cobres al volver".
+// pegada, que es cómo viaja "no cobres al volver". Si la inscripción falla queda
+// INSCRIPCION_FALLIDA, que dice qué quería el cliente (ver planAMedias).
 export const suscripcionesOneclick = pgTable("suscripciones_oneclick", {
   id: text("id").primaryKey(),
   patente: text("patente").notNull(),
