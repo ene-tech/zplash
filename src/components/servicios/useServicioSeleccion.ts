@@ -60,6 +60,13 @@ export function useServicioSeleccion(detallePersonalizadoRef: RefObject<HTMLInpu
     setErr("");
   };
 
+  /** Deja elegido lo que el cliente reservó en la web. Un servicio que ya no
+   * se vende no está en el catálogo y queda fuera. */
+  const cargarReserva = (ids: string[], tamanoReservado: TamanoVehiculo) => {
+    setTamano(tamanoReservado);
+    setServiciosSeleccionados(ids.filter((id) => catalogo.some((s) => s.id === id)));
+  };
+
   const agregarPersonalizado = () => {
     const nombre = detallePersonalizadoRef.current?.value.trim() || "";
     const monto = Number(montoPersonalizadoTexto || "0");
@@ -100,6 +107,7 @@ export function useServicioSeleccion(detallePersonalizadoRef: RefObject<HTMLInpu
     lineas,
     totalListado,
     toggleServicio,
+    cargarReserva,
     agregarPersonalizado,
     quitarPersonalizado,
     resetSeleccion,

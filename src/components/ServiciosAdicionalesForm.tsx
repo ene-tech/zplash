@@ -6,7 +6,7 @@ import PriceInput from "@/components/PriceInput";
 import { fmtCLP, fmtTelefono, todayYMD } from "@/lib/helpers";
 import { DetailList, DetailRow } from "@/components/DetailList";
 import { useServiciosAdicionalesForm } from "@/components/servicios/useServiciosAdicionalesForm";
-import AvisoHoraPagada from "@/components/servicios/AvisoHoraPagada";
+import AvisoHorasWeb from "@/components/servicios/AvisoHorasWeb";
 import ServicioCatalogoSelector from "@/components/servicios/ServicioCatalogoSelector";
 
 export default function ServiciosAdicionalesForm() {
@@ -76,7 +76,7 @@ export default function ServiciosAdicionalesForm() {
             </button>
           </div>
 
-          <AvisoHoraPagada patente={r.patenteBuscada} />
+          <AvisoHorasWeb horas={r.horasWeb} servicios={r.data.servicios} cobrandoId={r.citaWeb?.id} onCobrar={r.cobrarHoraWeb} />
 
           <ServicioCatalogoSelector {...r.seleccion} detallePersonalizadoRef={detallePersonalizadoRef} />
 
@@ -148,7 +148,7 @@ export default function ServiciosAdicionalesForm() {
                 </div>
                 <div className="hint" style={{ textAlign: "left", marginTop: 6 }}>
                   {r.horarioConfigurado
-                    ? `Duración estimada: ${r.duracionCita} min. Se agenda en la Agenda del negocio.`
+                    ? `Duración estimada: ${r.duracionCita} min. ${r.citaWeb ? "Es la hora que agendó en la web: no se crea otra." : "Se agenda en la Agenda del negocio."}`
                     : "Configura el horario de atención en Administrador de ingresos → Agenda para validar disponibilidad automáticamente."}
                 </div>
               </div>

@@ -1,5 +1,5 @@
 import { esTarjetaWeb, fmtCLP, PREFIJO_VENTA_REEMBOLSO, sumarDias } from "@/lib/helpers";
-import type { BloqueoAgenda, Cita, HorarioAgenda, Venta } from "@/types";
+import { TAMANO_LABEL, TAMANOS_VEHICULO, type BloqueoAgenda, type Cita, type HorarioAgenda, type TamanoVehiculo, type Venta } from "@/types";
 
 // Circuito interno del vehículo, en el orden en que normalmente ocurre;
 // "no_asistio"/"cancelada" son salidas fuera de ese camino feliz. Compartido
@@ -49,21 +49,25 @@ export function puedeIngresarTunelDetailing(estado: Cita["estado"]): boolean {
 }
 
 /**
- * Pagos hechos en la web de cada hora agendada (ver ligarPagoACita en
- * @/lib/pagos/pagoCitaAgendada), por id de cita. Salen de las ventas y no de
- * las notas de la cita: el panel la reescribe entera al cambiarle el estado, a
+ * Ventas de cada hora agendada, por id de cita. Salen de las ventas y no de las
+ * notas de la cita: el panel la reescribe entera al cambiarle el estado, a
  * veces con una copia de antes del pago. Lo devuelto por completo no cuenta;
  * con una devolución parcial la hora sigue pagada.
  */
-export function pagosWebPorCita(ventas: Venta[]): Map<string, Venta[]> {
+export function ventasPorCita(ventas: Venta[], cuenta: (v: Venta) => boolean = () => true): Map<string, Venta[]> {
   const porCita = new Map<string, Venta[]>();
   for (const v of ventas) {
-    if (!v.citaId || !esTarjetaWeb(v.creadoPor)) continue;
+    if (!v.citaId || !cuenta(v)) continue;
     const devolucion = ventas.find((r) => r.id === PREFIJO_VENTA_REEMBOLSO + v.id);
     if (devolucion && -devolucion.precio >= v.precio) continue;
     porCita.set(v.citaId, [...(porCita.get(v.citaId) ?? []), v]);
   }
   return porCita;
+}
+
+/** Solo lo pagado en la web (ver ligarPagoACita en @/lib/pagos/pagoCitaAgendada). */
+export function pagosWebPorCita(ventas: Venta[]): Map<string, Venta[]> {
+  return ventasPorCita(ventas, (v) => esTarjetaWeb(v.creadoPor));
 }
 
 /** Lo que el mesón tiene que saber de una hora pagada en la web, o null si no
@@ -75,10 +79,21 @@ export function avisoPagoWeb(estado: Cita["estado"], pagos: Venta[] = []): { cls
   return { cls: "ok", texto: `Pagada en la web: ${fmtCLP(pagos[0].precio)}` };
 }
 
+/** Nota con que nace una hora agendada en la web. El auto y el tamaño solo
+ * quedan acá: el mesón los lee de vuelta al cobrarla (autoYTamanoDeNota). */
+export function notaReservaWeb(auto?: string | null, tamano?: TamanoVehiculo | null): string {
+  return `Agendada en la web sin pago${auto ? ` · ${auto}` : ""}${tamano ? ` · tamaño ${TAMANO_LABEL[tamano]}` : ""} · se cobra en el local`;
+}
+
+export function autoYTamanoDeNota(nota = ""): { auto: string; tamano: TamanoVehiculo | null } {
+  const [, auto = "", letra] = nota.match(/^Agendada en la web(?: sin pago)?(?: · (.+?))? · tamaño (\w+)/) ?? [];
+  return { auto, tamano: TAMANOS_VEHICULO.find((t) => TAMANO_LABEL[t] === letra) ?? null };
+}
+
 /** Notas de una hora web ya pagada. La reserva las deja diciendo que se cobra
  * en el local, y el panel puede volver a guardarlas así después del pago. */
-export function notasDeHoraPagada(notas?: string | null): string | null {
-  return notas?.replace(" sin pago", "").replace("se cobra en el local", "PAGADA en la web") ?? null;
+export function notasDeHoraPagada(notas?: string | null, como = "PAGADA en la web"): string | null {
+  return notas?.replace(" sin pago", "").replace("se cobra en el local", como) ?? null;
 }
 
 export function minutosDesdeMedianoche(hhmm: string): number {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Pagar la hora recién agendada: el monto sale del token firmado, nunca del
 // navegador, y una hora cancelada o ya pagada no llega a Transbank.
 
-const m = vi.hoisted(() => ({ filas: [] as unknown[][], insertar: vi.fn(), crear: vi.fn(), estado: vi.fn(), nonGrato: false }));
+const m = vi.hoisted(() => ({ filas: [] as unknown[][], insertar: vi.fn(), crear: vi.fn(), estado: vi.fn(), nonGrato: false, cobrada: false }));
 vi.mock("@/db", () => ({
   getDb: () => ({
     select: () => ({
@@ -20,7 +20,7 @@ vi.mock("@/db", () => ({
 }));
 vi.mock("@/lib/atribucion/guardar", () => ({ guardarAtribucionPendiente: async () => undefined }));
 vi.mock("@/lib/dataAccess/clientes", () => ({ buscarClientePorPatente: async () => ({ nonGrato: m.nonGrato }) }));
-vi.mock("@/lib/pagos/pagoCitaAgendada", () => ({ TIPO_PAGO_CITA: "cita" }));
+vi.mock("@/lib/pagos/pagoCitaAgendada", () => ({ TIPO_PAGO_CITA: "cita", citaYaCobrada: async () => m.cobrada }));
 vi.mock("@/lib/rateLimit", () => ({ clienteIp: () => "1.2.3.4", rateLimited: async () => false }));
 vi.mock("@/lib/transbank", () => ({ webpayTransaction: () => ({ create: m.crear, status: m.estado }) }));
 
@@ -47,6 +47,7 @@ describe("POST /api/pagos/webpay/crear-cita", () => {
     vi.stubEnv("SESSION_SECRET", "secreto-de-prueba");
     m.filas = [[CITA], []];
     m.nonGrato = false;
+    m.cobrada = false;
     m.crear.mockResolvedValue({ url: "https://webpay", token: "t" });
   });
 
@@ -71,6 +72,10 @@ describe("POST /api/pagos/webpay/crear-cita", () => {
   });
   it("hora ya pagada no se cobra de nuevo", () => {
     m.filas = [[CITA], [{ estado: "aprobada", token: "t0" }]];
+    return noCobra(409);
+  });
+  it("hora que el mesón ya cobró no se paga de nuevo", () => {
+    m.cobrada = true;
     return noCobra(409);
   });
   it("un pago que Transbank cobró y no alcanzamos a registrar no se repite", () => {

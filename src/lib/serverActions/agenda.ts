@@ -53,11 +53,11 @@ export async function upsertCitas(rows: Cita[]): Promise<boolean> {
   return dataAccess.upsertCitas(filas);
 }
 
-/** Horas de esta patente ya pagadas en la web. Sin sesión falla en vez de
- * responder vacío: "no se pudo revisar" no es lo mismo que "no pagó". */
-export async function horasPagadasEnWeb(patente: string): ReturnType<typeof pagoCita.horasPagadasEnWeb> {
+/** Horas que esta patente agendó en la web, pagadas y por cobrar. Sin sesión
+ * falla en vez de responder vacío: "no se pudo revisar" no es "no agendó". */
+export async function horasWebDePatente(patente: string): ReturnType<typeof pagoCita.horasWebDePatente> {
   if (!(await tieneSesionValida())) throw new Error("Sin sesión");
-  return pagoCita.horasPagadasEnWeb(normPlate(patente));
+  return pagoCita.horasWebDePatente(normPlate(patente));
 }
 
 export async function deleteCitas(ids: string[]): Promise<boolean> {

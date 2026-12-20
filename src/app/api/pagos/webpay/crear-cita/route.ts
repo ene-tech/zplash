@@ -7,7 +7,7 @@ import { guardarAtribucionPendiente } from "@/lib/atribucion/guardar";
 import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
 import { MENSAJE_PAGO_NON_GRATO } from "@/lib/helpers";
 import { resolverDocumento } from "@/lib/pagos/documentoCompra";
-import { TIPO_PAGO_CITA } from "@/lib/pagos/pagoCitaAgendada";
+import { citaYaCobrada, TIPO_PAGO_CITA } from "@/lib/pagos/pagoCitaAgendada";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { webpayTransaction } from "@/lib/transbank";
 
@@ -59,6 +59,10 @@ export async function POST(request: NextRequest) {
       );
     if (previos.some((p) => p.estado === "aprobada")) {
       return NextResponse.json({ error: "Esta hora ya está pagada." }, { status: 409 });
+    }
+    // El mesón cobra sobre esta misma cita (ver registrarServicioAdicional).
+    if (await citaYaCobrada(pago.citaId)) {
+      return NextResponse.json({ error: "Esta hora ya se cobró en el local." }, { status: 409 });
     }
     for (const { token } of previos) {
       const enTransbank = token ? await webpayTransaction().status(token).catch(() => null) : null;

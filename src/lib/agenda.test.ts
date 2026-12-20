@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  autoYTamanoDeNota,
   avisoPagoWeb,
   diaSemanaDe,
   esRetrocesoInvalido,
   lunesDe,
+  notaReservaWeb,
   notasDeHoraPagada,
   pagosWebPorCita,
   puedeIngresarTunelDetailing,
   seSuperponen,
   validarDisponibilidad,
+  ventasPorCita,
 } from "./agenda";
 import type { BloqueoAgenda, Cita, HorarioAgenda, Venta } from "@/types";
 
@@ -136,6 +139,11 @@ describe("pagosWebPorCita y avisoPagoWeb", () => {
     expect(avisoPagoWeb("agendado", pagos(venta({ citaId: undefined })))).toBeNull();
   });
 
+  it("para saber si falta cobrarla cuenta también lo del mesón", () => {
+    expect(ventasPorCita([venta({ creadoPor: "Pedro" })]).has("c1")).toBe(true);
+    expect(ventasPorCita([]).has("c1")).toBe(false);
+  });
+
   it("sigue pagada con una devolución parcial y deja de estarlo con la total", () => {
     const devolucion = (precio: number) => venta({ id: "reembolso-wp-1", precio, creadoPor: "Automático (Reembolso)", citaId: undefined });
     expect(pagos(venta({}), devolucion(-10000))).toHaveLength(1);
@@ -154,6 +162,21 @@ describe("notasDeHoraPagada", () => {
     expect(notasDeHoraPagada("Agendada en la web sin pago · Toyota Hilux · tamaño L · se cobra en el local")).toBe(pagada);
     expect(notasDeHoraPagada(pagada)).toBe(pagada);
     expect(notasDeHoraPagada(undefined)).toBeNull();
+  });
+});
+
+describe("nota de una hora agendada en la web", () => {
+  it("el mesón lee de vuelta el auto y el tamaño", () => {
+    expect(autoYTamanoDeNota(notaReservaWeb("RAM 2500", "xl"))).toEqual({ auto: "RAM 2500", tamano: "xl" });
+    expect(autoYTamanoDeNota(notaReservaWeb("Toyota Yaris", "s"))).toEqual({ auto: "Toyota Yaris", tamano: "s" });
+    expect(autoYTamanoDeNota(notaReservaWeb(null, "l"))).toEqual({ auto: "", tamano: "l" });
+    expect(autoYTamanoDeNota(notasDeHoraPagada(notaReservaWeb("RAM 2500", "xl"))!)).toEqual({ auto: "RAM 2500", tamano: "xl" });
+  });
+
+  it("sin tamaño en la nota no inventa uno", () => {
+    for (const nota of [undefined, "", "Cliente frecuente", notaReservaWeb()]) {
+      expect(autoYTamanoDeNota(nota)).toEqual({ auto: "", tamano: null });
+    }
   });
 });
 
