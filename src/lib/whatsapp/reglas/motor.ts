@@ -8,7 +8,6 @@ import {
   disparosReglaWhatsapp,
   ingresos as ingresosTabla,
   precios as preciosTabla,
-  ventas as ventasTabla,
 } from "@/db/schema";
 // Import directo a los submódulos de dataAccess (no al barrel @/lib/dataAccess)
 // para no crear un ciclo con dataAccess/ventas.ts, que llama a
@@ -19,7 +18,6 @@ import { getConfig } from "@/lib/dataAccess/config";
 import { cuponFromRow, cuponToRow } from "@/lib/dataAccess/cupones";
 import { preciosFromRows } from "@/lib/dataAccess/precios";
 import { celularDadoDeBaja } from "@/lib/dataAccess/sms";
-import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import { marcarDisparoReglaWhatsapp, obtenerPlantillaWhatsapp } from "@/lib/dataAccess/whatsapp";
 import {
   HORAS_VENTANA_RECOMPRA_PACK,
@@ -36,7 +34,6 @@ import {
   fmtCLP,
   fmtVencimiento,
   generarCodigoCupon,
-  lavadosUpgradeDeVenta,
   normPlate,
   pasesRestantes,
   precioLavadoAdicional,
@@ -58,6 +55,7 @@ export const MS_POR_DIA = 86_400_000;
 
 // Vive en @/lib/helpers/cupones porque el mesón la usa (cuponValeEnSoloTunel).
 import { LOTE_CUPON_PRIMER_MES_X3, LOTE_CUPON_PROXIMA_VISITA } from "@/lib/helpers/cupones";
+import { lavadosUpgradeVigente } from "./upgradeVigente";
 export { LOTE_CUPON_PROXIMA_VISITA };
 
 /** Lote del descuento por días sin venir (tipoEvento "sin_visita"); lo usa
@@ -371,7 +369,8 @@ const pideVariable = (plantilla: PlantillaWhatsapp, v: string) => plantilla.mens
 // - lavadosUpgrade: cuántos lavados suma el upgrade de la venta que disparó la
 //   regla ("3" con la Promo 4, "2" con la Promo 2 del lavado con descuento).
 //   Sale del MISMO cálculo que cobra el mesón y Mi Cuenta (ver
-//   lavadosUpgradeDeVenta), así el texto no promete otro número.
+//   lavadosUpgradeVigente), así el texto no promete otro número. Vacía (ya no
+//   hay upgrade), el mensaje no sale: ver ejecutarAccionRegla.
 async function variablesCalculadas(
   plantilla: PlantillaWhatsapp,
   cliente: Cliente,
@@ -380,12 +379,7 @@ async function variablesCalculadas(
 ): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   if (pideVariable(plantilla, "lavadosUpgrade")) {
-    let lavados: number | undefined;
-    if (ventaOrigen) {
-      const ventasCliente = (await getDb().select().from(ventasTabla).where(eq(ventasTabla.clienteId, cliente.id))).map(ventaFromRow);
-      lavados = lavadosUpgradeDeVenta(cliente, ventasCliente, ventaOrigen, (await getConfig()).horasVentanaUpgradePlan);
-    }
-    out.lavadosUpgrade = lavados === undefined ? "" : String(lavados);
+    out.lavadosUpgrade = String((await lavadosUpgradeVigente(cliente, ventaOrigen)) ?? "");
   }
   if (["ticketsRestantes", "fechaVencimientoTickets", "resumenTickets", "resumenTicketsSms"].some((v) => pideVariable(plantilla, v))) {
     const filas = await getDb()
@@ -519,8 +513,12 @@ export async function ejecutarAccionRegla(
     ...variablesExtra,
   };
   // "Te quedan  lavados" no se manda: el plan de este cliente no tiene tope
-  // (ilimitado viejo), así que el aviso no le corresponde.
-  if (pideVariable(plantilla, "lavadosRestantes") && !variables.lavadosRestantes) {
+  // (ilimitado viejo), así que el aviso no le corresponde. Lo mismo con "Suma
+  //  lavados": ese upgrade ya no se lo vende ni el mesón ni Mi Cuenta.
+  if (
+    (pideVariable(plantilla, "lavadosRestantes") && !variables.lavadosRestantes) ||
+    (pideVariable(plantilla, "lavadosUpgrade") && !variables.lavadosUpgrade)
+  ) {
     await marcarDisparoReglaWhatsapp(disparoId, { estado: "omitido", cuponId });
     return;
   }

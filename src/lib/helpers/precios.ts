@@ -907,7 +907,7 @@ function ultimoLavadoSinUpgrade(ventas: Venta[], clienteId: string, horasVentana
  * único: TICKETS_UPGRADE_PACK si la pagó sin cupón (Promo 4 Lavados) o
  * TICKETS_UPGRADE_DESCUENTO si la pagó con uno (Promo 2 Lavados Descuento).
  * undefined = esa venta ya no tiene upgrade (plan vigente, ventana cerrada, ya
- * lo compró, o hay un lavado más nuevo).
+ * lo compró, hay un lavado más nuevo, o el upgrade está apagado con precio $0).
  *
  * Es el mismo criterio con que el mesón y Mi Cuenta deciden qué cobrar (ver
  * useOperadorFoundResult y calcularOfertasPlan), compartido a propósito: así el
@@ -916,19 +916,24 @@ function ultimoLavadoSinUpgrade(ventas: Venta[], clienteId: string, horasVentana
  *
  * `ahora` mueve SOLO la ventana del lavado: el plan vigente se mide siempre
  * contra hoy (planStatus, como en toda la app, ver sigueVigenteHoy), así que
- * esto no sirve para reconstruir un momento pasado — los dos callers de
- * producción lo llaman sin `ahora`.
+ * esto no sirve para reconstruir un momento pasado — en producción se llama
+ * sin `ahora` (ver lavadosUpgradeVigente en @/lib/whatsapp/reglas).
  */
 export function lavadosUpgradeDeVenta(
   cliente: Cliente,
   ventas: Venta[],
   venta: Pick<Venta, "id">,
   horasVentana: number,
+  precios: Precios,
   ahora: Date = new Date()
 ): number | undefined {
   if (planStatus(cliente).cls !== "bad") return undefined;
-  if (ventaUpgradeElegible(ventas, cliente.id, horasVentana, ahora)?.id === venta.id) return TICKETS_UPGRADE_PACK;
-  if (ventaUpgradeDescuentoElegible(ventas, cliente.id, horasVentana, ahora)?.id === venta.id) return TICKETS_UPGRADE_DESCUENTO;
+  if (ventaUpgradeElegible(ventas, cliente.id, horasVentana, ahora)?.id === venta.id) {
+    return precioUpgradePack(precios) > 0 ? TICKETS_UPGRADE_PACK : undefined;
+  }
+  if (ventaUpgradeDescuentoElegible(ventas, cliente.id, horasVentana, ahora)?.id === venta.id) {
+    return precioUpgradeDescuento(precios) > 0 ? TICKETS_UPGRADE_DESCUENTO : undefined;
+  }
   return undefined;
 }
 

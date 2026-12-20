@@ -2090,22 +2090,31 @@ describe("lavadosUpgradeDeVenta", () => {
 
   it("3 con la Promo 4 (lavado sin cupón) y 2 con la Promo 2 (lavado con cupón)", () => {
     congelarReloj();
-    expect(lavadosUpgradeDeVenta(sinPlan, [lavado], lavado, 24, ahora)).toBe(TICKETS_UPGRADE_PACK);
-    expect(lavadosUpgradeDeVenta(sinPlan, [conCupon], conCupon, 24, ahora)).toBe(TICKETS_UPGRADE_DESCUENTO);
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado], lavado, 24, {}, ahora)).toBe(TICKETS_UPGRADE_PACK);
+    expect(lavadosUpgradeDeVenta(sinPlan, [conCupon], conCupon, 24, {}, ahora)).toBe(TICKETS_UPGRADE_DESCUENTO);
   });
 
   it("nada con plan vigente, fuera de la ventana, con el upgrade ya comprado o si hay un lavado más nuevo", () => {
     congelarReloj();
     const conPlan = { ...sinPlan, vencimiento: "2026-02-05T00:00:00.000Z" };
-    expect(lavadosUpgradeDeVenta(conPlan, [lavado], lavado, 24, ahora)).toBeUndefined();
-    expect(lavadosUpgradeDeVenta(sinPlan, [lavado], lavado, 1, ahora)).toBeUndefined();
+    expect(lavadosUpgradeDeVenta(conPlan, [lavado], lavado, 24, {}, ahora)).toBeUndefined();
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado], lavado, 1, {}, ahora)).toBeUndefined();
     const yaComprado = ventaLavadoUnicoBase({ id: "v2", tipo: UPGRADE_PACK_KEY, fecha: "2026-01-05T11:00:00.000Z" });
-    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, yaComprado], lavado, 24, ahora)).toBeUndefined();
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, yaComprado], lavado, 24, {}, ahora)).toBeUndefined();
     // El mensaje de un lavado viejo no se manda por uno nuevo: la oferta viva
     // es la del nuevo, con su propio disparo.
     const nuevo = ventaLavadoUnicoBase({ id: "v3", fecha: "2026-01-05T11:30:00.000Z" });
-    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, nuevo], lavado, 24, ahora)).toBeUndefined();
-    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, nuevo], nuevo, 24, ahora)).toBe(TICKETS_UPGRADE_PACK);
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, nuevo], lavado, 24, {}, ahora)).toBeUndefined();
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado, nuevo], nuevo, 24, {}, ahora)).toBe(TICKETS_UPGRADE_PACK);
+  });
+
+  it("nada si ese upgrade está apagado con precio $0, sin arrastrar al otro", () => {
+    congelarReloj();
+    const sinPack = { [UPGRADE_PACK_KEY]: { normal: 0, promo: 0 } };
+    const sinDescuento = { [UPGRADE_DESCUENTO_KEY]: { normal: 0, promo: 0 } };
+    expect(lavadosUpgradeDeVenta(sinPlan, [lavado], lavado, 24, sinPack, ahora)).toBeUndefined();
+    expect(lavadosUpgradeDeVenta(sinPlan, [conCupon], conCupon, 24, sinDescuento, ahora)).toBeUndefined();
+    expect(lavadosUpgradeDeVenta(sinPlan, [conCupon], conCupon, 24, sinPack, ahora)).toBe(TICKETS_UPGRADE_DESCUENTO);
   });
 });
 

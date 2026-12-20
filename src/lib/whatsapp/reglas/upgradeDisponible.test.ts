@@ -13,32 +13,34 @@ const h = vi.hoisted(() => ({
   cliente: null as Cliente | null,
   disparos: [] as DisparoReglaWhatsapp[],
   ventas: [] as Venta[],
+  precios: [] as { plan: string; normal: number; promo: number }[],
   horasVentana: 24,
   marcados: [] as { id: string; estado: string }[],
   ejecutar: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/db", () => {
-  // Las dos consultas de procesarDisparosProgramados sobre `ventas`: la de
-  // origen por id (termina en .limit, devuelve una) y todas las del cliente
-  // (se awaitea el where, por eso la cadena es thenable).
-  const cadena = () => {
-    const c: Record<string, unknown> = {};
-    for (const m of ["select", "from", "where"]) c[m] = () => c;
-    c.limit = async () => h.ventas.slice(0, 1);
-    c.then = (resolver: (v: Venta[]) => unknown) => Promise.resolve(h.ventas).then(resolver);
-    return c;
-  };
-  return { getDb: () => cadena() };
-});
+// Los precios se awaitean en el from(). Sobre `ventas` hay dos consultas: la de
+// origen por id (termina en .limit, devuelve una) y todas las del cliente (se
+// awaitea el where).
+vi.mock("@/db", () => ({
+  getDb: () => ({
+    select: () => ({
+      from: () =>
+        Object.assign(Promise.resolve(h.precios), {
+          where: () => Object.assign(Promise.resolve(h.ventas), { limit: async () => h.ventas.slice(0, 1) }),
+        }),
+    }),
+  }),
+}));
+vi.mock("@/lib/push/fcm", () => ({ fcmConfigurado: () => false }));
 vi.mock("@/lib/dataAccess/whatsapp", () => ({
   listarDisparosProgramadosVencidos: async () => h.disparos,
   tomarDisparoProgramado: async () => true,
   obtenerReglaWhatsapp: async () => h.regla,
   marcarDisparoReglaWhatsapp: async (id: string, cambios: { estado: string }) => void h.marcados.push({ id, estado: cambios.estado }),
-  listarReglasWhatsappActivas: async () => [],
-  registrarDisparoReglaWhatsapp: async () => null,
+  listarReglasWhatsappActivas: async () => (h.regla ? [h.regla] : []),
+  registrarDisparoReglaWhatsapp: async () => ({ id: "d1" }),
   reactivarDisparoOmitido: async () => null,
 }));
 vi.mock("@/lib/dataAccess/clientes", () => ({ clienteFromRow: (r: unknown) => r }));
@@ -54,6 +56,7 @@ vi.mock("./motor", () => ({
 }));
 
 import { procesarDisparosProgramados } from "./cron";
+import { evaluarReglasPorVenta } from "./disparadores";
 
 const LAVADO: Venta = {
   id: "v1",
@@ -77,17 +80,18 @@ const regla = (extra: Partial<ReglaWhatsapp> = {}): ReglaWhatsapp =>
     ...extra,
   }) as ReglaWhatsapp;
 
-describe("procesarDisparosProgramados con condicionSoloSiUpgradeDisponible", () => {
-  beforeEach(() => {
-    h.regla = regla();
-    h.cliente = { id: "c1", nombre: "Juan", patente: "AB1234", creadoEn: "2026-01-01T00:00:00.000Z" };
-    h.disparos = [{ id: "d1", reglaId: "r1", origenTipo: "venta", origenId: "v1", clienteId: "c1", estado: "programado", enviarEn: "", creadoEn: "" }];
-    h.ventas = [LAVADO];
-    h.horasVentana = 24;
-    h.marcados = [];
-    h.ejecutar.mockReset().mockResolvedValue(undefined);
-  });
+beforeEach(() => {
+  h.regla = regla();
+  h.precios = [];
+  h.cliente = { id: "c1", nombre: "Juan", patente: "AB1234", creadoEn: "2026-01-01T00:00:00.000Z" };
+  h.disparos = [{ id: "d1", reglaId: "r1", origenTipo: "venta", origenId: "v1", clienteId: "c1", estado: "programado", enviarEn: "", creadoEn: "" }];
+  h.ventas = [LAVADO];
+  h.horasVentana = 24;
+  h.marcados = [];
+  h.ejecutar.mockReset().mockResolvedValue(undefined);
+});
 
+describe("procesarDisparosProgramados con condicionSoloSiUpgradeDisponible", () => {
   it("manda el mensaje y le pasa la venta de origen (para {{lavadosUpgrade}})", async () => {
     expect(await procesarDisparosProgramados()).toEqual({ procesados: 1, errores: 0 });
     expect(h.ejecutar).toHaveBeenCalledTimes(1);
@@ -115,10 +119,42 @@ describe("procesarDisparosProgramados con condicionSoloSiUpgradeDisponible", () 
     expect(h.marcados).toEqual([{ id: "d1", estado: "omitido" }]);
   });
 
+  it("no lo manda si el upgrade está apagado con precio $0", async () => {
+    h.precios = [{ plan: "Upgrade a Promo 4 Lavados", normal: 0, promo: 0 }];
+    expect(await procesarDisparosProgramados()).toEqual({ procesados: 0, errores: 0 });
+    expect(h.ejecutar).not.toHaveBeenCalled();
+    expect(h.marcados).toEqual([{ id: "d1", estado: "omitido" }]);
+  });
+
   it("sin la condición prendida sale igual, como hasta ahora", async () => {
     h.regla = regla({ condicionSoloSiUpgradeDisponible: undefined });
     h.horasVentana = 1;
     expect(await procesarDisparosProgramados()).toEqual({ procesados: 1, errores: 0 });
+    expect(h.ejecutar).toHaveBeenCalledTimes(1);
+  });
+});
+
+// La regla sin espera sale al registrar la venta, sin pasar por el cron: el
+// filtro tiene que correr ahí también.
+describe("evaluarReglasPorVenta (sin espera) con condicionSoloSiUpgradeDisponible", () => {
+  it("manda el mensaje si la venta da el upgrade", async () => {
+    await evaluarReglasPorVenta([LAVADO]);
+    expect(h.ejecutar).toHaveBeenCalledTimes(1);
+  });
+
+  it("no lo manda si la venta no lo da", async () => {
+    const web = { ...LAVADO, tipo: "Promo 2 Lavados (Web)" };
+    h.ventas = [web];
+    await evaluarReglasPorVenta([web]);
+    expect(h.ejecutar).not.toHaveBeenCalled();
+    expect(h.marcados).toEqual([{ id: "d1", estado: "omitido" }]);
+  });
+
+  it("sin la condición prendida sale igual", async () => {
+    h.regla = regla({ condicionSoloSiUpgradeDisponible: undefined });
+    const web = { ...LAVADO, tipo: "Promo 2 Lavados (Web)" };
+    h.ventas = [web];
+    await evaluarReglasPorVenta([web]);
     expect(h.ejecutar).toHaveBeenCalledTimes(1);
   });
 });

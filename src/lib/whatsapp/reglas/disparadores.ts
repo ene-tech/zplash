@@ -17,6 +17,7 @@ import {
   visitasPeriodoPlan,
 } from "@/lib/helpers";
 import { buscarCliente, ejecutarAccionRegla, MS_POR_DIA, promoVipParaCliente } from "./motor";
+import { lavadosUpgradeVigente } from "./upgradeVigente";
 import type { Cliente, Ingreso, ReglaWhatsapp, Venta } from "@/types";
 
 // Desde oct-2026 un lavado pagado con cupón de descuento o con ticket no suma
@@ -88,6 +89,12 @@ async function dispararPorVenta(regla: ReglaWhatsapp, venta: Venta): Promise<voi
 
   if (!cliente) {
     await marcarDisparoReglaWhatsapp(disparo.id, { estado: "error" });
+    return;
+  }
+  // El mismo filtro que corre al llegar la hora en las reglas con espera (ver
+  // procesarDisparosProgramados en ./cron).
+  if (regla.condicionSoloSiUpgradeDisponible && (await lavadosUpgradeVigente(cliente, venta)) === undefined) {
+    await marcarDisparoReglaWhatsapp(disparo.id, { estado: "omitido" });
     return;
   }
   // `venta` al final: la regla sin espera también puede ofrecer el upgrade de

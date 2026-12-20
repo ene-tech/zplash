@@ -4,7 +4,6 @@ import { and, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notLik
 import { getDb } from "@/db";
 import { clientes, cobrosOneclick, cupones, disparosReglaWhatsapp, ingresos, mensajesSms, reglasWhatsapp, suscripcionesOneclick, ventas } from "@/db/schema";
 import { clienteFromRow } from "@/lib/dataAccess/clientes";
-import { getConfig } from "@/lib/dataAccess/config";
 import { cuponFromRow } from "@/lib/dataAccess/cupones";
 // Import directo al submódulo (no al barrel @/lib/dataAccess) por el mismo
 // ciclo que documenta ./motor: dataAccess/ventas llama a evaluarReglasPorVenta.
@@ -28,7 +27,6 @@ import {
   finUltimoPack,
   HORAS_VENTANA_RECOMPRA_PACK,
   KEYS_PROMOS_LAVADOS,
-  lavadosUpgradeDeVenta,
   normPlate,
   periodoPlan,
   planStatus,
@@ -42,6 +40,7 @@ import { esRegaloFidelidad, PREFIJO_ID_REGALO } from "@/lib/helpers/fidelidad";
 import { patentesConAutopago } from "@/lib/mailing/reglas/cron";
 import { LOTE_TICKET_REACTIVACION } from "@/lib/pagos/ticketReactivacion";
 import { buscarCliente, ejecutarAccionRegla, LOTE_CUPON_SIN_VISITA, MS_POR_DIA, promoVipParaCliente } from "./motor";
+import { lavadosUpgradeVigente } from "./upgradeVigente";
 import { rachaActual, type IntentoCobro } from "@/lib/pagos/politicaReintento";
 import type { Cliente, Cupon, DisparoReglaWhatsapp, ReglaWhatsapp, Venta } from "@/types";
 
@@ -125,13 +124,9 @@ export async function procesarDisparosProgramados(): Promise<{ procesados: numbe
         // upgrade ya comprado o lavado más nuevo). Va fuera del `if` de arriba
         // a propósito: aplica también con accion "mensaje_simple", que es
         // justo la forma de las reglas que solo cuentan la oferta.
-        if (regla.condicionSoloSiUpgradeDisponible) {
-          const ventasCliente = (await getDb().select().from(ventas).where(eq(ventas.clienteId, cliente.id))).map(ventaFromRow);
-          const horas = (await getConfig()).horasVentanaUpgradePlan;
-          if (!venta || lavadosUpgradeDeVenta(cliente, ventasCliente, venta, horas) === undefined) {
-            await marcarDisparoReglaWhatsapp(disparo.id, { estado: "omitido" });
-            continue;
-          }
+        if (regla.condicionSoloSiUpgradeDisponible && (await lavadosUpgradeVigente(cliente, venta)) === undefined) {
+          await marcarDisparoReglaWhatsapp(disparo.id, { estado: "omitido" });
+          continue;
         }
       }
       await ejecutarAccionRegla(regla, disparo.id, cliente, monto, undefined, ticketExtendido, undefined, undefined, ventaOrigen);

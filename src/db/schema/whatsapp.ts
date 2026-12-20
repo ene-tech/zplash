@@ -151,14 +151,14 @@ export const reglasWhatsapp = pgTable("reglas_whatsapp", {
   // quien ya recibió un descuento en esa misma compra. Default false para no
   // cambiar el comportamiento de las reglas existentes.
   condicionExcluirConCupon: boolean("condicion_excluir_con_cupon").notNull().default(false),
-  // Solo aplica a disparos con origen "venta" y espera (delayDias/delayMinutos):
-  // al llegar la hora, el mensaje NO sale si esa venta ya no da derecho al
+  // Solo aplica a disparos con origen "venta", con o sin espera
+  // (delayDias/delayMinutos): el mensaje NO sale si esa venta no da derecho al
   // upgrade del lavado único — porque el cliente contrató un plan, se le pasó
-  // la ventana (config.horasVentanaUpgradePlan), ya lo compró o vino a lavar de
-  // nuevo. Es lo que evita ofrecerle "suma 3 lavados más" a quien, cuando llega
-  // el SMS, ya no lo puede comprar (ver procesarDisparosProgramados). Aplica
-  // también con accion="mensaje_simple". Default false = las reglas de hoy no
-  // cambian.
+  // la ventana (config.horasVentanaUpgradePlan), ya lo compró, vino a lavar de
+  // nuevo o el upgrade está apagado ($0). Es lo que evita ofrecerle "suma 3
+  // lavados más" a quien ya no lo puede comprar (ver lavadosUpgradeVigente).
+  // Aplica también con accion="mensaje_simple". Default false = las reglas de
+  // hoy no cambian.
   condicionSoloSiUpgradeDisponible: boolean("condicion_solo_si_upgrade_disponible").notNull().default(false),
   // Solo aplica a tipoEvento="plan_proximo_vencer": cuántos días antes del
   // vencimiento se dispara.

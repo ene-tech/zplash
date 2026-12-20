@@ -12,22 +12,23 @@ import type { Cliente, PlantillaWhatsapp, ReglaWhatsapp, Venta } from "@/types";
 const h = vi.hoisted(() => ({
   plantilla: null as PlantillaWhatsapp | null,
   ventas: [] as Venta[],
+  precios: [] as { plan: string; normal: number; promo: number }[],
   sms: [] as { telefono: string; texto: string }[],
+  marcados: [] as { id: string; estado: string }[],
   correos: [] as { to: string; subject: string; html: string }[],
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({
-  // variablesCalculadas awaitea el where() con las ventas del cliente.
-  getDb: () => {
-    const c: Record<string, unknown> = { where: async () => h.ventas };
-    for (const m of ["select", "from"]) c[m] = () => c;
-    return c;
-  },
+  // lavadosUpgradeVigente awaitea el where() con las ventas del cliente y el
+  // from() a secas con los precios.
+  getDb: () => ({
+    select: () => ({ from: () => Object.assign(Promise.resolve(h.precios), { where: async () => h.ventas }) }),
+  }),
 }));
 vi.mock("@/lib/dataAccess/whatsapp", () => ({
   obtenerPlantillaWhatsapp: async () => h.plantilla,
-  marcarDisparoReglaWhatsapp: async () => {},
+  marcarDisparoReglaWhatsapp: async (id: string, cambios: { estado: string }) => void h.marcados.push({ id, estado: cambios.estado }),
 }));
 vi.mock("@/lib/dataAccess/clientes", () => ({ clienteFromRow: (r: unknown) => r, limpiarEmailCliente: async () => true }));
 vi.mock("@/lib/dataAccess/cupones", () => ({ cuponFromRow: (r: unknown) => r, cuponToRow: (r: unknown) => r, upsertCupones: async () => true }));
@@ -79,8 +80,10 @@ const regla = (canal: "sms" | "correo"): ReglaWhatsapp =>
 
 beforeEach(() => {
   h.sms.length = 0;
+  h.marcados.length = 0;
   h.correos.length = 0;
   h.ventas = [];
+  h.precios = [];
   h.plantilla = null;
 });
 
@@ -108,13 +111,25 @@ describe("{{lavadosUpgrade}} en el texto que sale", () => {
     expect(h.correos[0].html).toContain("Suma 2 lavados para AB1234 por $9.990.");
   });
 
-  // El disparo cuyo origen no es una venta (o cuya venta ya no da el upgrade)
-  // no deja el {{...}} crudo en el mensaje: la variable sale vacía. Para no
-  // mandar "Suma  lavados" está condicionSoloSiUpgradeDisponible en la regla
-  // (ver ./upgradeDisponible.test.ts).
-  it("sin venta de origen sale vacía, nunca el placeholder crudo", async () => {
+  // Sin número que poner, el mensaje no sale ("Suma  lavados"), tenga o no la
+  // regla condicionSoloSiUpgradeDisponible.
+  it("sin venta de origen, o con el upgrade apagado en $0, el mensaje no sale", async () => {
+    const venta = lavado();
+    h.ventas = [venta];
     h.plantilla = { id: "p1", nombre: "Asunto", mensaje: "Suma {{lavadosUpgrade}} lavados." } as PlantillaWhatsapp;
     await ejecutarAccionRegla(regla("sms"), "d1", CLIENTE);
-    expect(h.sms[0].texto).toBe("Suma  lavados.");
+    h.precios = [{ plan: "Upgrade a Promo 4 Lavados", normal: 0, promo: 0 }];
+    await ejecutarAccionRegla(regla("sms"), "d2", CLIENTE, venta.precio, undefined, undefined, undefined, undefined, venta);
+    expect(h.sms).toEqual([]);
+    expect(h.marcados).toEqual([
+      { id: "d1", estado: "omitido" },
+      { id: "d2", estado: "omitido" },
+    ]);
+  });
+
+  it("el que no usa la variable sale igual", async () => {
+    h.plantilla = { id: "p1", nombre: "Asunto", mensaje: "Gracias por venir." } as PlantillaWhatsapp;
+    await ejecutarAccionRegla(regla("sms"), "d1", CLIENTE);
+    expect(h.sms[0].texto).toBe("Gracias por venir.");
   });
 });
