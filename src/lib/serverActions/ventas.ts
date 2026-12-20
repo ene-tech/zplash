@@ -33,10 +33,10 @@ export async function hayVentaPlanDuplicada(rows: Venta[]): Promise<boolean> {
 /** La venta del upgrade que ya tiene el último lavado del cliente, o null. El
  * mesón la pregunta al abrir el cobro y cuando un guardado falla: su copia de
  * las ventas puede ser de antes de que el cliente lo comprara en la web. */
-export async function upgradeYaVendido(clienteId: string): Promise<Pick<Venta, "tipo" | "fecha" | "creadoPor"> | null> {
+export async function upgradeYaVendido(clienteId: string): Promise<Pick<Venta, "id" | "tipo" | "fecha" | "creadoPor"> | null> {
   if (!(await tieneAlgunModulo(MODULOS_CREAN_VENTAS))) return null;
   const venta = await dataAccess.conCandadoUpgrade(clienteId, async (previas) => upgradeYaComprado(previas, clienteId));
-  return venta ? { tipo: venta.tipo, fecha: venta.fecha, creadoPor: venta.creadoPor } : null;
+  return venta ? { id: venta.id, tipo: venta.tipo, fecha: venta.fecha, creadoPor: venta.creadoPor } : null;
 }
 
 // El guard de día cerrado de insertVentas/insertIngresos, expuesto aparte por

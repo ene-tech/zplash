@@ -225,9 +225,11 @@ export async function duplicaVentaPlanReciente(rows: Venta[]): Promise<boolean> 
 /** Corre `fn` con las ventas del cliente recién leídas y el candado de SU
  * upgrade tomado hasta que termine: dos compras del mismo upgrade se atienden
  * de a una, y la segunda ya ve la venta de la primera. `fn` puede escribir con
- * otra conexión (aplicarRetornoWebpay lo hace): el candado no bloquea filas. */
+ * otra conexión (aplicarRetornoWebpay lo hace): el candado no bloquea filas.
+ * Si en 15 s no le toca, falla antes de correr `fn`. */
 export async function conCandadoUpgrade<T>(clienteId: string, fn: (ventasCliente: Venta[]) => Promise<T>): Promise<T> {
   return getDb().transaction(async (tx) => {
+    await tx.execute(sql`set local lock_timeout = '15s'`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"upgrade:" + clienteId}))`);
     return fn((await tx.select().from(ventas).where(eq(ventas.clienteId, clienteId))).map(ventaFromRow));
   });

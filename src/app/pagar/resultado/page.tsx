@@ -17,6 +17,15 @@ const MENSAJES: Record<string, { titulo: string; texto: string; cls: "ok" | "war
     volverHref: "/cliente",
     volverLabel: "Volver a Mi Cuenta",
   },
+  // No se sabe si el pago se hizo: lo resuelve /api/pagos/webpay/conciliar.
+  en_revision: {
+    titulo: "Estamos confirmando tu pago",
+    texto:
+      "Todavía no sabemos si el pago se hizo, así que no lo repitas. Si se hizo, tus tickets aparecen solos en Mi Cuenta en menos de una hora.",
+    cls: "warn",
+    volverHref: "/cliente",
+    volverLabel: "Volver a Mi Cuenta",
+  },
   tarjeta_guardada: {
     titulo: "Tarjeta guardada",
     texto: "Tu tarjeta quedó registrada. Se usará para la renovación automática de tu plan cuando corresponda — no se hizo ningún cobro ahora.",
@@ -39,6 +48,8 @@ const MENSAJES: Record<string, { titulo: string; texto: string; cls: "ok" | "war
     volverLabel: "Volver a Mi Cuenta",
   },
 };
+
+const ETIQUETAS: Record<string, string> = { upgrade_repetido: "SIN COBRO", en_revision: "PENDIENTE" };
 
 // Pago opcional de una hora ya agendada (ver citaDeOrden): salga bien o mal, la
 // hora sigue en pie. El texto sale del estado guardado y no del de la URL: si
@@ -98,7 +109,7 @@ export default async function ResultadoPage({
       <div className={`result-card ${info.cls === "ok" ? "found" : "notfound"}`}>
         <div className="result-head">
           <strong>{pagoCita?.titulo ?? info.titulo}</strong>
-          <span className={`status-pill ${info.cls}`}>{estado === "upgrade_repetido" ? "SIN COBRO" : estado.toUpperCase()}</span>
+          <span className={`status-pill ${info.cls}`}>{ETIQUETAS[estado] ?? estado.toUpperCase()}</span>
         </div>
         {cita && pagoCita ? (
           <p>

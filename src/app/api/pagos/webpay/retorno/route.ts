@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pagosWebpay, pagosWebpayItems } from "@/db/schema";
 import { enlazarAtribucionWebpay } from "@/lib/atribucion/guardar";
-import { aplicarRetornoWebpay, conUpgradeSinRepetir, TIPOS_PROMO_CUENTA, UPGRADE_REPETIDO, type ResultadoRetornoWebpay } from "@/lib/pagos";
+import { aplicarRetornoWebpay, conUpgradeSinRepetir, TIPOS_PROMO_CUENTA, type ResultadoRetornoWebpay } from "@/lib/pagos";
 import { webpayTransaction } from "@/lib/transbank";
 
 export const runtime = "nodejs";
@@ -89,8 +89,19 @@ async function procesarRetorno(
 
   const confirmar = () => confirmarYAplicar(origin, tokenWs, previo?.buyOrder);
   if (!previo) return confirmar();
-  const respuesta = await conUpgradeSinRepetir(previo.buyOrder, confirmar);
-  return respuesta === UPGRADE_REPETIDO ? redirectResultado(origin, "upgrade_repetido", previo.buyOrder, true) : respuesta;
+  try {
+    const r = await conUpgradeSinRepetir(previo.buyOrder, confirmar);
+    if ("confirmado" in r) return r.confirmado;
+    // El mismo retorno llegó dos veces y el otro ya la resolvió: se responde con
+    // lo guardado (la rama de arriba, que ya no la ve "iniciada").
+    if (r.sinConfirmar === "ya_resuelta") return procesarRetorno(origin, tokenWs, tbkToken, tbkOrdenCompra);
+    return redirectResultado(origin, r.sinConfirmar === "repetido" ? "upgrade_repetido" : "en_revision", previo.buyOrder, true);
+  } catch (error) {
+    // No se alcanzó a confirmar: la orden sigue "iniciada" y la resuelve la
+    // conciliación, así que no se le puede decir ni que pagó ni que no.
+    console.error("No se pudo revisar el upgrade antes de confirmar", previo.buyOrder, error);
+    return redirectResultado(origin, "en_revision", previo.buyOrder, true);
+  }
 }
 
 /** Le confirma el pago a Transbank (desde acá el cliente queda cobrado) y lo

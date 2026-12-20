@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 // pago se anula; y si Transbank no contesta no se toca nada.
 
 let pendientes: { buyOrder: string; token: string }[] = [];
-let repetido = false;
+let sinConfirmar: string | null = null;
 const sets: Record<string, unknown>[] = [];
 vi.mock("@/db", () => ({
   getDb: () => ({
@@ -22,8 +22,7 @@ vi.mock("@/lib/transbank", () => ({ webpayTransaction: () => ({ status: (t: stri
 const aplicarRetornoWebpay = vi.fn<(buyOrder: string, commit: unknown) => Promise<{ tipo: string }>>(() => Promise.resolve({ tipo: "ok" }));
 vi.mock("@/lib/pagos", () => ({
   aplicarRetornoWebpay: (b: string, c: unknown) => aplicarRetornoWebpay(b, c),
-  UPGRADE_REPETIDO: "upgrade-repetido",
-  conUpgradeSinRepetir: (_b: string, confirmar: () => unknown) => (repetido ? Promise.resolve("upgrade-repetido") : confirmar()),
+  conUpgradeSinRepetir: async (_b: string, confirmar: () => unknown) => (sinConfirmar ? { sinConfirmar } : { confirmado: await confirmar() }),
   conciliarComprasOneclick: () => Promise.resolve([]),
   conciliarCobrosPlan: () => Promise.resolve([]),
 }));
@@ -36,7 +35,7 @@ describe("GET /api/pagos/webpay/conciliar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sets.length = 0;
-    repetido = false;
+    sinConfirmar = null;
     pendientes = [{ buyOrder: "wp1", token: "tok1" }];
     commit.mockRejectedValue(new Error("ya confirmada o vencida"));
   });
@@ -67,19 +66,20 @@ describe("GET /api/pagos/webpay/conciliar", () => {
 
   describe("upgrade que el lavado ya tiene", () => {
     const autorizado = { status: "AUTHORIZED", response_code: 0, amount: 9990, authorization_code: "a1" };
-    beforeEach(() => {
-      repetido = true;
-    });
 
-    it("no lo confirma (o sea, no lo cobra) y queda anulada", async () => {
-      status.mockResolvedValue({ status: "INITIALIZED" });
-      await GET(req);
+    it("no lo confirma (o sea, no lo cobra) y no hay nada más que hacer", async () => {
+      for (const caso of ["repetido", "ya_resuelta"]) {
+        sinConfirmar = caso;
+        await GET(req);
+      }
       expect(commit).not.toHaveBeenCalled();
+      expect(status).not.toHaveBeenCalled();
       expect(aplicarRetornoWebpay).not.toHaveBeenCalled();
-      expect(sets).toEqual([expect.objectContaining({ estado: "anulada" })]);
+      expect(sets).toEqual([]);
     });
 
     it("AUTHORIZED: el retorno ya lo había cobrado, se aplica", async () => {
+      sinConfirmar = "en_revision";
       status.mockResolvedValue({ ...autorizado });
       await GET(req);
       expect(commit).not.toHaveBeenCalled();

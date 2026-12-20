@@ -27,19 +27,27 @@ const lavado = { ...base, id: "v1", tipo: "Lavado único", fecha: "2026-01-05T10
 const upgrade = { ...base, id: "v2", tipo: `${UPGRADE_PACK_KEY} (Web)`, fecha: "2026-01-05T11:00:00.000Z" } as Venta;
 
 let ventas: Venta[] = [];
+let fallaAlSoltar = false;
 // Candado de verdad: cada uno espera a que termine el anterior y relee.
 let cola: Promise<unknown> = Promise.resolve();
 const candados: string[] = [];
 vi.mock("@/lib/dataAccess/ventas", () => ({
   conCandadoUpgrade: (id: string, fn: (v: Venta[]) => Promise<unknown>) => {
     candados.push(id);
-    const turno = cola.then(() => fn([...ventas]));
+    const turno = cola.then(async () => {
+      const r = await fn([...ventas]);
+      if (fallaAlSoltar) throw new Error("conexión caída");
+      return r;
+    });
     cola = turno.catch(() => {});
     return turno;
   },
 }));
 
-import { conUpgradeSinRepetir, UPGRADE_REPETIDO } from "./upgradeSinRepetir";
+import { conUpgradeSinRepetir } from "./upgradeSinRepetir";
+
+const REPETIDO = { sinConfirmar: "repetido" };
+const OK = { confirmado: "ok" };
 
 describe("conUpgradeSinRepetir", () => {
   beforeEach(() => {
@@ -54,28 +62,28 @@ describe("conUpgradeSinRepetir", () => {
 
   it("la orden no trae upgrade: confirma sin tomar el candado", async () => {
     ficha = [];
-    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toBe("ok");
+    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toEqual(OK);
     expect(candados).toEqual([]);
   });
 
   it("el lavado todavía no tiene su upgrade: confirma", async () => {
-    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toBe("ok");
+    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toEqual(OK);
     expect(candados).toEqual(["c1"]);
   });
 
   it("repetida pero ya cobrada, o Transbank no contesta: no la anula, queda para la conciliación", async () => {
     ventas = [lavado, upgrade];
     status.mockResolvedValue({ status: "AUTHORIZED", response_code: 0 });
-    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toBe(UPGRADE_REPETIDO);
+    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toEqual({ sinConfirmar: "en_revision" });
     status.mockRejectedValue(new Error("caído"));
-    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toBe(UPGRADE_REPETIDO);
+    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toEqual({ sinConfirmar: "en_revision" });
     expect(sets).toEqual([]);
   });
 
   it("ya lo tiene: no confirma y la orden queda anulada", async () => {
     ventas = [lavado, upgrade];
     const confirmar = vi.fn();
-    expect(await conUpgradeSinRepetir("wp1", confirmar)).toBe(UPGRADE_REPETIDO);
+    expect(await conUpgradeSinRepetir("wp1", confirmar)).toEqual(REPETIDO);
     expect(confirmar).not.toHaveBeenCalled();
     expect(status).toHaveBeenCalledWith("tok");
     expect(sets).toEqual([expect.objectContaining({ estado: "anulada" })]);
@@ -88,13 +96,27 @@ describe("conUpgradeSinRepetir", () => {
       return "ok";
     });
     const r = await Promise.all([conUpgradeSinRepetir("wp1", confirmar), conUpgradeSinRepetir("wp2", confirmar)]);
-    expect(r).toEqual(["ok", UPGRADE_REPETIDO]);
+    expect(r).toEqual([OK, REPETIDO]);
     expect(confirmar).toHaveBeenCalledTimes(1);
   });
 
-  it("la venta es de esta misma orden (retorno repetido): no la trata como otra compra", async () => {
+  it("la orden ya se resolvió mientras esperaba (el retorno llegó dos veces): nunca la confirma", async () => {
+    const confirmar = vi.fn();
     ventas = [lavado, upgrade];
     estado = "aprobada";
-    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toBe("ok");
+    expect(await conUpgradeSinRepetir("wp1", confirmar)).toEqual({ sinConfirmar: "ya_resuelta" });
+    estado = "anulada";
+    expect(await conUpgradeSinRepetir("wp1", confirmar)).toEqual(REPETIDO);
+    ventas = [lavado];
+    expect(await conUpgradeSinRepetir("wp1", confirmar)).toEqual({ sinConfirmar: "ya_resuelta" });
+    expect(confirmar).not.toHaveBeenCalled();
+  });
+
+  it("se cae la conexión del candado con el pago ya aplicado: el resultado se conserva", async () => {
+    fallaAlSoltar = true;
+    expect(await conUpgradeSinRepetir("wp1", async () => "ok")).toEqual(OK);
+    ventas = [lavado, upgrade];
+    await expect(conUpgradeSinRepetir("wp1", async () => "ok")).rejects.toThrow("conexión");
+    fallaAlSoltar = false;
   });
 });

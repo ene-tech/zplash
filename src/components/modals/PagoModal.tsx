@@ -110,19 +110,26 @@ export default function PagoModal({
   }, [sinVenta]);
 
   // Lo mismo para lo que solo sabe quien abrió el cobro (ver revisarAntes en
-  // ModalState). Sin red no frena: el guardado lo vuelve a mirar.
+  // ModalState), y acá sí se espera la respuesta: el caso es justo un pago web
+  // que se está confirmando en este momento. Sin red, o si tarda, no frena más:
+  // el guardado lo vuelve a mirar.
   const [noCobrar, setNoCobrar] = useState<string | null>(null);
+  const [revisando, setRevisando] = useState(!!revisarAntes);
   useEffect(() => {
     if (!revisarAntes) return;
     let vigente = true;
+    const listo = () => vigente && setRevisando(false);
+    const tope = setTimeout(listo, 10_000);
     revisarAntes()
       .then((motivo) => vigente && setNoCobrar(motivo))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(listo);
     return () => {
       vigente = false;
+      clearTimeout(tope);
     };
   }, [revisarAntes]);
-  const bloqueado = cajaCerrada || !!noCobrar;
+  const bloqueado = cajaCerrada || revisando || !!noCobrar;
 
   const cerrar = () => {
     if (!cobrandoTerminal) patchUi({ modal: null });
@@ -429,7 +436,7 @@ export default function PagoModal({
             Cancelar
           </Button>
           <Button disabled={cobrandoTerminal || bloqueado} onClick={confirmar}>
-            Confirmar
+            {revisando ? "Revisando…" : "Confirmar"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -14,7 +14,7 @@ vi.mock("@/db", () => ({
   getDb: () => ({
     transaction: (cb: (tx: unknown) => unknown) =>
       cb({
-        execute: () => (orden.push("candado"), Promise.resolve()),
+        execute: () => (orden.push("sql"), Promise.resolve()),
         select: () => ({ from: () => ({ where: () => (orden.push("ventas"), Promise.resolve(enLaBase)) }) }),
       }),
   }),
@@ -35,7 +35,7 @@ describe("duplicaUpgradeLavado", () => {
   it("el cliente ya lo compró en la web y el mesón no se había enterado: es repetida", async () => {
     enLaBase = [lavado, venta("v2", `${UPGRADE_PACK_KEY} (Web)`, "11:00")];
     expect(await duplicaUpgradeLavado([delMeson])).toBe(true);
-    expect(orden).toEqual(["candado", "ventas"]);
+    expect(orden).toEqual(["sql", "sql", "ventas"]);
   });
 
   it("vale también para el del lavado con descuento", async () => {

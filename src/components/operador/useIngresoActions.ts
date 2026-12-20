@@ -405,11 +405,17 @@ export function useIngresoActions(
   // El upgrade va una vez por lavado, y el cliente pudo comprarlo en la web (o
   // en otro equipo) con esta pantalla ya abierta: se pregunta a la base al abrir
   // el cobro, y otra vez si el guardado lo rechaza (ver duplicaUpgradeLavado).
-  const revisarUpgrade = async (cliente: Cliente): Promise<string | null> => {
+  // `propia`: la venta que este mismo cobro intentó guardar. Si es esa la que
+  // está, no es otra compra: se grabó y falló otra cosa (los tickets, o la señal
+  // al responder), y cobrar de nuevo sería el error.
+  const revisarUpgrade = async (cliente: Cliente, propia?: string): Promise<string | null> => {
     const v = await upgradeYaVendido(cliente.id);
     if (!v) return null;
+    if (v.id === propia) {
+      return "La venta quedó guardada, pero algo falló al terminar. No la cobres de nuevo: recarga la página y revisa que tenga sus tickets. Si no le aparecen, avisa a Administración.";
+    }
     const donde = v.tipo.endsWith("(Web)") ? "en la web" : `en el local${v.creadoPor ? ` (${v.creadoPor})` : ""}`;
-    return `Este lavado ya tiene su upgrade: se compró ${donde} (${fmtFecha(v.fecha)}, ${fmtHora(v.fecha)}). No lo cobres de nuevo; recarga la página para ver sus tickets.`;
+    return `Este lavado ya tiene su upgrade: se compró ${donde} (${fmtFecha(v.fecha)}, ${fmtHora(v.fecha)}). No lo cobres de nuevo: recarga la página para ver sus tickets y, si no le aparecen, avisa a Administración.${propia ? " Si el cliente alcanzó a pagar dos veces, devuélvele una." : ""}`;
   };
 
   // Upgrade a Promo 4 Lavados (ver UPGRADE_PACK_KEY): cobra el adicional y
@@ -441,8 +447,7 @@ export function useIngresoActions(
           const patch = entregarUpgradePack(data, cliente, upgrade.lavado, upgrade.precio, ui.perfilActual?.nombre);
           const ok = await commitConFicha({ ...patch, ventas: [venta, ...data.ventas] }, cliente, pago);
           if (!ok) {
-            const yaVendido = await revisarUpgrade(cliente).catch(() => null);
-            setGuardarErr(yaVendido ? `${yaVendido} Si el cliente alcanzó a pagar dos veces, devuélvele una.` : ERROR_GUARDADO_INGRESO);
+            setGuardarErr((await revisarUpgrade(cliente, venta.id).catch(() => null)) ?? ERROR_GUARDADO_INGRESO);
             return;
           }
           clearPlate();
@@ -480,8 +485,7 @@ export function useIngresoActions(
           const patch = entregarUpgradeDescuento(data, cliente, upgrade.precio, ui.perfilActual?.nombre);
           const ok = await commitConFicha({ ...patch, ventas: [venta, ...data.ventas] }, cliente, pago);
           if (!ok) {
-            const yaVendido = await revisarUpgrade(cliente).catch(() => null);
-            setGuardarErr(yaVendido ? `${yaVendido} Si el cliente alcanzó a pagar dos veces, devuélvele una.` : ERROR_GUARDADO_INGRESO);
+            setGuardarErr((await revisarUpgrade(cliente, venta.id).catch(() => null)) ?? ERROR_GUARDADO_INGRESO);
             return;
           }
           clearPlate();

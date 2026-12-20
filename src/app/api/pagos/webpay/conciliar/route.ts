@@ -3,7 +3,7 @@ import { and, eq, gte, isNotNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pagosWebpay } from "@/db/schema";
 import { rechazoSiNoEsCron } from "@/lib/cron";
-import { aplicarRetornoWebpay, conciliarCobrosPlan, conciliarComprasOneclick, conUpgradeSinRepetir, UPGRADE_REPETIDO } from "@/lib/pagos";
+import { aplicarRetornoWebpay, conciliarCobrosPlan, conciliarComprasOneclick, conUpgradeSinRepetir } from "@/lib/pagos";
 import { webpayTransaction } from "@/lib/transbank";
 
 export const runtime = "nodejs";
@@ -30,9 +30,9 @@ const SIN_PAGO = new Set(["INITIALIZED", "FAILED", "REVERSED", "NULLIFIED"]);
  * un pago sin que Transbank lo confirme.
  *
  * La excepción es el upgrade que el lavado ya tiene (ver conUpgradeSinRepetir):
- * ese no se confirma y se cierra igual. Si Transbank lo da por AUTHORIZED es
- * que el retorno ya lo había confirmado y se perdió la escritura: está cobrado,
- * así que se aplica igual, que es mejor que dejar al cliente sin nada.
+ * ese no se confirma y queda "anulada". Si Transbank lo da por AUTHORIZED es que
+ * el retorno ya lo había confirmado y se perdió la escritura: está cobrado, así
+ * que se aplica igual, que es mejor que dejar al cliente sin nada.
  */
 export async function GET(request: NextRequest) {
   const rechazo = rechazoSiNoEsCron(request);
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
   const resultados: { buyOrder: string; resultado: string }[] = [];
   for (const { buyOrder, token } of pendientes) {
     try {
-      const confirmado = await conUpgradeSinRepetir(buyOrder, async () => {
+      const r = await conUpgradeSinRepetir(buyOrder, async () => {
         let commit: { response_code: number; authorization_code?: string; amount: number };
         try {
           commit = await webpayTransaction().commit(token as string);
@@ -66,8 +66,9 @@ export async function GET(request: NextRequest) {
         console.error("Pago Webpay que el retorno no alcanzó a confirmar — conciliado", buyOrder, commit.response_code);
         return (await aplicarRetornoWebpay(buyOrder, commit)).tipo;
       });
-      if (confirmado && confirmado !== UPGRADE_REPETIDO) {
-        resultados.push({ buyOrder, resultado: confirmado });
+      const listo = "confirmado" in r ? r.confirmado : r.sinConfirmar !== "en_revision" && r.sinConfirmar;
+      if (listo) {
+        resultados.push({ buyOrder, resultado: listo });
         continue;
       }
       const st = await webpayTransaction().status(token as string);
