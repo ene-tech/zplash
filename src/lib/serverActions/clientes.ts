@@ -322,6 +322,12 @@ export async function fusionarClientes(viejoId: string, nuevoId: string): Promis
   return dataAccess.fusionarClientes(viejoId, nuevoId, sesion.nombre);
 }
 
+/** Lo pregunta la lista de clientes antes de confirmar el borrado. */
+export async function motivoNoBorrarCliente(id: string): Promise<string | null> {
+  if (!(await tieneModulo("clientes"))) return "Sin permiso para borrar fichas.";
+  return dataAccess.motivoNoBorrarCliente(id);
+}
+
 export async function deleteClientes(ids: string[]): Promise<boolean> {
   if (!(await tieneModulo("clientes"))) return false;
   return dataAccess.deleteClientes(ids);

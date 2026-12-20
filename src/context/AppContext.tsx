@@ -24,6 +24,7 @@ import {
   puedoRegistrarIngresosAhora,
 } from "@/lib/serverActions";
 import { diffPorId } from "./commit/shared";
+import { gemelosDe, idsNuevos } from "./commit/repetido";
 import { revertirPatch } from "./commit/revertir";
 import {
   commitAlertasMantencion,
@@ -560,12 +561,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Envoltorio que expone `guardando`: el único lugar donde se sabe que hay
   // una escritura en vuelo, para que cualquier botón pueda bloquearse sin
   // llevar su propio estado (ver el comentario de `guardando` arriba).
+  // Por registro nuevo (pasada o venta), el guardado que lo creó.
+  const guardadoDe = useRef(new Map<string, Promise<boolean>>());
   const commit = useCallback(
     (patch: Partial<AppData>): Promise<boolean> => {
+      // Segundo toque del mismo botón: no se graba otra vez, y la respuesta es
+      // la del primero (que puede ir todavía en camino, o fallar).
+      const previo = dataRef.current;
+      const primeros = gemelosDe(previo, patch)?.map((id) => guardadoDe.current.get(id));
+      if (primeros?.every((p) => !!p)) return Promise.all(primeros).then((r) => r.every(Boolean));
       // Contador y no booleano: con dos guardados a la vez, el primero que
       // terminaba desbloqueaba los botones con el otro todavía en camino.
       setGuardados((n) => n + 1);
-      return commitInterno(patch).finally(() => setGuardados((n) => n - 1));
+      const guardado = commitInterno(patch).finally(() => setGuardados((n) => n - 1));
+      for (const id of idsNuevos(previo, patch)) guardadoDe.current.set(id, guardado);
+      return guardado;
     },
     [commitInterno]
   );

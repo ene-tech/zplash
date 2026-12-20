@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb, type DbOrTx } from "@/db";
 import {
@@ -264,9 +264,35 @@ function columnasDelPatch(anterior: Cliente, patch: ClientePatch): Record<string
   return set;
 }
 
+/** Por qué no se puede borrar esta ficha, o null si se puede. Las ventas
+ * cuelgan de la ficha con borrado en cascada (se irían con ella, y con ellas la
+ * plata de esos días), y la tarjeta se busca por patente: seguiría cobrando. */
+export async function motivoNoBorrarCliente(id: string): Promise<string | null> {
+  const db = getDb();
+  const [[{ total }], [tarjeta]] = await Promise.all([
+    db.select({ total: count() }).from(ventas).where(eq(ventas.clienteId, id)),
+    db
+      .select({ id: suscripcionesOneclick.id })
+      .from(suscripcionesOneclick)
+      .innerJoin(clientes, eq(clientes.patente, suscripcionesOneclick.patente))
+      .where(and(eq(clientes.id, id), inArray(suscripcionesOneclick.estado, ESTADOS_TARJETA_VIVA)))
+      .limit(1),
+  ]);
+  if (tarjeta) return "Tiene una tarjeta con cobro automático: si se borra la ficha, se le sigue cobrando. Cancela primero el cobro automático.";
+  if (total) return `Tiene ${total} ${total === 1 ? "venta registrada" : "ventas registradas"}, que se borrarían con ella. Si la ficha está repetida, usa la opción de fusionar.`;
+  return null;
+}
+
 export async function deleteClientes(ids: string[]): Promise<boolean> {
   if (!ids.length) return true;
   try {
+    for (const id of ids) {
+      const motivo = await motivoNoBorrarCliente(id);
+      if (motivo) {
+        console.error("Ficha no borrada", id, motivo);
+        return false;
+      }
+    }
     await getDb().delete(clientes).where(inArray(clientes.id, ids));
     return true;
   } catch (error) {

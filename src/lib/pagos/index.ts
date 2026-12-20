@@ -8,5 +8,6 @@ export * from "./comprobanteReembolso";
 export * from "./cobrarSuscripcion";
 export * from "./cotizarPlan";
 export * from "./cuponPlan";
+export * from "./pagosSinEntregar";
 export * from "./reembolsarVenta";
 export * from "./ticketReactivacion";

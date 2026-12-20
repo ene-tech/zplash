@@ -22,6 +22,7 @@ const aplicarRetornoWebpay = vi.fn<(buyOrder: string, commit: unknown) => Promis
 vi.mock("@/lib/pagos", () => ({
   aplicarRetornoWebpay: (b: string, c: unknown) => aplicarRetornoWebpay(b, c),
   conciliarComprasOneclick: () => Promise.resolve([]),
+  conciliarCobrosPlan: () => Promise.resolve([]),
 }));
 
 import { GET } from "./route";

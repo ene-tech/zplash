@@ -214,6 +214,26 @@ export function esEstadoPagadoEgreso(estado: string): boolean {
   );
 }
 
+/** Lo que un gasto le cuesta de verdad al negocio: el monto menos el IVA que se
+ * recupera. Solo la factura da ese crédito; una boleta, un sueldo o un arriendo
+ * sin factura cuestan el total. El IVA sale de la nota con que se graban los
+ * egresos de Facturas de compra y de Fabricación (así una factura con parte
+ * exenta descuenta solo lo suyo); una factura anotada a mano no lo dice y se
+ * toma como afecta completa, porque el formulario pide el monto con IVA.
+ * El signo es el del monto: una nota de crédito va en negativo. */
+export function gastoSinIva(m: Pick<MovimientoContable, "monto" | "tipoDocumento" | "notas">): number {
+  if (m.tipoDocumento !== "Factura") return m.monto;
+  // Solo los dos formatos que escribe la app: en una nota libre, "IVA 19%" no
+  // son 19 pesos.
+  const anotado = m.notas?.match(/(?:, exento \d+, |neto \$[\d.]+ \+ )IVA \$?([\d.]+)/);
+  if (!anotado) return m.monto / 1.19;
+  const iva = Number(anotado[1].replace(/\./g, ""));
+  // Nota editada a mano o monto corregido después: un IVA mayor que el 19% del
+  // neto no puede ser de este monto.
+  if (!Number.isFinite(iva) || iva > Math.abs(m.monto) - Math.abs(m.monto) / 1.19 + 2) return m.monto / 1.19;
+  return m.monto - Math.sign(m.monto) * iva;
+}
+
 /** Variación porcentual del primer al último periodo de una serie del EERR,
  * sobre el valor inicial. `null` cuando no hay base de comparación (un solo
  * periodo, o el primero en $0: crecer desde cero no tiene porcentaje). */

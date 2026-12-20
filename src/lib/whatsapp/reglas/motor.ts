@@ -11,6 +11,7 @@ import { clienteFromRow } from "@/lib/dataAccess/clientes";
 import { getConfig } from "@/lib/dataAccess/config";
 import { cuponFromRow, cuponToRow } from "@/lib/dataAccess/cupones";
 import { preciosFromRows } from "@/lib/dataAccess/precios";
+import { celularDadoDeBaja } from "@/lib/dataAccess/sms";
 import { marcarDisparoReglaWhatsapp, obtenerPlantillaWhatsapp } from "@/lib/dataAccess/whatsapp";
 import {
   HORAS_VENTANA_RECOMPRA_PACK,
@@ -448,7 +449,8 @@ export async function ejecutarAccionRegla(
   // por venta, por cambio de patente), y no en cada disparador. El disparo
   // queda "error" y no "enviado": la fila ya existe por idempotencia, así que
   // dejarla marcada es justo lo que evita que el cron lo reintente mañana.
-  if (cliente.sinComunicacionAuto) {
+  // El SMS mira además el celular: la baja pudo pedirse desde otra ficha suya.
+  if (cliente.sinComunicacionAuto || (regla.canal === "sms" && (await celularDadoDeBaja(cliente.telefono)))) {
     await marcarDisparoReglaWhatsapp(disparoId, { estado: "error" });
     return;
   }

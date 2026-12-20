@@ -17,6 +17,7 @@ import {
 import {
   correoDeCuenta,
   diaCaja,
+  esEmailEnviable,
   finDelDiaSantiago,
   planDeSuscripcion,
   PLAN_X3,
@@ -598,7 +599,9 @@ async function procesarSinVisita(ahoraISO: string, inicioCorrida: number): Promi
             });
         if (!disparo || bloqueado) continue;
         try {
-          if (regla.canal === "correo") await esperarTurnoCorreo();
+          // Sin correo no se manda nada: hacer fila igual gastaba el tiempo
+          // de la corrida y dejaba clientes para mañana.
+          if (regla.canal === "correo" && esEmailEnviable(row.email) && !row.sinComunicacionAuto) await esperarTurnoCorreo();
           await ejecutarAccionRegla(regla, disparo.id, clienteFromRow(row));
           procesados++;
         } catch (error) {
@@ -646,7 +649,8 @@ async function procesarSinVisita(ahoraISO: string, inicioCorrida: number): Promi
 // ruta tiene maxDuration 300 s; el margen cubre a los que están en curso).
 const PRESUPUESTO_MS_CORRIDA = 240_000;
 const PARALELO_SIN_VISITA = 3;
-const INTERVALO_MS_CORREO = 600;
+// Resend acepta 10 por segundo (dic-2026); 4 deja espacio a los otros correos.
+const INTERVALO_MS_CORREO = 250;
 // Cuánto atrás mirar los umbrales ya enviados: más que el último umbral más
 // su ventana (120 + 30).
 const DIAS_HISTORIA_SIN_VISITA = 180;

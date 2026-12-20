@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, desc, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, like, lt, not, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   alertasMantencion,
@@ -59,7 +59,8 @@ import {
   SERVICIOS_DEFAULT,
   sumarDias,
 } from "@/lib/helpers";
-import type { AppData } from "@/types";
+import { PREFIJO_REFERIDO } from "@/lib/referidos";
+import type { AppData, Cupon } from "@/types";
 import { bloqueoAgendaFromRow, citaFromRow, horarioAgendaFromRow } from "./agenda";
 import { cartolaMovimientoFromRow, categoriaGastoFromRow, categoriaIngresoFromRow, movimientoFromRow, reglaConciliacionFromRow } from "./contabilidad";
 import { cierreCajaFromRow } from "./cierre";
@@ -100,6 +101,32 @@ export type AppDataCore = Omit<AppData, "ventas" | "ingresos" | "movimientosCont
  * Ver loadCore/loadHistorial y el diagnóstico de performance 2026-08-10.
  */
 export type AppDataHistorial = Pick<AppData, "ventas" | "ingresos" | "movimientosContables">;
+
+/** Descuentos que vencieron hace más de una semana sin que nadie los usara: casi
+ * todos de campañas masivas, y casi la mitad de la tabla. La carga inicial no
+ * los trae. Los tickets ("vale") y los códigos de amigo sí viajan aunque estén
+ * vencidos: la ficha del cliente los muestra y la regla "un descuento de amigo
+ * por patente" los mira (ver rechazoCodigoReferido). */
+const descuentoVencidoSinUsar = () =>
+  and(
+    eq(cupones.tipo, "descuento"),
+    eq(cupones.usado, false),
+    lt(cupones.fechaCaducidad, new Date(Date.now() - 7 * 86_400_000).toISOString()),
+    not(like(cupones.nombreLote, PREFIJO_REFERIDO + "%")),
+    // Los que sirven una vez por patente nunca quedan "usado": si alguien lo
+    // canjeó, cuenta como usado.
+    sql`coalesce(${cupones.patentesUsadas}::text, '[]') in ('[]', 'null')`
+  )!;
+
+const cuponEnCargaInicial = () => not(descuentoVencidoSinUsar());
+
+/** Los que cuponEnCargaInicial deja fuera, para las pantallas que muestran el
+ * historial completo (ver useDescuentosVencidos). Sin safe(): una lista vacía
+ * por error se leería como "no hay vencidos". */
+export async function loadDescuentosVencidos(): Promise<Cupon[]> {
+  const filas = await getDb().select().from(cupones).where(descuentoVencidoSinUsar()).orderBy(desc(cupones.creadoEn));
+  return sinClavesVacias({ cupones: filas.map(cuponFromRow) }).cupones;
+}
 
 /**
  * Todo lo que una pantalla necesita para pintar, salvo el historial pesado
@@ -168,7 +195,7 @@ export async function loadCore(): Promise<AppDataCore> {
     safe(db.select({ id: perfiles.id, nombre: perfiles.nombre, modulos: perfiles.modulos, icono: perfiles.icono }).from(perfiles)),
     safe(db.select().from(precios)),
     safe(db.select().from(preciosTamano)),
-    safe(db.select().from(cupones).orderBy(desc(cupones.creadoEn))),
+    safe(db.select().from(cupones).where(cuponEnCargaInicial()).orderBy(desc(cupones.creadoEn))),
     safe(db.select().from(categoriasGasto).orderBy(asc(categoriasGasto.nombre))),
     safe(db.select().from(categoriasIngreso).orderBy(asc(categoriasIngreso.nombre))),
     safe(db.select().from(categoriasProducto).orderBy(asc(categoriasProducto.nombre))),
@@ -272,13 +299,14 @@ export async function loadCore(): Promise<AppDataCore> {
   });
 }
 
-/** La oleada "pesada" — ver AppDataHistorial. Se dispara en paralelo con loadCore(), no después. */
-export async function loadHistorial(): Promise<AppDataHistorial> {
+/** La oleada "pesada" — ver AppDataHistorial. Se dispara en paralelo con loadCore(), no después.
+ * `conMovimientos` en false para los perfiles que no ven contabilidad (ver MODULOS_VEN_MOVIMIENTOS). */
+export async function loadHistorial(conMovimientos = true): Promise<AppDataHistorial> {
   const db = getDb();
   const [ingresosRows, ventasRows, movimientosRows] = await Promise.all([
     safe(db.select().from(ingresos).orderBy(desc(ingresos.fecha))),
     safe(db.select().from(ventas).orderBy(desc(ventas.fecha))),
-    safe(db.select().from(movimientosContables).orderBy(desc(movimientosContables.fecha))),
+    conMovimientos ? safe(db.select().from(movimientosContables).orderBy(desc(movimientosContables.fecha))) : [],
   ]);
 
   return sinClavesVacias({

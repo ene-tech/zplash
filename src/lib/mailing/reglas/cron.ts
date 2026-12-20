@@ -43,12 +43,15 @@ const DIAS_VENTANA_PLAN_VENCIDO = 3;
  * únicamente suscripcionesOneclick era inofensivo mientras el staging site
  * lock tenía a WooCommerce sin cobrar (ago-2026), pero desde que se destrabó
  * vuelve a renovar de verdad.
+ *
+ * `soloOneclick` para el plan YA vencido: si WooCommerce no logró cobrar, nadie
+ * más se lo dice al cliente (los avisos de rechazo leen cobros_oneclick).
  */
-export async function patentesConAutopago(): Promise<Set<string>> {
+export async function patentesConAutopago(soloOneclick = false): Promise<Set<string>> {
   const db = getDb();
   const [conOneclick, conWoo] = await Promise.all([
     db.select({ patente: suscripcionesOneclick.patente }).from(suscripcionesOneclick).where(eq(suscripcionesOneclick.estado, "activa")),
-    db.select({ patente: clientes.patente }).from(clientes).where(isNotNull(clientes.renovacionAutoWooDesde)),
+    soloOneclick ? [] : db.select({ patente: clientes.patente }).from(clientes).where(isNotNull(clientes.renovacionAutoWooDesde)),
   ]);
   return new Set([...conOneclick, ...conWoo].map((r) => r.patente).filter((p): p is string => !!p));
 }
@@ -99,7 +102,7 @@ export async function procesarVencimientosCorreo(): Promise<{ procesados: number
   const ahoraISO = new Date().toISOString();
   const db = getDb();
 
-  const conAutopago = await patentesConAutopago();
+  const [conAutopago, conOneclick] = await Promise.all([patentesConAutopago(), patentesConAutopago(true)]);
 
   // Una sola lectura para toda la corrida: los precios son una tabla de ~5
   // filas y no cambian entre cliente y cliente (ver {{precioX5}} más abajo).
@@ -136,8 +139,13 @@ export async function procesarVencimientosCorreo(): Promise<{ procesados: number
         continue;
       // Cliente con cobro automático: el aviso de vencimiento es ruido (ver
       // patentesConAutopago). Siempre, sin importar el flag viejo
-      // condicionSoloSinAutopago de la regla.
-      if (regla.tipoEvento === "plan_proximo_vencer" && row.patente && conAutopago.has(row.patente)) continue;
+      // condicionSoloSinAutopago de la regla. Con el plan ya vencido también,
+      // si la tarjeta es de Oneclick: su cobro se está reintentando y tiene sus
+      // propios avisos (ver procesarCobrosRechazados en
+      // @/lib/whatsapp/reglas/cron); invitarlo a pagar por otro lado lo hacía
+      // pagar dos veces.
+      const seRenuevaSolo = regla.tipoEvento === "plan_vencido" ? conOneclick : conAutopago;
+      if (row.patente && seRenuevaSolo.has(row.patente)) continue;
 
       // Mínimo y máximo de pasadas del ciclo EN CURSO (ver condicionPasadasMin
       // y condicionPasadasMax en @/db/schema/mailReglas). Se cuenta acá y no

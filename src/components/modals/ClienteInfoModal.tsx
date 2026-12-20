@@ -929,17 +929,27 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                     <Checkbox
                       className="mt-0.5"
                       checked={!cliente.sinComunicacionAuto}
-                      onCheckedChange={(marcado) =>
+                      onCheckedChange={(marcado) => {
+                        // La baja de SMS vale por celular (ver celularDadoDeBaja):
+                        // al volver a activarlo se saca de todas sus fichas, o
+                        // la de otro auto lo seguiría dejando sin mensajes.
+                        const clave = (t?: string) => (t ?? "").replace(/\D/g, "").slice(-9);
+                        const suya = clave(cliente.telefono);
                         commit({
-                          clientes: appData.clientes.map((x) => (x.id === c.id ? { ...x, sinComunicacionAuto: marcado !== true } : x)),
-                        })
-                      }
+                          clientes: appData.clientes.map((x) => {
+                            if (x.id === c.id) return { ...x, sinComunicacionAuto: marcado !== true };
+                            const otroAuto = marcado === true && x.sinComunicacionAuto && suya.length === 9 && clave(x.telefono) === suya;
+                            return otroAuto ? { ...x, sinComunicacionAuto: false } : x;
+                          }),
+                        });
+                      }}
                     />
                     <span>
                       <span className="font-medium text-white">Recibe mensajes automáticos</span>
                       <span className="block text-xs text-neutral-400">
                         Plantillas de WhatsApp y correos que mandan las reglas. Desmarcado, este cliente queda fuera de todas; los envíos
-                        manuales desde esta ficha siguen funcionando.
+                        manuales desde esta ficha siguen funcionando. Los SMS se cortan para el celular, aunque tenga otros autos; al volver a
+                        marcarlo se activa en todos.
                       </span>
                     </span>
                   </label>

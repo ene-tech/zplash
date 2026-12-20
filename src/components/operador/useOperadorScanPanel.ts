@@ -176,7 +176,12 @@ export function useOperadorScanPanel(refs: ScanPanelRefs) {
       return;
     }
     // Los descuentos en memoria siguen por doValidate: acá solo llega uno
-    // emitido después de abrir el mesón.
+    // emitido después de abrir el mesón, o uno vencido hace más de una semana
+    // (la carga inicial no los trae, ver descuentoVencidoSinUsar).
+    if (cupon.tipo === "descuento" && new Date(cupon.fechaCaducidad) < new Date()) {
+      setCuponErr({ msg: "Este descuento está caducado", ok: false });
+      return;
+    }
     if (cupon.tipo === "descuento") {
       setCuponErr({ msg: "Este código es un descuento recién creado: recarga la página y vuelve a validarlo", ok: false });
       return;

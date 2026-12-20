@@ -1,6 +1,6 @@
 import "server-only";
 
-import { clienteIdsConSmsDeCampana, cuponesVigentesDeLote, getClientesByIds, getConfig } from "@/lib/dataAccess";
+import { celularDadoDeBaja, clienteIdsConSmsDeCampana, cuponesVigentesDeLote, getClientesByIds, getConfig } from "@/lib/dataAccess";
 import { aplicarVariables } from "@/lib/helpers";
 import { generarCuponesMasivos, variablesEnvioMasivo, type OpcionesOfertaMasivo } from "@/lib/whatsapp/masivo";
 import type { Cupon, ResultadoEnvioMasivoSms } from "@/types";
@@ -40,13 +40,15 @@ export async function enviarMensajesMasivosSms(
   resultado.total = clientesEncontrados.length;
   const yaEnviados = new Set(await clienteIdsConSmsDeCampana(campana, clientesEncontrados.map((c) => c.id)));
   const enviadoPor = opts.enviadoPor || "mensajes-masivos-sms";
+  const deBaja = new Set<string>();
+  for (const c of clientesEncontrados) if (c.sinComunicacionAuto || (await celularDadoDeBaja(c.telefono))) deBaja.add(c.id);
 
   const destinatarios = clientesEncontrados.filter((c) => {
     if (!c.telefono || !msisdnChile(c.telefono)) {
       resultado.sinTelefono++;
       return false;
     }
-    if (c.sinComunicacionAuto) {
+    if (deBaja.has(c.id)) {
       resultado.omitidos++;
       return false;
     }

@@ -151,7 +151,7 @@ export function resolverDescuento(
 ): { ok: true; cupon: Cupon } | { ok: false; msg: string } {
   const codigo = codigoCrudo.trim().toUpperCase();
   const cupon = cupones.find((c) => c.codigo === codigo);
-  if (!cupon) return { ok: false, msg: "Código de descuento no encontrado" };
+  if (!cupon) return { ok: false, msg: "Código de descuento no encontrado o ya caducado" };
   if (cupon.tipo !== "descuento") return { ok: false, msg: "Este código no es un descuento válido" };
   if (descuentoGastadoPor(cupon, patente)) {
     return { ok: false, msg: cupon.unUsoPorPatente ? "Esta patente ya usó este descuento" : "Este descuento ya fue usado" };
