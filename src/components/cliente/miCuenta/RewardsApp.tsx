@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import type { EstadoNivel } from "@/lib/helpers/niveles";
-import { SELLOS_DE_PARTIDA, SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
+import { SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelidad";
 
 // Rewards en Inicio de la app: la tarjeta de 10 sellos (ver
 // @/lib/helpers/fidelidad). La categoría (ver @/lib/helpers/niveles) va aparte,
@@ -45,9 +45,7 @@ function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelida
       <p>
         {faltan === 0
           ? `¡Completaste tu tarjeta! ${regaloDisponible ? "Tu lavado gratis está en Tickets y Descuentos." : "Tu próximo lavado empieza una nueva."}`
-          : `${completas === 0 && sellos === SELLOS_DE_PARTIDA ? `Te regalamos ${SELLOS_DE_PARTIDA} lavados para partir. ` : ""}Te ${
-              faltan === 1 ? "falta 1 lavado" : `faltan ${faltan} lavados`
-            } para ganar un lavado gratis. Lo puedes usar en cualquier auto.`}
+          : `Te ${faltan === 1 ? "falta 1 lavado" : `faltan ${faltan} lavados`} para ganar un lavado gratis. Lo puedes usar en cualquier auto.`}
         {completas > 0 && faltan > 0 && ` Ya completaste ${completas}.`}
       </p>
     </section>
