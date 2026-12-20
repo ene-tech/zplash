@@ -4,7 +4,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { DbOrTx } from "@/db";
 import { citas } from "@/db/schema";
 import { diaYHoraDeCita, isoDesdeSantiago } from "@/lib/agendaWeb";
-import { citaYaCobrada } from "@/lib/pagos/pagoCitaAgendada";
+import { citaPagadaOnline, citaYaCobrada } from "@/lib/pagos/pagoCitaAgendada";
 import { horaSigueLibre } from "./agendaWeb";
 
 // El cliente cambia o cancela su hora desde la app (pedido del dueño,
@@ -62,7 +62,7 @@ export async function cambiarHoraCita(db: DbOrTx, citaId: string, dueno: DuenoCi
 export async function cancelarCita(db: DbOrTx, citaId: string, dueno: DuenoCita, ahora = new Date()) {
   const previa = await citaGestionable(db, citaId, dueno, ahora);
   if (!previa.ok) return previa;
-  if (await citaYaCobrada(citaId)) return { ok: false, motivo: "pagada" } as const;
+  if ((await citaYaCobrada(citaId)) || (await citaPagadaOnline(db, citaId))) return { ok: false, motivo: "pagada" } as const;
   return db.transaction(async (tx) => {
     const r = await citaGestionable(tx, citaId, dueno, ahora, true);
     if (!r.ok) return r;

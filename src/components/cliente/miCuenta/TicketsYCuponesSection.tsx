@@ -139,8 +139,7 @@ export function TicketsYCuponesSection({
                   <TicketDescuento
                     valor={valorDescuento(c.beneficio)}
                     // Los que no son del lavado (tienda, plan) o tienen condiciones dicen de dónde vienen.
-                    para={c.anunciable ? "Lavado Full Túnel" : undefined}
-                    origen={c.nombreLote}
+                    para={c.anunciable ? "Lavado Full Túnel" : c.nombreLote}
                     uso={c.patente ? `Para la patente ${c.patente}` : c.abierto ? "Cualquier patente, con el código" : "Con el código"}
                     hasta={c.fechaCaducidad}
                     talon={c.codigo}

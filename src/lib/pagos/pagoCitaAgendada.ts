@@ -7,6 +7,7 @@ import { DESCUENTO_PAGO_ONLINE, diaYHoraDeCita, enSantiago, PREFIJO_CITA_SIN_PAG
 import { citaFromRow } from "@/lib/dataAccess/agenda";
 import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import { PREFIJO_VENTA_REEMBOLSO } from "@/lib/helpers";
+import { webpayTransaction } from "@/lib/transbank";
 import { limpiarNombre } from "@/lib/sorteo/datosCompletos";
 import type { Cita, Venta } from "@/types";
 
@@ -65,6 +66,24 @@ export async function ligarPagoACita(db: DbOrTx, citaId: string, ventaId: string
   if (!cita.clienteId && nombre && ficha?.nombre === "Cliente Web") {
     await db.update(clientes).set({ nombre }).where(eq(clientes.id, ficha.id));
   }
+}
+
+/**
+ * Si esta hora se pagó online: cobrada, o cobrada en Transbank y todavía sin
+ * registrar (el cliente cerró antes de volver; lo resuelve
+ * /api/pagos/webpay/conciliar).
+ */
+export async function citaPagadaOnline(db: DbOrTx, citaId: string): Promise<boolean> {
+  const pagos = await db
+    .select({ estado: pagosWebpay.estado, token: pagosWebpay.token })
+    .from(pagosWebpay)
+    .where(and(eq(pagosWebpay.tipo, TIPO_PAGO_CITA), eq(pagosWebpay.servicioId, citaId), inArray(pagosWebpay.estado, ["aprobada", "iniciada"])));
+  if (pagos.some((p) => p.estado === "aprobada")) return true;
+  for (const { token } of pagos) {
+    const enTransbank = token ? await webpayTransaction().status(token).catch(() => null) : null;
+    if (enTransbank?.status === "AUTHORIZED") return true;
+  }
+  return false;
 }
 
 /**

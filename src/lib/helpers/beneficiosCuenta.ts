@@ -77,7 +77,7 @@ export function beneficiosDeLaCuenta({
         patente,
         destino: d.soloPlanX3 || online ? "comprar" : undefined,
         descuento: {
-          para: d.soloPlanX3 ? `el primer mes del ${PLAN_X3}` : "Lavado Full Túnel",
+          para: d.soloPlanX3 ? `Primer mes del ${PLAN_X3}` : "Lavado Full Túnel",
           uso,
           enCompra: d.soloPlanX3
             ? `Ya restado en el ${PLAN_X3} de abajo`

@@ -272,7 +272,7 @@ export function VehiculoCard({
         <div style={{ marginTop: 16 }}>
           <TicketDescuento
             valor={valorDescuento(descuento.beneficio)}
-            para={descuento.soloPlanX3 ? `el primer mes del ${PLAN_X3}` : "Lavado Full Túnel"}
+            para={descuento.soloPlanX3 ? `Primer mes del ${PLAN_X3}` : "Lavado Full Túnel"}
             uso={descuento.soloPlanX3 || descuento.soloWeb ? "Se aplica al comprar en Comprar" : "Di tu patente en el mesón o compra acá"}
             hasta={descuento.fechaCaducidad}
             talon={formatoPatente(v.patente)}

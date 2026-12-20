@@ -34,7 +34,7 @@ describe("beneficiosDeLaCuenta", () => {
   it("el ticket del descuento dice en qué precios ya viene restado", () => {
     const con = (o: OfertaPlan | undefined, d = {}) => armar({ descuentos: { ABCD12: { ...desc, ...d } }, ofertas: { ABCD12: o } })[0].descuento;
     expect(con({ contratacion })).toMatchObject({ para: "Lavado Full Túnel", enCompra: "Ya restado en los planes y el lavado único", hasta: VENCE });
-    expect(con({ contratacion }, { soloPlanX3: true })).toMatchObject({ para: "el primer mes del Plan X3", enCompra: "Ya restado en el Plan X3 de abajo" });
+    expect(con({ contratacion }, { soloPlanX3: true })).toMatchObject({ para: "Primer mes del Plan X3", enCompra: "Ya restado en el Plan X3 de abajo" });
     expect(con({ pagoVencido: { precio: 16990, diasVencido: 40, visitas: 1 } })?.enCompra).toBe("Ya restado en el precio de abajo");
     expect(con(undefined)).toMatchObject({ uso: "En el local con tu patente", enCompra: undefined });
   });
