@@ -39,9 +39,9 @@ export default function BannerChasis({ servicios }: { servicios: PreciosPublicos
   return (
     <figure className="mx-0 mt-0 mb-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
       <div className={css.banner}>
-        <Image src="/servicios/chasis-diagonal-alto-v2.jpg" alt={ALT} width={1080} height={1664} sizes="100vw" className={`${css.foto} ${css.alta}`} />
+        <Image src="/servicios/chasis-diagonal-alto-v3.jpg" alt={ALT} width={1080} height={1664} sizes="100vw" className={`${css.foto} ${css.alta}`} />
         <Image
-          src="/servicios/chasis-diagonal-ancho-v2.jpg"
+          src="/servicios/chasis-diagonal-ancho-v3.jpg"
           alt={ALT}
           width={2000}
           height={1116}
