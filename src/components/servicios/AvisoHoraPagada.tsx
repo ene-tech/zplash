@@ -31,6 +31,7 @@ export default function AvisoHoraPagada({ patente }: { patente: string }) {
   return horas.map((h) => (
     <div key={h.id} className="offer-card" role="status">
       <strong>{h.texto}</strong>
+      <p style={{ margin: "6px 0 0" }}>{h.servicio}</p>
       <p style={{ margin: "6px 0 0" }}>
         Hora del {h.dia} a las {h.hora}. No se la cobres de nuevo.
       </p>

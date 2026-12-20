@@ -95,7 +95,9 @@ export async function citaDeOrden(buyOrder: string): Promise<{ dia: string; hora
  * panel, que carga sus datos al entrar y no ve un pago hecho después. También
  * salen las canceladas y las que no vino, porque la plata sigue acá.
  */
-export async function horasPagadasEnWeb(patente: string): Promise<{ id: string; dia: string; hora: string; texto: string; notas: string | null }[]> {
+export async function horasPagadasEnWeb(
+  patente: string
+): Promise<{ id: string; dia: string; hora: string; texto: string; servicio: string; notas: string | null }[]> {
   const db = getDb();
   const filas = await db
     .select({ cita: citas, venta: ventas })
@@ -110,7 +112,12 @@ export async function horasPagadasEnWeb(patente: string): Promise<{ id: string; 
   const pagos = pagosWebPorCita([...filas.map((f) => f.venta), ...devoluciones].map(ventaFromRow));
   const citasDistintas = new Map(filas.map((f) => [f.cita.id, f.cita]));
   return [...citasDistintas.values()].flatMap((c) => {
-    const aviso = avisoPagoWeb(c.estado as Cita["estado"], pagos.get(c.id));
-    return aviso ? [{ id: c.id, ...diaYHoraDeCita(c.fechaHora), texto: aviso.texto, notas: notasDeHoraPagada(c.notas) }] : [];
+    const deLaCita = pagos.get(c.id) ?? [];
+    const aviso = avisoPagoWeb(c.estado as Cita["estado"], deLaCita);
+    if (!aviso) return [];
+    // El tipo de la venta es el servicio con su adicional: sin él no se sabe si
+    // la Ducha Grafitada va pagada o hay que cobrarla.
+    const servicio = deLaCita[0].tipo.replace(/ \(Web\)$/, "");
+    return [{ id: c.id, ...diaYHoraDeCita(c.fechaHora), texto: aviso.texto, servicio, notas: notasDeHoraPagada(c.notas) }];
   });
 }
