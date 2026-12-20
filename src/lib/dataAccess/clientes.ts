@@ -577,6 +577,19 @@ export async function fusionarClientes(
       await tx.update(empresas).set({ contactoClienteId: nuevoId }).where(eq(empresas.contactoClienteId, viejoId));
       if (viejo.patente && nuevo.patente) {
         await tx.update(cupones).set({ patenteAsignada: nuevo.patente }).where(eq(cupones.patenteAsignada, viejo.patente));
+        // Un descuento para varias patentes nombra la vieja en su lista: se cambia por la nueva.
+        await tx
+          .update(cupones)
+          .set({
+            patentesAutorizadas: sql`(select jsonb_agg(case when p = ${viejo.patente} then ${nuevo.patente} else p end) from jsonb_array_elements_text(${cupones.patentesAutorizadas}) as p)`,
+          })
+          .where(
+            and(
+              eq(cupones.tipo, "descuento"),
+              eq(cupones.usado, false),
+              sql`jsonb_exists(${cupones.patentesAutorizadas}, ${viejo.patente})`
+            )
+          );
       }
       // ponytail: las suscripciones push de la ficha vieja se van en cascada; el
       // navegador del cliente se vuelve a suscribir al entrar a Mi Cuenta.

@@ -25,7 +25,8 @@ export interface Cupon {
   esPorcentaje?: boolean;
   // Patente a la que se le asignó el cupón antes de usarse. Solo aplica a
   // "descuento" — distinto de patenteUso, que se llena recién al canjear.
-  // Si no tiene patente asignada, el descuento es "abierto" (cualquier patente).
+  // Sin patente asignada ni patentesAutorizadas, el descuento es "abierto"
+  // (cualquier patente). Ver patentesDeDescuento.
   patenteAsignada?: string;
   // RUT de la empresa dueña del lote (packs empresa por web o generados
   // manualmente en B2B/Tickets con Factura) — permite la consulta pública de
@@ -33,7 +34,8 @@ export interface Cupon {
   rut?: string;
   // Solo aplica a tipo "vale" de un pack empresa: patentes de la flota
   // autorizadas a canjear cualquiera de los tickets del lote. Vacío/undefined
-  // = lote abierto, cualquier patente puede canjear.
+  // = lote abierto, cualquier patente puede canjear. En un "descuento" emitido
+  // para varias patentes es la lista de ellas (ver patentesDeDescuento).
   patentesAutorizadas?: string[];
   // Regla opcional del lote (packs de cortesía / eventos publicitarios): cada
   // patente puede canjear un solo cupón del lote, para que la promoción
@@ -57,7 +59,8 @@ export interface Cupon {
   canal?: CanalCupon;
   // Email de quien compró el Pack Empresa por web — permite mostrar los
   // tickets en Mi Cuenta (portal cliente) buscando por el correo de la
-  // sesión. Undefined en cupones generados a mano o sin email.
+  // sesión. También el correo que se escribe al emitir un cupón o descuento en
+  // B2B/Tickets, para que le llegue a esa cuenta. Undefined = sin cuenta.
   email?: string;
   // Desde cuándo se puede usar (ISO, inicio del día en Chile). Undefined =
   // desde que se emitió. Ver restriccionDeUso.

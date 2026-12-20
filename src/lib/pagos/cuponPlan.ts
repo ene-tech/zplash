@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import { cupones } from "@/db/schema";
-import { cuponFromRow } from "@/lib/dataAccess/cupones";
+import { cuponFromRow, descuentosDePatenteWhere } from "@/lib/dataAccess/cupones";
 import { cuponDescuentoDePatente } from "@/lib/helpers";
 import type { Cupon } from "@/types";
 
@@ -31,7 +31,7 @@ export async function buscarCuponesDescuentoPlan(
   const filas = await db
     .select()
     .from(cupones)
-    .where(and(eq(cupones.patenteAsignada, patente), eq(cupones.tipo, "descuento"), eq(cupones.usado, false)));
+    .where(descuentosDePatenteWhere(patente));
   const lista = filas.map(cuponFromRow);
   const ahora = new Date();
   return {

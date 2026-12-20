@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { estadoCupon, fmtCaducidad } from "@/lib/helpers";
+import { estadoCupon, fmtCaducidad, patentesDeDescuento } from "@/lib/helpers";
 import type { Cupon } from "@/types";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -19,12 +19,12 @@ import { valorCupon } from "./useCuponesList";
  * otorgarTicketReactivacion), y pintarla acá hacía leer un ticket abierto
  * —regalable, canjeable en cualquier auto— como si fuera de un solo vehículo.
  * En un "descuento", en cambio, `patenteAsignada` sí restringe (ver
- * resolverDescuento) y por eso se sigue mostrando. */
+ * patentesDeDescuento) y por eso se sigue mostrando. */
 function patenteCupon(c: Cupon): string {
   if (c.unUsoPorPatente) return (c.patentesUsadas || []).join(", ") || "Abierto";
   if (c.patenteUso) return c.patenteUso;
   if (c.tipo === "vale") return (c.patentesAutorizadas || []).join(", ") || "Abierto";
-  return c.patenteAsignada || "Abierto";
+  return patentesDeDescuento(c).join(", ") || "Abierto";
 }
 
 /** Etiquetas cortas de las reglas del cupón, para no repetirlas en la tarjeta

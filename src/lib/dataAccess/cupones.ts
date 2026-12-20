@@ -27,6 +27,16 @@ export function cuponesDeLaCuentaWhere(email: string, clienteIds: string[]) {
   );
 }
 
+/** Descuentos sin usar atados a esta patente, sola o en una lista (ver
+ * patentesDeDescuento). Cuál corresponde lo decide cuponDescuentoDePatente. */
+export function descuentosDePatenteWhere(patente: string) {
+  return and(
+    eq(cupones.tipo, "descuento"),
+    eq(cupones.usado, false),
+    or(eq(cupones.patenteAsignada, patente), sql`jsonb_exists(${cupones.patentesAutorizadas}, ${patente})`)
+  );
+}
+
 export function cuponToRow(c: Cupon): typeof cupones.$inferInsert {
   return {
     id: c.id,
@@ -125,9 +135,7 @@ export async function emitirCuponDescuentoPrimeraVez(opts: {
     .from(cupones)
     .where(
       and(
-        eq(cupones.patenteAsignada, opts.patente),
-        eq(cupones.tipo, "descuento"),
-        eq(cupones.usado, false),
+        descuentosDePatenteWhere(opts.patente),
         // Su vale de una devolución de la tienda no es el de bienvenida.
         notLike(cupones.nombreLote, `${PREFIJO_VALE_TIENDA}%`)
       )

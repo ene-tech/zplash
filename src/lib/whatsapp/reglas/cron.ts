@@ -698,7 +698,7 @@ async function prioridadSinVisita(ahoraISO: string) {
           eq(cupones.usado, false),
           gt(cupones.fechaCaducidad, ahoraISO),
           or(
-            and(eq(cupones.tipo, "vale"), isNotNull(cupones.patentesAutorizadas)),
+            isNotNull(cupones.patentesAutorizadas),
             and(eq(cupones.tipo, "descuento"), isNotNull(cupones.patenteAsignada)),
             like(cupones.id, `${PREFIJO_ID_REGALO}%`)
           ),
@@ -741,8 +741,8 @@ async function prioridadSinVisita(ahoraISO: string) {
   for (const c of vivos) {
     if (esRegaloFidelidad(c)) {
       if (c.email) conRegalo.add(c.email.trim().toLowerCase());
-    } else if (c.tipo === "vale") for (const p of c.patentesAutorizadas ?? []) agregar(p, c.id);
-    else if (c.patenteAsignada) agregar(c.patenteAsignada, c.id);
+    } else if (c.tipo === "descuento" && c.patenteAsignada) agregar(c.patenteAsignada, c.id);
+    else for (const p of c.patentesAutorizadas ?? []) agregar(p, c.id);
   }
   const ofertaReciente = { clientes: new Set<string>(), patentes: new Set<string>(), telefonos: new Set<string>() };
   for (const d of [...disparos, ...campanas]) {

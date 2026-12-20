@@ -67,7 +67,8 @@ export function beneficiosDeLaCuenta({
     // Lo que se compra online con el descuento ya restado (ver ofertaConCupon).
     const online = !!(o?.contratacion || o?.reactivacion || o?.pagoVencido || o?.renovacionAnticipada);
     // Con el plan al día, uno que solo sirve online no tiene dónde usarse hoy.
-    if (d && (d.soloPlanX3 ? !!o?.contratacion : online || !d.soloWeb)) {
+    // Uno para varias patentes es un solo descuento: se anuncia una vez.
+    if (d && !lista.some((b) => b.clave === d.codigo) && (d.soloPlanX3 ? !!o?.contratacion : online || !d.soloWeb)) {
       const uso = d.soloPlanX3 || d.soloWeb ? "Solo comprando en la app" : online ? "En el local o en la app" : "En el local con tu patente";
       lista.push({
         clave: d.codigo,

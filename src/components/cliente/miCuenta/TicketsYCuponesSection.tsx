@@ -59,6 +59,11 @@ function estadoClase(estado: string): "ok" | "warn" | "bad" {
 // TicketsCard, dentro de Tipo de Lavados) y cupones que el cliente sumó a mano
 // con AgregarCupon — todos atados a la cuenta por el correo de la sesión, sin
 // depender de que el login con Google esté conectado de verdad.
+
+/** Qué auto lo usa: donde se usó, el suyo, los de su lista o cualquiera. */
+const paraQuePatente = (c: CuponCuenta) =>
+  c.patente || c.patentesAutorizadas.join(", ") || (c.abierto && c.estado === "Disponible" ? "Cualquier patente" : "");
+
 export function TicketsYCuponesSection({
   cupones,
   vehiculos,
@@ -140,7 +145,15 @@ export function TicketsYCuponesSection({
                     valor={valorDescuento(c.beneficio)}
                     // Los que no son del lavado (tienda, plan) o tienen condiciones dicen de dónde vienen.
                     para={c.anunciable ? "Lavado Full Túnel" : c.nombreLote}
-                    uso={c.patente ? `Para la patente ${c.patente}` : c.abierto ? "Cualquier patente, con el código" : "Con el código"}
+                    uso={
+                      c.patente
+                        ? `Para la patente ${c.patente}`
+                        : c.patentesAutorizadas.length
+                          ? `Para las patentes ${c.patentesAutorizadas.join(", ")}`
+                          : c.abierto
+                            ? "Cualquier patente, con el código"
+                            : "Con el código"
+                    }
                     hasta={c.fechaCaducidad}
                     talon={c.codigo}
                   />
@@ -159,7 +172,7 @@ export function TicketsYCuponesSection({
                       ? `Usado el ${new Date(c.fechaUso).toLocaleDateString("es-CL")}`
                       : `Válido hasta el ${fmtCaducidad(c.fechaCaducidad)} (incluido)`}
                   </span>
-                  {(c.patente || (c.abierto && c.estado === "Disponible")) && <span>{c.patente || "Cualquier patente"}</span>}
+                  {paraQuePatente(c) && <span>{paraQuePatente(c)}</span>}
                 </div>
                 <div className="app-ticket-talon">
                   <span className="app-ticket-codigo">{c.codigo}</span>
@@ -204,7 +217,7 @@ export function TicketsYCuponesSection({
                       {acciones(c)}
                     </td>
                     <td>{fmtCaducidad(c.fechaCaducidad)}</td>
-                    <td>{c.patente || "-"}</td>
+                    <td>{paraQuePatente(c) || "-"}</td>
                     <td>{c.fechaUso ? new Date(c.fechaUso).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "-"}</td>
                   </tr>
                 ))}

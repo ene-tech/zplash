@@ -2,6 +2,7 @@
 
 import type { RefObject } from "react";
 import PriceInput from "@/components/PriceInput";
+import CorreoCuentaField from "./CorreoCuentaField";
 import VigenciaDiasFields from "./VigenciaDiasFields";
 import type { useCrearDescuento } from "./useCrearDescuento";
 
@@ -17,7 +18,7 @@ export default function CrearDescuentoForm({ dNombreRef, dCaducidadRef, dPatente
       <h3>Crear descuento</h3>
       <div className="hint" style={{ textAlign: "left", color: "var(--gray)", fontSize: 13, marginBottom: 14 }}>
         Genera un código de descuento (no un lavado gratis): resta un % o un monto fijo del precio a cobrar al
-        canjearlo desde el perfil operador. Puede quedar asignado a una patente específica o abierto para
+        canjearlo desde el perfil operador. Puede quedar asignado a una o varias patentes, o abierto para
         cualquiera.
       </div>
       <div className="field">
@@ -33,6 +34,7 @@ export default function CrearDescuentoForm({ dNombreRef, dCaducidadRef, dPatente
           placeholder="Ej: Compensación por reclamo, promo en Instagram"
         />
       </div>
+      {p.dPideCorreo && <CorreoCuentaField valor={p.dCorreo} onChange={p.setDCorreo} />}
       <div className="field">
         <label>Tipo de valor</label>
         <div style={{ display: "flex", gap: 10 }}>
@@ -101,11 +103,20 @@ export default function CrearDescuentoForm({ dNombreRef, dCaducidadRef, dPatente
           <input type="checkbox" checked={p.dAbierto} onChange={(e) => p.setDAbierto(e.target.checked)} /> Abierto
           (cualquier patente)
         </label>
+        {p.dAbierto && (
+          <div className="hint" style={{ textAlign: "left", color: "var(--gray)", fontSize: 12 }}>
+            En el local se usa diciendo el código. Para pagar por la web, el cliente primero lo suma a uno de sus autos con
+            &quot;+ Agregar cupón o ticket&quot; en Mi Cuenta.
+          </div>
+        )}
       </div>
       {!p.dAbierto && (
         <div className="field">
-          <label>Patente</label>
-          <input ref={dPatenteRef} placeholder="AB1234" style={{ textTransform: "uppercase" }} />
+          <label>Patentes (una, o varias separadas por coma)</label>
+          <input ref={dPatenteRef} placeholder="AB1234, CDEF56" style={{ textTransform: "uppercase" }} />
+          <div className="hint" style={{ textAlign: "left", color: "var(--gray)", fontSize: 12 }}>
+            Se aplica solo al leer la patente. Con varias, es un solo uso en total: lo gasta la primera que lo ocupe.
+          </div>
         </div>
       )}
       <div className="field">
@@ -117,7 +128,7 @@ export default function CrearDescuentoForm({ dNombreRef, dCaducidadRef, dPatente
           Solo lo puede usar una patente que todavía no tiene ficha en ZPlash.
         </div>
       </div>
-      {/* Un código asignado a UNA patente ya es de un solo uso: la regla solo
+      {/* Un código asignado a patentes ya es de un solo uso: la regla solo
           cambia algo en uno abierto, así que ahí se ofrece. */}
       {p.dAbierto && (
         <div className="field">

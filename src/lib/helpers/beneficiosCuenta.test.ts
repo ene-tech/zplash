@@ -74,6 +74,10 @@ describe("beneficiosDeLaCuenta", () => {
     expect(r.map((b) => [b.valor, b.destino])).toEqual([["$3.000", undefined], ["10%", "tickets"], ["2", "tickets"]]);
   });
 
+  it("un descuento para varias patentes de la cuenta se anuncia una sola vez", () => {
+    expect(armar({ patentes: ["ABCD12", "EFGH34"], descuentos: { ABCD12: desc, EFGH34: desc } })).toHaveLength(1);
+  });
+
   it("no anuncia en otra parte el descuento que no se puede usar hoy", () => {
     const cupones = [{ ...vale, codigo: "VUELVE1", tipo: "descuento" as const, patente: "ABCD12" }];
     expect(armar({ descuentos: { ABCD12: { ...desc, soloWeb: true } }, cupones })).toEqual([]);

@@ -6,6 +6,7 @@ import { cupones, disparosReglaWhatsapp, ingresos as ingresosTabla, ventas as ve
 import { fcmConfigurado } from "@/lib/push/fcm";
 import { listarReglasWhatsappActivas, marcarDisparoReglaWhatsapp, registrarDisparoReglaWhatsapp } from "@/lib/dataAccess/whatsapp";
 import { getConfig } from "@/lib/dataAccess/config";
+import { descuentosDePatenteWhere } from "@/lib/dataAccess/cupones";
 import {
   ahoraEnSantiago,
   dentroDeHorarioOperador,
@@ -438,9 +439,7 @@ async function yaTieneOfertaCercaLocal(origenId: string, reglas: ReglaWhatsapp[]
     .from(cupones)
     .where(
       and(
-        eq(cupones.patenteAsignada, patente),
-        eq(cupones.tipo, "descuento"),
-        eq(cupones.usado, false),
+        descuentosDePatenteWhere(patente),
         gt(cupones.fechaCaducidad, new Date().toISOString())
       )
     )

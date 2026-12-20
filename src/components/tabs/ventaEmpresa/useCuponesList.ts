@@ -4,7 +4,7 @@ import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useAppData } from "@/context/AppContext";
 import { useDescuentosVencidos } from "@/hooks/useDescuentosVencidos";
-import { estadoCupon, fmtCaducidad, fmtCLP } from "@/lib/helpers";
+import { estadoCupon, fmtCaducidad, fmtCLP, patentesDeDescuento } from "@/lib/helpers";
 import type { Cupon } from "@/types";
 
 export function valorCupon(c: Cupon): string {
@@ -84,7 +84,7 @@ export function useCuponesList() {
           "Un cupón por patente": c.unCuponPorPatente ? "Sí" : "",
           "Un uso por patente": c.unUsoPorPatente ? "Sí" : "",
           "Solo clientes nuevos": c.soloClientesNuevos ? "Sí" : "",
-          "Patente asignada": c.patenteAsignada || "",
+          "Patente asignada": c.tipo === "descuento" ? patentesDeDescuento(c).join(", ") : c.patenteAsignada || "",
           "Patente de uso": c.unUsoPorPatente ? (c.patentesUsadas || []).join(", ") : c.patenteUso || "",
         };
       });

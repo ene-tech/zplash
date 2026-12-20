@@ -4,6 +4,7 @@ import { useState, type RefObject } from "react";
 import { useAppData } from "@/context/AppContext";
 import { PATENTE_FORMATO_MSG, RUT_FORMATO_MSG, fmtCLP, formatRut, generarCodigoCupon, inicioDelDiaSantiago, isValidPatente, isValidRut, parsearPatentes, uid } from "@/lib/helpers";
 import type { Cupon, Empresa, Venta } from "@/types";
+import { leerCorreoCuenta } from "./correoCuenta";
 
 type GenerarCuponesRefs = {
   nombreRef: RefObject<HTMLInputElement | null>;
@@ -39,6 +40,8 @@ export function useGenerarCupones(refs: GenerarCuponesRefs, cliente?: { patente:
   const [unCuponPorPatente, setUnCuponPorPatente] = useState(false);
   const [validoDesde, setValidoDesde] = useState("");
   const [diasSemana, setDiasSemana] = useState<number[]>([]);
+  // Cuenta que recibe el lote en "Mis tickets y cupones" (opcional).
+  const [correo, setCorreo] = useState("");
 
   // El RUT manda: al salir del campo se busca en la ficha de Empresas; si ya
   // existe una con ese RUT se traen sus datos en vez de tipearlos de nuevo.
@@ -64,6 +67,11 @@ export function useGenerarCupones(refs: GenerarCuponesRefs, cliente?: { patente:
     const fechaCaducidad = caducidadRef.current?.value || "";
     if (!nombreLote || !cantidad || cantidad < 1 || !fechaCaducidad) {
       setErr({ msg: "Completa nombre, cantidad y fecha de caducidad", ok: false });
+      return null;
+    }
+    const correoCuenta = leerCorreoCuenta(cliente ? cliente.email : correo, !!cliente);
+    if (!correoCuenta.ok) {
+      setErr({ msg: correoCuenta.error, ok: false });
       return null;
     }
     if (validoDesde && validoDesde > fechaCaducidad) {
@@ -147,7 +155,7 @@ export function useGenerarCupones(refs: GenerarCuponesRefs, cliente?: { patente:
         patentesAutorizadas: patentesAutorizadas?.length ? patentesAutorizadas : undefined,
         unCuponPorPatente,
         patenteAsignada: cliente?.patente || undefined,
-        email: cliente?.email?.trim() || undefined,
+        email: correoCuenta.email,
         validoDesde: validoDesde ? inicioDelDiaSantiago(validoDesde) : undefined,
         diasSemana: diasSemana.length && diasSemana.length < 7 ? diasSemana : undefined,
       });
@@ -211,6 +219,7 @@ export function useGenerarCupones(refs: GenerarCuponesRefs, cliente?: { patente:
       msg:
         `${cantidad} cupones generados para "${nombreLote}"` +
         (unCuponPorPatente ? " (un cupón por patente)" : "") +
+        (correoCuenta.email ? ` · en la cuenta de ${correoCuenta.email}` : "") +
         (valorTotal > 0 ? ` — se registró ${fmtCLP(valorTotal)} en el cierre de caja de hoy` : ""),
       ok: true,
     });
@@ -227,6 +236,7 @@ export function useGenerarCupones(refs: GenerarCuponesRefs, cliente?: { patente:
     setUnCuponPorPatente(false);
     setValidoDesde("");
     setDiasSemana([]);
+    setCorreo("");
     setTipoDoc("Boleta");
     setHayValor(false);
     setMetodoPago(null);
@@ -259,6 +269,10 @@ export function useGenerarCupones(refs: GenerarCuponesRefs, cliente?: { patente:
     setValidoDesde,
     diasSemana,
     setDiasSemana,
+    correo,
+    setCorreo,
+    /** Desde la ficha el correo es el del cliente: no se pide. */
+    pideCorreo: !cliente,
     onRutBlur,
     generar,
   };

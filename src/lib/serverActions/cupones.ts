@@ -49,9 +49,9 @@ export async function deleteCupones(ids: string[]): Promise<boolean> {
  * por eso sin saltos de línea: Meta rechaza variables con 
 . */
 function condicionesCupon(c: Cupon): string {
-  if (c.tipo !== "vale") return "un solo uso";
+  if (c.tipo !== "vale" && !c.patentesAutorizadas?.length) return "un solo uso";
   if (!c.patentesAutorizadas?.length) return "válido para cualquier vehículo, lo puedes compartir con quien quieras, un solo uso";
-  return `válido solo para la patente ${c.patentesAutorizadas.join(", ")}, un solo uso`;
+  return `válido solo para ${c.patentesAutorizadas.length > 1 ? "las patentes" : "la patente"} ${c.patentesAutorizadas.join(", ")}, un solo uso`;
 }
 
 export type CanalEnvioCupon = "whatsapp" | "correo" | "sms";

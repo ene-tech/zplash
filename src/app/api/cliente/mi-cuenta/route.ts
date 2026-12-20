@@ -19,6 +19,7 @@ import {
   inicioProximoPeriodoPlan,
   ofertaConCupon,
   pasesIncluidos,
+  patentesDeDescuento,
   planVigente,
   restriccionDeUso,
   visitasPeriodoPlan,
@@ -65,7 +66,7 @@ async function cuponesDeLaCuenta(email: string, clienteIds: string[]) {
     // Abierto = lo canjea cualquier patente tipeando el código en el mesón (ver
     // resolverDescuento y patenteAutorizadaParaCupon): el cliente lo usa en
     // otro auto suyo o se lo regala a alguien por WhatsApp.
-    const abierto = c.tipo === "descuento" ? !c.patenteAsignada : !c.patentesAutorizadas?.length;
+    const abierto = c.tipo === "descuento" ? !patentesDeDescuento(c).length : !c.patentesAutorizadas?.length;
     return {
       codigo: c.codigo,
       nombreLote: c.nombreLote,

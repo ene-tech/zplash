@@ -90,6 +90,12 @@ export async function POST(request: NextRequest) {
     if (cupon.tipo === "descuento" && cupon.patenteAsignada && !patentes.includes(normPlate(cupon.patenteAsignada))) {
       return NextResponse.json({ ok: false, error: `Ese descuento es de la patente ${cupon.patenteAsignada}` }, { status: 409 });
     }
+    // Emitido para una lista de patentes: ya se aplica solo a cualquiera de
+    // ellas, así que se guarda en la cuenta sin atarlo a una.
+    const paraVarias = cupon.tipo === "descuento" && !cupon.patenteAsignada ? (cupon.patentesAutorizadas ?? []) : [];
+    if (paraVarias.length && !cupon.email && !patentes.some((p) => paraVarias.includes(p))) {
+      return NextResponse.json({ ok: false, error: "Ese descuento es de otras patentes" }, { status: 409 });
+    }
     // Toda patente de la cuenta tiene ficha, y un descuento con patente
     // asignada se aplica SOLO por patente, sin pasar por resolverDescuento —
     // que es el único que controla esta regla. Atarlo acá sería saltársela.
@@ -164,7 +170,7 @@ export async function POST(request: NextRequest) {
 
     let patenteAsignada = cupon.patenteAsignada;
     if (cupon.tipo === "descuento") {
-      if (!patenteAsignada) {
+      if (!patenteAsignada && !paraVarias.length) {
         // Con un solo vehículo no se le pregunta nada al cliente; con varios el
         // formulario manda cuál. Sin vehículos el descuento igual se guarda en
         // la cuenta: queda "abierto" y el operador lo aplica tipeando el código

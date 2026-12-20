@@ -3,7 +3,7 @@ import { and, eq, gte, like } from "drizzle-orm";
 import { urlLinkSms } from "@/lib/sms/texto";
 import { getDb } from "@/db";
 import { clientes, cupones, cuponesInstagram, mensajesSms, precios } from "@/db/schema";
-import { cuponFromRow } from "@/lib/dataAccess/cupones";
+import { cuponFromRow, descuentosDePatenteWhere } from "@/lib/dataAccess/cupones";
 import { obtenerSuscripcionOneclickCobrablePorPatente } from "@/lib/dataAccess/oneclick";
 import { linkYaPagado } from "@/lib/pagos/cobrarLavadoOneclick";
 import { cuponDescuentoDePatente, precioConCupon, precioLavadoUnico, precioLavadoUnicoWeb } from "@/lib/helpers";
@@ -127,7 +127,7 @@ export async function ofertaLinkSms(link: LinkSms): Promise<OfertaLinkSms> {
     db
       .select()
       .from(cupones)
-      .where(and(eq(cupones.patenteAsignada, link.patente), eq(cupones.tipo, "descuento"), eq(cupones.usado, false))),
+      .where(descuentosDePatenteWhere(link.patente)),
     obtenerSuscripcionOneclickCobrablePorPatente(link.patente),
     linkYaPagado(db, link),
   ]);

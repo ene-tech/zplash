@@ -92,7 +92,11 @@ export default function ConsultaCodigo() {
               : cupon.esPorcentaje
                 ? `${cupon.valor}% de descuento`
                 : `${fmtCLP(cupon.valor)} de descuento`}
-            {cupon.patenteAsignada ? ` · solo para la patente ${cupon.patenteAsignada}` : " · sirve para cualquier patente"}
+            {cupon.patenteAsignada
+              ? ` · solo para la patente ${cupon.patenteAsignada}`
+              : cupon.patentesAutorizadas?.length
+                ? ` · solo para ${cupon.patentesAutorizadas.join(", ")}`
+                : " · sirve para cualquier patente"}
           </div>
           <div>Válido hasta el {fmtCaducidad(cupon.fechaCaducidad)} (incluido)</div>
           <div style={{ marginTop: 6, fontWeight: 600 }}>

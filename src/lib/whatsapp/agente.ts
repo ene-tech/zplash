@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { clientes, cupones, ingresos, mensajesWhatsapp, plantillasWhatsapp, precios as tablaPrecios, suscripcionesOneclick } from "@/db/schema";
 import { getConfig } from "@/lib/dataAccess/config";
 import { clienteFromRow } from "@/lib/dataAccess/clientes";
-import { cuponFromRow } from "@/lib/dataAccess/cupones";
+import { cuponFromRow, descuentosDePatenteWhere } from "@/lib/dataAccess/cupones";
 import { derivacionPendiente } from "@/lib/dataAccess/whatsapp/derivaciones";
 import {
   KEYS_PROMOS_LAVADOS,
@@ -230,7 +230,7 @@ async function fichaVehiculo(c: Cliente) {
     db
       .select()
       .from(cupones)
-      .where(and(eq(cupones.patenteAsignada, c.patente), eq(cupones.tipo, "descuento"), eq(cupones.usado, false))),
+      .where(descuentosDePatenteWhere(c.patente)),
     db.select().from(tablaPrecios),
   ]);
   const precios = Object.fromEntries(filasPrecios.map((p) => [p.plan, { normal: p.normal, promo: p.promo }]));

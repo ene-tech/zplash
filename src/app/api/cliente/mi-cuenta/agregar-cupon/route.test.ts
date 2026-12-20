@@ -122,6 +122,21 @@ describe("POST /api/cliente/mi-cuenta/agregar-cupon", () => {
     expect(setGuardado).not.toHaveBeenCalled();
   });
 
+  // Emitido para varias patentes: atarlo a una se lo quitaría a las demás.
+  it("guarda un descuento para varias patentes sin atarlo a una", async () => {
+    fila({ tipo: "descuento", patentesAutorizadas: ["AB1234", "CDEF56"] });
+    const res = await pedir({ codigo: "K7M4PQ", patente: "AB1234" });
+
+    expect(res.status).toBe(200);
+    expect(setGuardado).toHaveBeenCalledWith({ email: "ana@ejemplo.cl", patenteAsignada: null });
+  });
+
+  it("rechaza un descuento cuya lista no incluye ninguna patente de la cuenta", async () => {
+    fila({ tipo: "descuento", patentesAutorizadas: ["ZZ9999", "CDEF56"] });
+    expect((await pedir({ codigo: "K7M4PQ" })).status).toBe(409);
+    expect(setGuardado).not.toHaveBeenCalled();
+  });
+
   it("rechaza un código vencido", async () => {
     fila({ tipo: "vale", fechaCaducidad: new Date(Date.now() - 86400000).toISOString() });
     const res = await pedir({ codigo: "K7M4PQ" });

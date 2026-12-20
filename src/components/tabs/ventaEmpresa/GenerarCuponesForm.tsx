@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 import DatosTransferencia from "@/components/DatosTransferencia";
 import PriceInput from "@/components/PriceInput";
+import CorreoCuentaField from "./CorreoCuentaField";
 import VigenciaDiasFields from "./VigenciaDiasFields";
 import type { useGenerarCupones } from "./useGenerarCupones";
 import Desplegable from "@/components/ui/desplegable";
@@ -42,6 +43,7 @@ export default function GenerarCuponesForm({
         <label>Nombre (empresa / lote)</label>
         <input ref={nombreRef} placeholder="Ej: Empresa ABC" />
       </div>
+      {p.pideCorreo && <CorreoCuentaField valor={p.correo} onChange={p.setCorreo} />}
       <div className="field">
         <label>Cantidad de cupones</label>
         <input ref={cantidadRef} type="number" min={1} placeholder="10" />

@@ -2,8 +2,9 @@
 
 import { useState, type RefObject } from "react";
 import { useAppData } from "@/context/AppContext";
-import { PATENTE_FORMATO_MSG, generarCodigoCupon, inicioDelDiaSantiago, isValidPatente, normPlate, uid } from "@/lib/helpers";
+import { PATENTE_FORMATO_MSG, generarCodigoCupon, inicioDelDiaSantiago, isValidPatente, normPlate, parsearPatentes, uid } from "@/lib/helpers";
 import type { CanalCupon, Cupon } from "@/types";
+import { leerCorreoCuenta } from "./correoCuenta";
 
 type CrearDescuentoRefs = {
   dNombreRef: RefObject<HTMLInputElement | null>;
@@ -14,13 +15,13 @@ type CrearDescuentoRefs = {
 // Genera un código de descuento (resta % o monto fijo del precio a cobrar al
 // canjearlo desde el perfil operador) — distinto de un cupón "vale", nunca
 // se registra como venta acá. Puede quedar abierto (cualquier patente) o
-// asignado a una específica, y con dos límites opcionales: solo clientes
+// asignado a una o varias (lo usa una vez cualquiera de ellas), y con dos límites opcionales: solo clientes
 // nuevos (patente sin ficha) y un uso por patente (el código no muere en el
 // primer canje). `canal` decide además dónde se puede cobrar: mesón, web o
 // ambos. Ver resolverDescuento/cuponValeEnCanal en @/lib/helpers/cupones.
 //
-// `cliente` solo llega desde la ficha de un cliente: el descuento se guarda con
-// su correo, que es lo que lo deja en "Mis tickets y cupones" de Mi Cuenta (ver
+// El correo (el que se escribe en B2B/Tickets, o el de `cliente` cuando se
+// emite desde su ficha) se guarda en el descuento, que es lo que lo deja en "Mis tickets y cupones" de Mi Cuenta (ver
 // cuponesDeLaCuentaWhere) y en la ficha aunque sea abierto (sin patente), para
 // que lo use en cualquier auto o lo comparta. Mismo criterio que
 // useGenerarCupones con los tickets.
@@ -38,13 +39,16 @@ export function useCrearDescuento(refs: CrearDescuentoRefs, cliente?: { email?: 
   // Por qué se emite: viaja en `creadoPor` como "Administrador · motivo",
   // igual que en useGenerarCupones (ver origenCupon).
   const [dMotivo, setDMotivo] = useState("");
+  const [dCorreo, setDCorreo] = useState("");
   const [errDescuento, setErrDescuento] = useState<{ msg: string; ok: boolean } | null>(null);
 
   const crearDescuento = async () => {
     const nombreLote = dNombreRef.current?.value.trim() || "";
     const valor = Number(dValorTexto || 0);
     const fechaCaducidad = dCaducidadRef.current?.value || "";
-    const patente = dAbierto ? "" : normPlate(dPatenteRef.current?.value || "");
+    const textoPatentes = dAbierto ? "" : dPatenteRef.current?.value || "";
+    // "AB 1234" es una patente escrita con espacio, no dos.
+    const patentes = isValidPatente(normPlate(textoPatentes)) ? [normPlate(textoPatentes)] : parsearPatentes(textoPatentes);
     if (!nombreLote || !valor || valor <= 0 || !fechaCaducidad) {
       setErrDescuento({ msg: "Completa nombre, valor y fecha de caducidad", ok: false });
       return;
@@ -62,8 +66,14 @@ export function useCrearDescuento(refs: CrearDescuentoRefs, cliente?: { email?: 
       setErrDescuento({ msg: "\"Válido desde\" no puede ser después de \"válido hasta\"", ok: false });
       return;
     }
-    if (!dAbierto && !isValidPatente(patente)) {
-      setErrDescuento({ msg: PATENTE_FORMATO_MSG, ok: false });
+    const invalida = patentes.find((p) => !isValidPatente(p));
+    if (!dAbierto && (!patentes.length || invalida)) {
+      setErrDescuento({ msg: invalida ? `${invalida}: ${PATENTE_FORMATO_MSG}` : PATENTE_FORMATO_MSG, ok: false });
+      return;
+    }
+    const correo = leerCorreoCuenta(cliente ? cliente.email : dCorreo, !!cliente);
+    if (!correo.ok) {
+      setErrDescuento({ msg: correo.error, ok: false });
       return;
     }
 
@@ -82,7 +92,8 @@ export function useCrearDescuento(refs: CrearDescuentoRefs, cliente?: { email?: 
       creadoPor: `Administrador · ${motivoLimpio}`,
       tipo: "descuento",
       esPorcentaje: dTipoValor === "porcentaje",
-      patenteAsignada: dAbierto ? undefined : patente,
+      patenteAsignada: patentes.length === 1 ? patentes[0] : undefined,
+      patentesAutorizadas: patentes.length > 1 ? patentes : undefined,
       soloClientesNuevos: dSoloNuevos,
       canal: dCanal,
       // Un código atado a UNA patente ya es de un uso: la regla solo tiene
@@ -90,7 +101,7 @@ export function useCrearDescuento(refs: CrearDescuentoRefs, cliente?: { email?: 
       unUsoPorPatente: dAbierto && dUnUsoPorPatente,
       validoDesde: dValidoDesde ? inicioDelDiaSantiago(dValidoDesde) : undefined,
       diasSemana: dDiasSemana.length && dDiasSemana.length < 7 ? dDiasSemana : undefined,
-      email: cliente?.email?.trim().toLowerCase() || undefined,
+      email: correo.email,
     };
 
     const ok = await commit({ cupones: [nuevo, ...data.cupones] });
@@ -100,7 +111,8 @@ export function useCrearDescuento(refs: CrearDescuentoRefs, cliente?: { email?: 
     }
     setErrDescuento({
       msg:
-        `Descuento "${nombreLote}" creado — código ${codigo}${dAbierto ? " (abierto, cualquier patente)" : ` para ${patente}`}` +
+        `Descuento "${nombreLote}" creado — código ${codigo}${dAbierto ? " (abierto, cualquier patente)" : ` para ${patentes.join(", ")}`}` +
+        (correo.email ? ` · en la cuenta de ${correo.email}` : "") +
         (nuevo.unUsoPorPatente ? " · un uso por patente" : "") +
         (dSoloNuevos ? " · solo clientes nuevos" : "") +
         (dCanal === "ambos" ? "" : dCanal === "web" ? " · solo web" : " · solo local"),
@@ -118,6 +130,7 @@ export function useCrearDescuento(refs: CrearDescuentoRefs, cliente?: { email?: 
     setDValidoDesde("");
     setDDiasSemana([]);
     setDMotivo("");
+    setDCorreo("");
   };
 
   return {
@@ -139,6 +152,10 @@ export function useCrearDescuento(refs: CrearDescuentoRefs, cliente?: { email?: 
     setDDiasSemana,
     dMotivo,
     setDMotivo,
+    dCorreo,
+    setDCorreo,
+    /** Desde la ficha el correo es el del cliente: no se pide. */
+    dPideCorreo: !cliente,
     errDescuento,
     crearDescuento,
   };

@@ -61,6 +61,13 @@ export function cuponValeEnCanal(cupon: Pick<Cupon, "canal">, canal: "web" | "lo
   return !cupon.canal || cupon.canal === "ambos" || cupon.canal === canal;
 }
 
+/** Patentes a las que está atado un descuento: la asignada o, si se emitió para
+ * varias, la lista (`patentesAutorizadas`: lo usa una sola vez cualquiera de
+ * ellas). Vacío = abierto, lo usa cualquier patente con el código. */
+export function patentesDeDescuento(cupon: Pick<Cupon, "patenteAsignada" | "patentesAutorizadas">): string[] {
+  return cupon.patenteAsignada ? [cupon.patenteAsignada] : cupon.patentesAutorizadas || [];
+}
+
 const NOMBRES_DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 /** Orden en que se leen los días (la semana parte el lunes). */
 export const ORDEN_DIAS_SEMANA = [1, 2, 3, 4, 5, 6, 0];
@@ -137,7 +144,7 @@ export function restriccionDeUso(
 }
 
 /** Valida un código de descuento (tipo "descuento") para una patente dada, antes de aplicarlo a una venta.
- * Si el cupón no tiene patenteAsignada, es "abierto": lo puede usar cualquier patente.
+ * Si el cupón no está atado a ninguna patente (ver patentesDeDescuento), es "abierto": lo puede usar cualquiera.
  *
  * `clientes` va obligatorio (y no con default `[]`) a propósito: es lo que
  * decide la restricción "solo clientes nuevos", y una lista vacía por omisión
@@ -158,8 +165,9 @@ export function resolverDescuento(
   if (new Date(cupon.fechaCaducidad) < new Date()) return { ok: false, msg: "Este descuento está caducado" };
   const restriccion = restriccionDeUso(cupon);
   if (restriccion) return { ok: false, msg: restriccion };
-  if (cupon.patenteAsignada && cupon.patenteAsignada !== patente) {
-    return { ok: false, msg: "Este descuento fue asignado a otra patente" };
+  const atadas = patentesDeDescuento(cupon);
+  if (atadas.length && !atadas.includes(patente)) {
+    return { ok: false, msg: atadas.length > 1 ? "Este descuento fue asignado a otras patentes" : "Este descuento fue asignado a otra patente" };
   }
   // El canal va fijo en "local": los tres caminos que llaman acá son del
   // perfil operador (mesón). La web nunca pide tipear un código — aplica el
@@ -234,7 +242,7 @@ export function cuponDescuentoDePatente(
       (c) =>
         c.tipo === "descuento" &&
         !c.usado &&
-        c.patenteAsignada === patente &&
+        patentesDeDescuento(c).includes(patente) &&
         new Date(c.fechaCaducidad) > ahora &&
         cuponValeEnCanal(c, canal) &&
         !c.nombreLote.startsWith(PREFIJO_VALE_TIENDA) &&
@@ -255,7 +263,7 @@ export function descuentoNoUsableHoy(
   ahora: Date = new Date()
 ): { cupon: Cupon; motivo: string } | undefined {
   for (const c of lista) {
-    if (c.tipo !== "descuento" || c.usado || c.patenteAsignada !== patente) continue;
+    if (c.tipo !== "descuento" || c.usado || !patentesDeDescuento(c).includes(patente)) continue;
     if (new Date(c.fechaCaducidad) <= ahora || !cuponValeEnCanal(c, "local") || esCuponSoloX3(c)) continue;
     const motivo = restriccionDeUso(c, ahora);
     if (motivo) return { cupon: c, motivo };
@@ -294,8 +302,8 @@ export function cuponDescuentoMeson(
  *
  * Y al revés: un código atado a patentes que no incluyen ésta no se muestra
  * aunque calce el correo o el RUT, porque acá no se puede canjear (misma regla
- * que el canje: patentesAutorizadas para un "vale", patenteAsignada para un
- * descuento, ver resolverDescuento). Una persona con dos autos y un correo
+ * que el canje: patentesAutorizadas para un "vale", patentesDeDescuento para
+ * un descuento, ver resolverDescuento). Una persona con dos autos y un correo
  * veía el ticket de un auto en la ficha del otro. */
 export function cuponesVigentesDeCliente(
   lista: Cupon[],
@@ -315,11 +323,11 @@ function cuponEsDeCliente(cliente: Pick<Cliente, "patente" | "email" | "rut">): 
   const email = (cliente.email || "").trim().toLowerCase();
   const rut = limpiarRut(cliente.rut);
   return (c) =>
-    (c.tipo === "vale" ? patenteAutorizadaParaCupon(c, p) : !c.patenteAsignada || normPlate(c.patenteAsignada) === p) &&
+    (c.tipo === "descuento" && c.patenteAsignada ? normPlate(c.patenteAsignada) === p : patenteAutorizadaParaCupon(c, p)) &&
     // `!!p`: una ficha sin patente (comprador de la tienda) no es dueña
     // de los códigos sin patente asignada, que son abiertos.
     ((!!p && normPlate(c.patenteAsignada || "") === p) ||
-      (c.tipo === "vale" && !!c.patentesAutorizadas?.length && patenteAutorizadaParaCupon(c, p)) ||
+      (!!c.patentesAutorizadas?.length && patenteAutorizadaParaCupon(c, p)) ||
       (!!email && (c.email || "").trim().toLowerCase() === email) ||
       (!!rut && limpiarRut(c.rut) === rut));
 }
@@ -677,7 +685,10 @@ export function detalleCupon(c: Cupon, ahora: Date = new Date()): string[] {
   const out: string[] = [c.tipo === "descuento" ? "Descuento" : "Ticket de lavado"];
 
   if (c.tipo === "descuento") {
-    out.push(c.patenteAsignada ? `Solo patente ${normPlate(c.patenteAsignada)}` : "Abierto: cualquier patente");
+    const atadas = patentesDeDescuento(c).map(normPlate);
+    out.push(
+      !atadas.length ? "Abierto: cualquier patente" : atadas.length === 1 ? `Solo patente ${atadas[0]}` : `Solo patentes ${atadas.join(", ")}`
+    );
     if (c.unUsoPorPatente) {
       const n = c.patentesUsadas?.length ?? 0;
       out.push(`Un uso por patente${n ? ` (ya lo usaron ${n})` : ""}`);
