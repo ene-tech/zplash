@@ -51,7 +51,7 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
     eyebrow: "Cuidado del chasis",
     imagen: "/servicios/chasis-grafitado-real.jpg",
     bajada: "Sacamos el barro, la grasa y el óxido de los bajos de tu auto. Agendas gratis y pagas en el local.",
-    // El "después" de chasis-antes-despues-* visto desde más lejos, con el auto
+    // El "después" de las fotos del local visto desde más lejos, con el auto
     // completo (pedido del dueño, 19-dic-2026). El entorno lo completó Gemini y
     // el chasis lleva Ducha Grafitada: por eso el pie dice "referencial".
     fondo: {
@@ -76,8 +76,9 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
   "transformador-oxido-wurth": {
     eyebrow: "Cuidado del chasis",
     imagen: "/servicios/transformador-oxido-wurth.jpg",
+    puntos: ["Convierte el óxido superficial en una capa protectora", "Protege contra la corrosión", "Deja el chasis pintado"],
     descripcion:
-      "Para vehículos con principios de óxido. Se agrega a un Lavado de Chasis: aplicamos el recubrimiento transformador de óxido Würth, que convierte el óxido superficial en una capa protectora.",
+      "Para vehículos con principios de óxido. Se agrega a un Lavado de Chasis: pintamos el chasis con un anticorrosivo de triple acción, que convierte el óxido superficial en una capa protectora.",
   },
   "antigravilla-bajos": {
     eyebrow: "Cuidado del chasis",
