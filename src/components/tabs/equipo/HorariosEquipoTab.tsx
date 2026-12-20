@@ -23,6 +23,7 @@ import type { PerfilPublico, TramoDotacion, TurnoFuncionario, TurnoTipo } from "
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, Wand2 } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 /** La semana completa del equipo en una grilla: una fila por funcionario, una
  * columna por día. La usan tanto el horario vigente (con botón de quitar) como
@@ -498,32 +499,32 @@ export default function HorariosEquipoTab() {
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }}>
         <div className="field" style={{ minWidth: 180 }}>
           <label>Funcionario</label>
-          <select value={perfilId} onChange={(e) => setPerfilId(e.target.value)}>
+          <Desplegable value={perfilId} onChange={(e) => setPerfilId(e.target.value)}>
             <option value="">Selecciona…</option>
             {funcionarios.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.nombre}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ minWidth: 140 }}>
           <label>Día</label>
-          <select value={diaSemana} onChange={(e) => setDiaSemana(Number(e.target.value))}>
+          <Desplegable value={diaSemana} onChange={(e) => setDiaSemana(Number(e.target.value))}>
             {DIAS_ORDEN.map((dia) => (
               <option key={dia} value={dia}>
                 {DIAS_SEMANA[dia]}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ minWidth: 150 }}>
           <label>Función</label>
-          <select value={turno} onChange={(e) => setTurno(e.target.value as TurnoTipo)}>
+          <Desplegable value={turno} onChange={(e) => setTurno(e.target.value as TurnoTipo)}>
             <option value="apertura">Apertura</option>
             <option value="cierre">Cierre</option>
             <option value="normal">Turno normal</option>
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ minWidth: 120 }}>
           <label>Desde</label>

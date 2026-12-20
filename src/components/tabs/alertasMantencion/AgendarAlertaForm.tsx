@@ -2,6 +2,7 @@
 
 import { maquinariasPorZona, sumarMeses, todayYMD } from "@/lib/helpers";
 import type { useAlertasMantencion } from "./useAlertasMantencion";
+import Desplegable from "@/components/ui/desplegable";
 
 const ATAJOS_MESES = [1, 3, 6, 12];
 
@@ -19,7 +20,7 @@ export function AgendarAlertaForm(p: Props) {
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
         <div className="field" style={{ minWidth: 220, flex: 1 }}>
           <label>Máquina</label>
-          <select value={p.maquinariaId} onChange={(e) => p.setMaquinariaId(e.target.value)}>
+          <Desplegable value={p.maquinariaId} onChange={(e) => p.setMaquinariaId(e.target.value)}>
             {maquinariasPorZona(p.maquinariasActivas).map(([zona, deLaZona]) => (
               <optgroup key={zona} label={zona}>
                 {deLaZona.map((m) => (
@@ -29,7 +30,7 @@ export function AgendarAlertaForm(p: Props) {
                 ))}
               </optgroup>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ minWidth: 220, flex: 1 }}>
           <label>Descripción</label>

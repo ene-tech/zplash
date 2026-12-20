@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
+import Desplegable from "@/components/ui/desplegable";
 
 // Ata a la cuenta un código recibido por fuera (ticket de un Pack Empresa,
 // cupón de descuento de una promo) — ver /api/cliente/mi-cuenta/agregar-cupon.
@@ -75,13 +76,13 @@ export function AgregarCupon({ vehiculos, onAgregado }: { vehiculos: VehiculoSes
       {vehiculos.length > 1 && (
         <div className="field" style={{ marginBottom: 8 }}>
           <label>Vehículo (si es un descuento)</label>
-          <select value={patente} onChange={(e) => setPatente(e.target.value)}>
+          <Desplegable value={patente} onChange={(e) => setPatente(e.target.value)}>
             {vehiculos.map((v) => (
               <option key={v.patente} value={v.patente}>
                 {v.patente}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
       )}
       {error && <div className="err">{error}</div>}

@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { LAVADO_EXTRA_PLAN_TIPO, PLANES, TIPOS_VENTA_PLAN, uid } from "@/lib/helpers";
 import type { AccionReglaWhatsapp, CanalReglaWhatsapp, ReglaWhatsapp, TipoEventoReglaWhatsapp } from "@/types";
 import { BadgeAprobadoMeta } from "./BadgeAprobadoMeta";
+import Desplegable from "@/components/ui/desplegable";
 
 // Mismo selector que ReglasCorreoTab, misma razón: sale de TIPOS_VENTA_PLAN
 // para que un canal de cobro nuevo no quede sin poder disparar reglas.
@@ -247,7 +248,7 @@ export default function ReglasWhatsappTab() {
 
         <div className="field" style={{ marginBottom: 10 }}>
           <label>Evento que dispara la regla</label>
-          <select value={tipoEvento} onChange={(e) => setTipoEvento(e.target.value as TipoEventoReglaWhatsapp)}>
+          <Desplegable value={tipoEvento} onChange={(e) => setTipoEvento(e.target.value as TipoEventoReglaWhatsapp)}>
             <option value="venta_creada">Se registra una venta</option>
             <option value="plan_proximo_vencer">El plan de un cliente está por vencer</option>
             <option value="cobro_fallido">No se pudo cobrar la mensualidad (Oneclick)</option>
@@ -267,7 +268,7 @@ export default function ReglasWhatsappTab() {
             <option value="inscripcion_pendiente">Inscripción de tarjeta a medias hace N horas</option>
             <option value="fin_pack_x3">Sin plan termina su pack y no recompra (oferta Plan X3)</option>
             <option value="habitual_sin_plan">Sin plan viene 2+ días en 30 (oferta Plan X3)</option>
-          </select>
+          </Desplegable>
         </div>
 
         {tipoEvento === "venta_creada" && (
@@ -323,22 +324,22 @@ export default function ReglasWhatsappTab() {
 
         <div className="field" style={{ marginBottom: 10 }}>
           <label>Acción</label>
-          <select value={accion} onChange={(e) => setAccion(e.target.value as AccionReglaWhatsapp)}>
+          <Desplegable value={accion} onChange={(e) => setAccion(e.target.value as AccionReglaWhatsapp)}>
             <option value="cupon_descuento">Generar descuento (reconocido por patente al volver)</option>
             <option value="cupon_regalo">Generar código de referido (para regalar a un amigo; cuando lo usa, premia a este cliente)</option>
             <option value="cupon_abierto">Generar código abierto (lo usa cualquier patente, sin premio)</option>
             <option value="mensaje_simple">Solo enviar el mensaje</option>
-          </select>
+          </Desplegable>
         </div>
 
         {accion !== "mensaje_simple" && (
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
             <div className="field" style={{ margin: 0 }}>
               <label>Tipo</label>
-              <select value={cuponEsPorcentaje ? "pct" : "monto"} onChange={(e) => setCuponEsPorcentaje(e.target.value === "pct")}>
+              <Desplegable value={cuponEsPorcentaje ? "pct" : "monto"} onChange={(e) => setCuponEsPorcentaje(e.target.value === "pct")}>
                 <option value="monto">Monto fijo ($)</option>
                 <option value="pct">Porcentaje (%)</option>
-              </select>
+              </Desplegable>
             </div>
             <div className="field" style={{ width: 140, margin: 0 }}>
               <label>Valor</label>
@@ -353,17 +354,17 @@ export default function ReglasWhatsappTab() {
 
         <div className="field" style={{ marginBottom: 10 }}>
           <label>Canal</label>
-          <select value={canal} onChange={(e) => setCanal(e.target.value as CanalReglaWhatsapp)}>
+          <Desplegable value={canal} onChange={(e) => setCanal(e.target.value as CanalReglaWhatsapp)}>
             <option value="sms">SMS</option>
             <option value="correo">Correo</option>
             <option value="whatsapp">WhatsApp (se cobra por mensaje)</option>
             <option value="push">Notificación de la app (título = nombre de la plantilla)</option>
-          </select>
+          </Desplegable>
         </div>
 
         <div className="field" style={{ marginBottom: 10 }}>
           <label>Plantilla a enviar</label>
-          <select value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
+          <Desplegable value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
             <option value="">Elige una plantilla...</option>
             {data.plantillasWhatsapp
               .filter((p) => p.activo)
@@ -372,7 +373,7 @@ export default function ReglasWhatsappTab() {
                   {p.nombre}
                 </option>
               ))}
-          </select>
+          </Desplegable>
         </div>
 
         <div className="err" style={{ color: err?.ok ? "var(--green)" : undefined }}>

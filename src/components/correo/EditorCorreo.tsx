@@ -27,6 +27,7 @@ import {
   Underline,
   Undo2,
 } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 const TAMANOS_FUENTE = [
   { label: "Normal", value: "" },
@@ -73,8 +74,9 @@ function Toolbar({ editor }: { editor: Editor }) {
         <Strikethrough size={14} />
       </ToolbarButton>
 
-      <select
+      <Desplegable
         className="h-7 rounded-md border border-input bg-transparent px-1 text-xs"
+        finalFocus={false}
         title="Tamaño de letra"
         defaultValue=""
         onChange={(e) => {
@@ -87,7 +89,7 @@ function Toolbar({ editor }: { editor: Editor }) {
             {t.label}
           </option>
         ))}
-      </select>
+      </Desplegable>
 
       <input
         type="color"

@@ -4,11 +4,12 @@ import { useRef, useState } from "react";
 import { useAppData } from "@/context/AppContext";
 import { GRUPOS_GASTO_EERR } from "@/lib/helpers";
 import type { CategoriaGasto, CategoriaIngreso } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 export default function ContabilidadConfigTab() {
   const { data, commit } = useAppData();
   const nuevaCategoriaNombreRef = useRef<HTMLInputElement>(null);
-  const nuevaCategoriaGrupoRef = useRef<HTMLSelectElement>(null);
+  const nuevaCategoriaGrupoRef = useRef<HTMLInputElement>(null);
   const [categoriaErr, setCategoriaErr] = useState<{ msg: string; ok: boolean } | null>(null);
   const nuevoCanalNombreRef = useRef<HTMLInputElement>(null);
   const [canalErr, setCanalErr] = useState<{ msg: string; ok: boolean } | null>(null);
@@ -84,13 +85,13 @@ export default function ContabilidadConfigTab() {
         </div>
         <div className="field">
           <label>Grupo</label>
-          <select ref={nuevaCategoriaGrupoRef} defaultValue={GRUPOS_GASTO_EERR[0].grupo}>
+          <Desplegable ref={nuevaCategoriaGrupoRef} defaultValue={GRUPOS_GASTO_EERR[0].grupo}>
             {GRUPOS_GASTO_EERR.map((g) => (
               <option key={g.grupo} value={g.grupo}>
                 {g.grupo}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="err" style={{ color: categoriaErr?.ok ? "var(--green)" : undefined }}>
           {categoriaErr?.msg || ""}
@@ -123,7 +124,7 @@ export default function ContabilidadConfigTab() {
                   }}
                 >
                   <div style={{ flex: 1 }}>{c.nombre}</div>
-                  <select
+                  <Desplegable
                     value={c.grupo}
                     onChange={(e) => cambiarGrupoCategoria(c, e.target.value)}
                     style={{ maxWidth: 220 }}
@@ -133,7 +134,7 @@ export default function ContabilidadConfigTab() {
                         {go.grupo}
                       </option>
                     ))}
-                  </select>
+                  </Desplegable>
                   <button className="icon-btn" onClick={() => toggleActivaCategoria(c)}>
                     {c.activa ? "Desactivar" : "Reactivar"}
                   </button>

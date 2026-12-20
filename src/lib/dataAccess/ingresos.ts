@@ -82,7 +82,7 @@ export async function insertIngresos(rows: Ingreso[]): Promise<boolean> {
         console.error("Error enganchando conversaciones de WhatsApp por el ingreso", error)
       )
     );
-    // Tarjeta de fidelidad: si esta pasada completó los 12 sellos, emite el
+    // Tarjeta de fidelidad: si esta pasada completó los 10 sellos, emite el
     // ticket de regalo. Mismo after() y mismo criterio best-effort.
     after(() =>
       emitirRegalosFidelidad(rows.map((i) => i.clienteId)).catch((error) =>

@@ -17,6 +17,7 @@ import type { ReglaOperador, ZonaTurno } from "@/types";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 /** El tope horario de cada operador: qué días aplica y entre qué horas puede
  * trabajar esos días ("Carlos, de lunes a viernes, hasta las 18:30, porque
@@ -264,14 +265,14 @@ export default function ReglasOperadorTab() {
       <h3 style={{ marginTop: 28 }}>Reglas de un operador</h3>
       <div className="field" style={{ maxWidth: 260 }}>
         <label>Operador</label>
-        <select value={perfilId} onChange={(e) => setPerfilId(e.target.value)}>
+        <Desplegable value={perfilId} onChange={(e) => setPerfilId(e.target.value)}>
           <option value="">Selecciona…</option>
           {funcionarios.map((f) => (
             <option key={f.id} value={f.id}>
               {f.nombre}
             </option>
           ))}
-        </select>
+        </Desplegable>
       </div>
 
       {/* Dos cosas distintas y por eso dos formularios con su propio Guardar:
@@ -329,14 +330,14 @@ export default function ReglasOperadorTab() {
       <form key={`turnos-${perfilId}`} onSubmit={guardarTurnos}>
         <div className="field" style={{ maxWidth: 260 }}>
           <label>Ubicación de trabajo</label>
-          <select name="zonaFija" defaultValue={reglaEnEdicion?.zonaFija ?? ""}>
+          <Desplegable name="zonaFija" defaultValue={reglaEnEdicion?.zonaFija ?? ""}>
             <option value="">Todo el local</option>
             {(Object.keys(ZONA_LABELS) as ZonaTurno[]).map((z) => (
               <option key={z} value={z}>
                 Solo {ZONA_LABELS[z].toLowerCase()}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field">
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>

@@ -15,6 +15,7 @@ import {
 } from "@/lib/serverActions";
 import { fmtDate, puedeBorrarAdjuntoCliente, puedeEnviarDocumentosCliente } from "@/lib/helpers";
 import { TIPOS_ADJUNTO_CLIENTE, type ClienteAdjunto, type TipoAdjuntoCliente } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 function fmtTamano(b?: number) {
   if (!b) return "";
@@ -246,13 +247,13 @@ export default function AdjuntosCliente({ clienteId, email }: { clienteId: strin
       )}
 
       <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
-        <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoAdjuntoCliente)} disabled={subiendo}>
+        <Desplegable value={tipo} onChange={(e) => setTipo(e.target.value as TipoAdjuntoCliente)} disabled={subiendo}>
           {Object.entries(TIPOS_ADJUNTO_CLIENTE).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>
           ))}
-        </select>
+        </Desplegable>
         <Input
           placeholder={tipo === "otro" ? "¿A qué corresponde? (obligatorio)" : "¿A qué corresponde? (ej. devolución del plan de octubre)"}
           value={detalle}

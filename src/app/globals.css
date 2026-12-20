@@ -882,6 +882,43 @@ h4,
   font-weight: 600;
 }
 
+/* Botón de los desplegables con buscador (components/ui/desplegable.tsx). En
+   capa para que .field/.toolbar y las utilidades de Tailwind le ganen. */
+@layer components {
+  .desplegable {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--white);
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .desplegable:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+  }
+  .desplegable:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .desplegable-texto {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .quick-form {
   display: grid;
   gap: 12px;
@@ -889,7 +926,7 @@ h4,
   margin-top: 14px;
 }
 .quick-form input,
-.quick-form select {
+.quick-form .desplegable {
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--white);
@@ -1188,11 +1225,11 @@ h4,
   flex: 1;
   min-width: 180px;
 }
-/* Los select nativos del toolbar (Suscripciones, Bodegas, Guía de traspaso)
+/* Los desplegables del toolbar (Suscripciones, Bodegas, Guía de traspaso)
    no tenían caja propia: se veían del alto de la fila solo porque el flex los
    estiraba, y con align-items: center quedaban en su alto intrínseco. */
 .toolbar input,
-.toolbar select {
+.toolbar .desplegable {
   background: var(--bg-card);
   border: 1px solid var(--border);
   color: var(--white);
@@ -1401,7 +1438,7 @@ tr:hover td {
   display: block;
 }
 .field input,
-.field select,
+.field .desplegable,
 .field textarea {
   width: 100%;
   background: var(--bg);
@@ -1416,7 +1453,7 @@ tr:hover td {
   resize: vertical;
 }
 .field input:focus,
-.field select:focus,
+.field .desplegable:focus,
 .field textarea:focus {
   outline: none;
   border-color: var(--gold);
@@ -3832,9 +3869,13 @@ body:has(.aviso-cookies) #app {
   letter-spacing: -0.03em;
 }
 .app-saludo p {
+  /* Los colores de NivelBadge son fondos oscuros: acá se aclaran para el texto. */
+  min-height: 18px;
   margin: 4px 0 0;
-  color: var(--gray);
-  font-size: 14px;
+  color: color-mix(in srgb, var(--nivel, var(--gray)) 45%, #fff);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
 }
 .app-tabs-contenido :is(.card, .vehicle-card) {
   border-radius: 20px;
@@ -3991,7 +4032,7 @@ body:has(.aviso-cookies) #app {
   overflow-wrap: anywhere;
 }
 
-/* Rewards en Inicio (miCuenta/RewardsApp.tsx). */
+/* Tarjeta de sellos en Inicio (miCuenta/RewardsApp.tsx). */
 .app-rewards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -4000,83 +4041,6 @@ body:has(.aviso-cookies) #app {
 }
 .app-rewards h3 {
   margin: 0;
-}
-.app-nivel {
-  /* Los colores de NivelBadge son fondos oscuros: acá se aclaran para el trazo. */
-  --claro: color-mix(in srgb, var(--nivel) 55%, #fff);
-  padding: 20px 16px;
-  border: 1px solid color-mix(in srgb, var(--claro) 35%, var(--border));
-  border-radius: 20px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--nivel) 65%, #1b1916), #1b1916 75%);
-}
-.app-nivel-cabeza {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.app-nivel-medalla {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 2px solid var(--claro);
-  border-radius: 50%;
-  background: var(--nivel);
-  color: #fff;
-}
-.app-nivel-cabeza span:not(.app-nivel-medalla) {
-  display: block;
-  color: var(--silver);
-  font-size: 13px;
-}
-.app-nivel-cabeza strong {
-  display: block;
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-.app-nivel-ruta {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-  margin: 20px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.app-nivel-ruta li {
-  color: var(--gray);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.app-nivel-ruta li.actual {
-  color: var(--white);
-  font-weight: 800;
-}
-.app-nivel-ruta span {
-  display: block;
-  height: 7px;
-  margin-bottom: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.13);
-}
-.app-nivel-ruta i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--claro);
-}
-.app-nivel p {
-  margin: 14px 0 0;
-  font-size: 14px;
-  line-height: 1.45;
-}
-.app-nivel small {
-  display: block;
-  margin-top: 4px;
-  color: var(--gray);
-  font-size: 12px;
 }
 .app-sellos {
   padding: 18px 16px;
@@ -4100,7 +4064,7 @@ body:has(.aviso-cookies) #app {
 }
 .app-sellos-grilla {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   margin: 12px 0 14px;
 }
@@ -4124,6 +4088,29 @@ body:has(.aviso-cookies) #app {
   font-size: 14px;
   font-weight: 600;
 }
+
+/* Cámaras del local en Inicio (miCuenta/FilaEnVivo.tsx). */
+.app-fila {
+  margin-bottom: 26px;
+}
+.app-fila h3 {
+  margin: 0 0 12px;
+}
+.app-fila img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 10px;
+  border-radius: 20px;
+  background: var(--bg-panel);
+  object-fit: cover;
+}
+.app-fila p {
+  margin: 0;
+  color: var(--gray);
+  font-size: 12.5px;
+}
+
 /* Pestaña Tickets (miCuenta/GestionTicketsApp.tsx). */
 .app-pack,
 .app-pack-vacio {
@@ -4533,7 +4520,7 @@ body:has(.aviso-cookies) #app {
   background: transparent;
 }
 .cuenta-glass .field input,
-.cuenta-glass .field select,
+.cuenta-glass .field .desplegable,
 .cuenta-glass .field textarea {
   background: rgb(255 255 255 / 70%);
   border-radius: 12px;

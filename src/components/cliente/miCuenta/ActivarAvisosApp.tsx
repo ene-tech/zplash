@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { abrirAjustesApp, activarAvisosApp, escucharToquesPush, type EstadoAvisosApp } from "@/lib/appNativa";
-import { FilaEnVivo } from "./FilaEnVivo";
 
 // Versión de ActivarNotificaciones para la app nativa: push por Firebase y
 // descuento al pasar cerca del local (geocerca). Explica el porqué ANTES de
 // que el sistema pida los permisos: Apple y Google lo exigen para la
 // ubicación "siempre", y sin explicación la mayoría la niega.
-export function ActivarAvisosApp() {
+//
+// onPermisos avisa si ya están los dos permisos: la fila en vivo es solo para
+// quien aceptó los avisos y la ubicación (pedido del dueño, dic-2026) y la
+// muestra MiCuentaTab más abajo.
+export function ActivarAvisosApp({ onPermisos }: { onPermisos?: (completos: boolean) => void }) {
   const [estado, setEstado] = useState<EstadoAvisosApp | null>(null);
   const [cargando, setCargando] = useState(false);
   // Ya tocó "Activar avisos" en esta visita: si igual quedó sin permiso, el
@@ -24,10 +27,12 @@ export function ActivarAvisosApp() {
       .catch(() => setEstado({ push: false, geocerca: "inactiva" }));
   }, []);
 
-  if (!estado) return null;
-  // La fila en vivo es solo para quien ya aceptó los avisos y la ubicación
-  // (pedido del dueño, dic-2026): ocupa el lugar de esta tarjeta.
-  if (estado.push && estado.geocerca === "activa") return <FilaEnVivo />;
+  const completos = !!estado?.push && estado.geocerca === "activa";
+  useEffect(() => {
+    if (estado) onPermisos?.(completos);
+  }, [estado, completos, onPermisos]);
+
+  if (!estado || completos) return null;
   // "inactiva" con push activo = el local todavía no tiene zona configurada
   // (o es iOS, sin geocerca aún): no hay nada que pedirle al cliente.
   if (estado.push && estado.geocerca === "inactiva") return null;

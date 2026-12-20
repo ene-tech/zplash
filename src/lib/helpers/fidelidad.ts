@@ -1,12 +1,12 @@
 // Tarjeta de fidelidad de la app (dic-2026): un sello por cada pasada por el
-// túnel, 12 sellos por tarjeta, por cuenta (todas las patentes del correo).
+// túnel, 10 sellos por tarjeta, por cuenta (todas las patentes del correo).
 // Cada tarjeta completa emite un ticket de regalo (ver
 // @/lib/regaloFidelidad): vale por un lavado Full Túnel en el mesón o por un
 // producto cualquiera en la tienda, lo que se use primero.
 
 import { diaCaja } from "./fechas";
 
-export const SELLOS_POR_TARJETA = 12;
+export const SELLOS_POR_TARJETA = 10;
 
 /** Primer día (Chile) que suma sellos: todos parten de cero ese día. */
 export const FIDELIDAD_DESDE = "2026-12-19";
@@ -36,13 +36,13 @@ export const cuentaComoPasada = (i: Pasada) => !i.esGarantia && !i.citaId;
 const daSello = (i: Pasada) => cuentaComoPasada(i) && diaCaja(i.fecha) >= FIDELIDAD_DESDE;
 
 export interface TarjetaFidelidad {
-  /** Sellos marcados en la tarjeta actual, 0..12. */
+  /** Sellos marcados en la tarjeta actual, 0..10. */
   sellos: number;
   /** Tarjetas completadas, contando la actual si está llena. */
   completas: number;
 }
 
-/** La tarjeta llena se queda en 12 hasta el lavado siguiente, que abre otra. */
+/** La tarjeta llena se queda en 10 hasta el lavado siguiente, que abre otra. */
 export function tarjetaFidelidad(ingresos: readonly Pasada[]): TarjetaFidelidad {
   const total = ingresos.filter(daSello).length;
   const resto = total % SELLOS_POR_TARJETA;
@@ -52,7 +52,7 @@ export function tarjetaFidelidad(ingresos: readonly Pasada[]): TarjetaFidelidad 
   };
 }
 
-/** Ids de los lavados que llenaron cada tarjeta (el 12, el 24…), del más
+/** Ids de los lavados que llenaron cada tarjeta (el 10, el 20…), del más
  * antiguo al más nuevo: cada regalo queda amarrado al suyo. */
 export function cierresFidelidad(ingresos: readonly (Pasada & { id: string })[]): string[] {
   return ingresos

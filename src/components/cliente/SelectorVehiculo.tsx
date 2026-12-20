@@ -4,6 +4,7 @@ import { useId } from "react";
 import { fmtCLP } from "@/lib/helpers";
 import { MARCAS, modelosDe, NO_ESTA, tamanoDeModelo, type VehiculoElegido } from "@/lib/vehiculos";
 import { TAMANOS_VEHICULO, TAMANO_DESCRIPCION, type TamanoVehiculo } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 // 16 px: con menos, el iPhone hace zoom al abrir el select.
 const ESTILO_SELECT = { fontSize: 16 } as const;
@@ -29,7 +30,7 @@ export default function SelectorVehiculo({
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", columnGap: 12 }}>
         <div className="field">
           <label htmlFor={`${id}-marca`}>Marca</label>
-          <select
+          <Desplegable
             id={`${id}-marca`}
             style={ESTILO_SELECT}
             value={marca}
@@ -44,12 +45,12 @@ export default function SelectorVehiculo({
               </option>
             ))}
             <option value={NO_ESTA}>Otra marca</option>
-          </select>
+          </Desplegable>
         </div>
         {marca !== NO_ESTA && (
           <div className="field">
             <label htmlFor={`${id}-modelo`}>Modelo</label>
-            <select
+            <Desplegable
               id={`${id}-modelo`}
               style={ESTILO_SELECT}
               value={modelo}
@@ -65,13 +66,13 @@ export default function SelectorVehiculo({
                 </option>
               ))}
               <option value={NO_ESTA}>Mi modelo no está</option>
-            </select>
+            </Desplegable>
           </div>
         )}
         {modelo === NO_ESTA && (
           <div className="field">
             <label htmlFor={`${id}-tipo`}>Tipo de vehículo</label>
-            <select
+            <Desplegable
               id={`${id}-tipo`}
               style={ESTILO_SELECT}
               value={tamano ?? ""}
@@ -85,7 +86,7 @@ export default function SelectorVehiculo({
                   {TAMANO_DESCRIPCION[t]}
                 </option>
               ))}
-            </select>
+            </Desplegable>
           </div>
         )}
       </div>

@@ -9,10 +9,10 @@ describe("tarjetaFidelidad", () => {
     expect(tarjetaFidelidad(lavados(7))).toEqual({ sellos: 7, completas: 0 });
   });
 
-  it("queda llena en 12 y el 13 abre otra", () => {
-    expect(tarjetaFidelidad(lavados(12))).toEqual({ sellos: 12, completas: 1 });
-    expect(tarjetaFidelidad(lavados(13))).toEqual({ sellos: 1, completas: 1 });
-    expect(tarjetaFidelidad(lavados(24))).toEqual({ sellos: 12, completas: 2 });
+  it("queda llena en 10 y el 11 abre otra", () => {
+    expect(tarjetaFidelidad(lavados(10))).toEqual({ sellos: 10, completas: 1 });
+    expect(tarjetaFidelidad(lavados(11))).toEqual({ sellos: 1, completas: 1 });
+    expect(tarjetaFidelidad(lavados(20))).toEqual({ sellos: 10, completas: 2 });
   });
 
   it("la garantía no suma", () => {
@@ -33,13 +33,13 @@ describe("tarjetaFidelidad", () => {
 describe("cierresFidelidad", () => {
   const conId = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `i${i + 1}`, fecha: new Date(Date.UTC(2026, 11, 20, 15, i)).toISOString() }));
 
-  it("el lavado 12 y el 24, por fecha y no por el orden en que vengan", () => {
-    expect(cierresFidelidad(conId(11))).toEqual([]);
-    expect(cierresFidelidad(conId(25).reverse())).toEqual(["i12", "i24"]);
+  it("el lavado 10 y el 20, por fecha y no por el orden en que vengan", () => {
+    expect(cierresFidelidad(conId(9))).toEqual([]);
+    expect(cierresFidelidad(conId(21).reverse())).toEqual(["i10", "i20"]);
   });
 
   it("lo que no da sello no corre la cuenta", () => {
     const garantia = { id: "g", fecha: "2026-12-20T14:00:00Z", esGarantia: true };
-    expect(cierresFidelidad([garantia, ...conId(12)])).toEqual(["i12"]);
+    expect(cierresFidelidad([garantia, ...conId(10)])).toEqual(["i10"]);
   });
 });

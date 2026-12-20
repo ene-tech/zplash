@@ -2,6 +2,7 @@
 
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import type { useGuiaTraspaso } from "./useGuiaTraspaso";
+import Desplegable from "@/components/ui/desplegable";
 
 type Props = Pick<
   ReturnType<typeof useGuiaTraspaso>,
@@ -37,17 +38,17 @@ export function GuiaTraspasoForm(p: Props) {
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
         <div className="field" style={{ minWidth: 220, flex: 1 }}>
           <label>Origen</label>
-          <select value={p.origenId} onChange={(e) => p.cambiarOrigen(e.target.value)}>
+          <Desplegable value={p.origenId} onChange={(e) => p.cambiarOrigen(e.target.value)}>
             {p.destinosActivos.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.nombre}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ minWidth: 220, flex: 1 }}>
           <label>Destino</label>
-          <select value={p.destinoId} onChange={(e) => p.cambiarDestino(e.target.value)}>
+          <Desplegable value={p.destinoId} onChange={(e) => p.cambiarDestino(e.target.value)}>
             <option value="" disabled>
               Selecciona un destino
             </option>
@@ -56,7 +57,7 @@ export function GuiaTraspasoForm(p: Props) {
                 {d.nombre}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ minWidth: 220, flex: 1 }}>
           <label>Notas (opcional)</label>

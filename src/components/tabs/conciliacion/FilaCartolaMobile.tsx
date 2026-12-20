@@ -7,6 +7,7 @@ import MobileRowMenu, { type MobileRowAction } from "@/components/tabs/MobileRow
 import { MobileRecordCard, MobileRecordMeta, MobileRecordAvatar } from "@/components/MobileRecordCard";
 import { Landmark } from "lucide-react";
 import { ESTADO_LABEL, ESTADO_TONE, SIN_VINCULAR, useFilaCartolaState, type FilaCartolaProps } from "./useFilaCartolaState";
+import Desplegable from "@/components/ui/desplegable";
 
 export function FilaCartolaMobile({
   m,
@@ -90,14 +91,14 @@ export function FilaCartolaMobile({
 
       {mostrarGasto && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", padding: "8px 0" }}>
-          <select value={gastoCategoria} onChange={(e) => setGastoCategoria(e.target.value)} style={{ minWidth: 220 }}>
+          <Desplegable value={gastoCategoria} onChange={(e) => setGastoCategoria(e.target.value)} style={{ minWidth: 220 }}>
             <option value="">Selecciona tipo de gasto...</option>
             {categoriasGastoActivas.map((c) => (
               <option key={c.id} value={c.nombre}>
                 {c.nombre}
               </option>
             ))}
-          </select>
+          </Desplegable>
           <input placeholder="Proveedor (opcional)" value={gastoContraparte} onChange={(e) => setGastoContraparte(e.target.value)} />
           <button
             className="btn"
@@ -115,14 +116,14 @@ export function FilaCartolaMobile({
       )}
       {mostrarIngreso && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", padding: "8px 0" }}>
-          <select value={ingresoCategoria} onChange={(e) => setIngresoCategoria(e.target.value)} style={{ minWidth: 220 }}>
+          <Desplegable value={ingresoCategoria} onChange={(e) => setIngresoCategoria(e.target.value)} style={{ minWidth: 220 }}>
             <option value="">Selecciona categoría de ingreso...</option>
             {categoriasIngresoActivas.map((c) => (
               <option key={c.id} value={c.nombre}>
                 {c.nombre}
               </option>
             ))}
-          </select>
+          </Desplegable>
           <input
             placeholder="Cliente / Origen (opcional)"
             value={ingresoContraparte}

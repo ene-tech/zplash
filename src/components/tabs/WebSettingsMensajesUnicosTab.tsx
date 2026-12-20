@@ -12,6 +12,7 @@ import { ClientesSeleccionablesList } from "./mensajesUnicos/ClientesSeleccionab
 import { FiltrosEnvioMasivo, type FiltroEstado, type FiltroOrigen } from "./mensajesUnicos/FiltrosEnvioMasivo";
 import { filtrarClientesMensajeMasivo } from "./mensajesUnicos/filtrarClientesMensajeMasivo";
 import type { AccionReglaWhatsapp, ResultadoEnvioMasivoSms, ResultadoEnvioMasivoWhatsapp } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 // SMS es un canal paralelo para campañas (ver @/lib/sms/masivo): más barato por
 // mensaje que un template MARKETING de WhatsApp, pero sin respuesta del cliente.
@@ -301,10 +302,10 @@ export default function WebSettingsMensajesUnicosTab() {
 
         <div className="field" style={{ marginBottom: 10 }}>
           <label>Canal</label>
-          <select value={canal} onChange={(e) => setCanal(e.target.value as Canal)}>
+          <Desplegable value={canal} onChange={(e) => setCanal(e.target.value as Canal)}>
             <option value="whatsapp">WhatsApp (plantilla aprobada en Meta)</option>
             <option value="sms">SMS (texto libre)</option>
-          </select>
+          </Desplegable>
         </div>
 
         <FiltrosEnvioMasivo
@@ -349,7 +350,7 @@ export default function WebSettingsMensajesUnicosTab() {
         {canal === "whatsapp" && (
           <div className="field" style={{ marginBottom: 10 }}>
             <label>Plantilla de WhatsApp a enviar</label>
-            <select value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
+            <Desplegable value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
               <option value="">Elige una plantilla...</option>
               {data.plantillasWhatsapp
                 .filter((p) => p.activo)
@@ -358,7 +359,7 @@ export default function WebSettingsMensajesUnicosTab() {
                     {p.nombre}
                   </option>
                 ))}
-            </select>
+            </Desplegable>
           </div>
         )}
 

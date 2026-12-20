@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fmtCLP, formatRut, isValidEmail, isValidPatente, isValidRut, parsearPatentes } from "@/lib/helpers";
 import { redirigirAWebpay } from "@/lib/webpayClient";
 import { useSesionCliente } from "@/hooks/useSesionCliente";
+import Desplegable from "@/components/ui/desplegable";
 
 type TipoDocumento = "Boleta" | "Factura";
 type ModoPatente = "abierto" | "lista";
@@ -142,10 +143,10 @@ export function FormularioCompraTickets({
       </div>
       <div className="field">
         <label>Tipo de documento</label>
-        <select value={tipoDocumento} onChange={(e) => setTipoDocumento(e.target.value as TipoDocumento)}>
+        <Desplegable value={tipoDocumento} onChange={(e) => setTipoDocumento(e.target.value as TipoDocumento)}>
           <option value="Boleta">Boleta</option>
           <option value="Factura">Factura</option>
-        </select>
+        </Desplegable>
       </div>
 
       {tipoDocumento === "Factura" && (

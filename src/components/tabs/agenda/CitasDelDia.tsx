@@ -5,6 +5,7 @@ import { useAppData } from "@/context/AppContext";
 import { avisoPagoWeb, ESTADOS_CITA, esEstadoFinal, esRetrocesoInvalido, notasDeHoraPagada, ventasPorCita } from "@/lib/agenda";
 import { fmtTelefono, sumarDias, todayYMD } from "@/lib/helpers";
 import type { Cita, Venta } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 /** Etiqueta de una hora pagada en la web. Va con las notas porque ahí está el
  * auto y el tamaño que declaró el cliente, que es lo que definió el precio. */
@@ -91,7 +92,7 @@ export function CitasDelDia() {
                     </span>
                   </td>
                   <td>
-                    <select
+                    <Desplegable
                       value={c.estado}
                       onChange={(e) => cambiarEstado(c, e.target.value as Cita["estado"])}
                       disabled={esEstadoFinal(c.estado)}
@@ -101,7 +102,7 @@ export function CitasDelDia() {
                           {e.label}
                         </option>
                       ))}
-                    </select>
+                    </Desplegable>
                   </td>
                 </tr>
               ))

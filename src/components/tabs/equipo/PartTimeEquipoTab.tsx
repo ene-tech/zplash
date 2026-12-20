@@ -17,6 +17,7 @@ import { Avisos } from "./HorariosEquipoTab";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2 } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 /** Los días de una fila, como checkboxes en el orden de la semana. Lo usan las
  * tres tablas de esta pantalla (disponibilidad, planilla y huecos). */
@@ -240,7 +241,7 @@ export default function PartTimeEquipoTab() {
       </div>
       {planilla.map((t) => (
         <div key={t.id} style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
-          <select
+          <Desplegable
             aria-label="Part time"
             value={t.partTimeId}
             onChange={(e) => editarTramo(t.id, { partTimeId: e.target.value })}
@@ -252,7 +253,7 @@ export default function PartTimeEquipoTab() {
                 {pt.nombre || "(sin nombre)"}
               </option>
             ))}
-          </select>
+          </Desplegable>
           <Dias dias={t.dias} onToggle={(dia) => editarTramo(t.id, { dias: alternar(t.dias, dia) })} />
           <input
             type="time"

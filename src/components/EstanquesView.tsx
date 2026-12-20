@@ -15,6 +15,7 @@ import {
 } from "@/lib/serverActions";
 import type { EstanqueConLectura, Valvula } from "@/types";
 import { Droplets, Settings } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 // Cada cuánto se repregunta el estado. El controlador reporta cada ~60s, así
 // que refrescar mucho más seguido que esto solo agrega queries sin datos
@@ -468,7 +469,7 @@ function Configuracion({
                   />
                 </td>
                 <td>
-                  <select
+                  <Desplegable
                     defaultValue={v.estanqueId || ""}
                     onChange={(ev) => guardar(actualizarValvula(v.id, { estanqueId: ev.target.value }))}
                   >
@@ -478,7 +479,7 @@ function Configuracion({
                         {e.nombre}
                       </option>
                     ))}
-                  </select>
+                  </Desplegable>
                 </td>
                 <td>
                   <input

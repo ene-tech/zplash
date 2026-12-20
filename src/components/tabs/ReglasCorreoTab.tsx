@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { PASES_INCLUIDOS_X5, PLANES, TIPOS_VENTA_PLAN, uid } from "@/lib/helpers";
 import { enviarInvitacionesMigracionWoo } from "@/lib/serverActions";
 import type { ReglaCorreo, ResultadoEnvioMasivoCorreo, TipoEventoReglaCorreo } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 // Opciones del selector "al vender X". Salen de TIPOS_VENTA_PLAN para que un
 // canal nuevo no quede sin poder disparar reglas: esta lista era una copia a
@@ -226,7 +227,7 @@ export default function ReglasCorreoTab() {
 
         <div className="field" style={{ marginBottom: 10 }}>
           <label>Evento que dispara la regla</label>
-          <select value={tipoEvento} onChange={(e) => setTipoEvento(e.target.value as TipoEventoReglaCorreo)}>
+          <Desplegable value={tipoEvento} onChange={(e) => setTipoEvento(e.target.value as TipoEventoReglaCorreo)}>
             <option value="venta_creada">Se registra una venta</option>
             <option value="venta_creada_presencial">Se registra una venta presencial (no web/automática)</option>
             <option value="cobro_fallido">No se pudo cobrar la mensualidad (Oneclick)</option>
@@ -236,7 +237,7 @@ export default function ReglasCorreoTab() {
             <option value="tope_ilimitado_superado">Un cliente del ilimitado viejo se pasó del tope del X5</option>
             <option value="suscripcion_cancelada">Se cancela la suscripción de un cliente (ficha o Mi Cuenta)</option>
             <option value="pendiente_validacion_x5">No se pudo cobrar porque el cliente no ha aceptado el Plan X5</option>
-          </select>
+          </Desplegable>
         </div>
 
         {(tipoEvento === "venta_creada" || tipoEvento === "venta_creada_presencial") && (
@@ -330,7 +331,7 @@ export default function ReglasCorreoTab() {
 
         <div className="field" style={{ marginBottom: 10 }}>
           <label>Plantilla de correo a enviar</label>
-          <select value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
+          <Desplegable value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
             <option value="">Elige una plantilla...</option>
             {data.plantillasCorreo
               .filter((p) => p.activo)
@@ -339,7 +340,7 @@ export default function ReglasCorreoTab() {
                   {p.nombre}
                 </option>
               ))}
-          </select>
+          </Desplegable>
         </div>
 
         <div className="err" style={{ color: err?.ok ? "var(--green)" : undefined }}>

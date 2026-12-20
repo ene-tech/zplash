@@ -6,6 +6,7 @@ import { fmtFecha, perfilesDelEquipo } from "@/lib/helpers";
 import type { ContratoFuncionario } from "@/types";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import Desplegable from "@/components/ui/desplegable";
 
 const TIPOS_CONTRATO = ["Indefinido", "Plazo fijo", "Part-time", "Por obra o faena", "Honorarios"];
 
@@ -124,14 +125,14 @@ export default function ContratosEquipoTab() {
       <h3 style={{ marginTop: 28 }}>Registrar o actualizar contrato</h3>
       <div className="field" style={{ maxWidth: 260 }}>
         <label>Funcionario</label>
-        <select value={perfilId} onChange={(e) => setPerfilId(e.target.value)}>
+        <Desplegable value={perfilId} onChange={(e) => setPerfilId(e.target.value)}>
           <option value="">Selecciona…</option>
           {funcionarios.map((f) => (
             <option key={f.id} value={f.id}>
               {f.nombre}
             </option>
           ))}
-        </select>
+        </Desplegable>
       </div>
       {/* key={perfilId}: al cambiar de funcionario el formulario se
           remonta y cada campo vuelve a tomar el valor de SU contrato. */}
@@ -143,13 +144,13 @@ export default function ContratosEquipoTab() {
           </div>
           <div className="field" style={{ minWidth: 170 }}>
             <label>Tipo de contrato</label>
-            <select name="tipoContrato" defaultValue={contratoEnEdicion?.tipoContrato || TIPOS_CONTRATO[0]}>
+            <Desplegable name="tipoContrato" defaultValue={contratoEnEdicion?.tipoContrato || TIPOS_CONTRATO[0]}>
               {TIPOS_CONTRATO.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
-            </select>
+            </Desplegable>
           </div>
           <div className="field" style={{ minWidth: 140 }}>
             <label>Jornada (h semanales)</label>

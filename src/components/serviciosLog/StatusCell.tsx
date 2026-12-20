@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ESTADOS_CITA, esEstadoFinal, esRetrocesoInvalido } from "@/lib/agenda";
 import type { Cita } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 // Selector + botón "Cambiar" en vez de aplicar al vuelo con onChange: así el
 // cambio de status (incluido el cobro de saldo al pasar a "Retirado") solo
@@ -23,7 +24,7 @@ export function StatusCell({
 
   return (
     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-      <select
+      <Desplegable
         value={seleccion}
         onChange={(e) => setSeleccion(e.target.value as Cita["estado"])}
         disabled={bloqueado}
@@ -34,7 +35,7 @@ export function StatusCell({
             {e.label}
           </option>
         ))}
-      </select>
+      </Desplegable>
       {!bloqueado && (
         <button
           type="button"

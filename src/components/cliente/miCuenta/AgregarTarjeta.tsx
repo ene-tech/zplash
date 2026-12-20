@@ -4,6 +4,7 @@ import { useState } from "react";
 import { isValidEmail } from "@/lib/helpers";
 import { redirigirAInscripcionOneclick } from "@/lib/webpayClient";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
+import Desplegable from "@/components/ui/desplegable";
 
 // Inscribe una tarjeta Oneclick sin pasar por una compra: a diferencia de la
 // "renovación automática" de /pagar (donde inscribir = pagar un ciclo ya
@@ -61,13 +62,13 @@ export function AgregarTarjeta({ vehiculos, emailDefault }: { vehiculos: Vehicul
       {vehiculos.length > 1 && (
         <div className="field" style={{ marginBottom: 8 }}>
           <label>Vehículo</label>
-          <select value={patente} onChange={(e) => setPatente(e.target.value)}>
+          <Desplegable value={patente} onChange={(e) => setPatente(e.target.value)}>
             {vehiculos.map((v) => (
               <option key={v.patente} value={v.patente}>
                 {v.patente}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
       )}
       <div className="field" style={{ marginBottom: 8 }}>

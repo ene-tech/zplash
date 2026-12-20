@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import MobileRowMenu from "@/components/tabs/MobileRowMenu";
 import { MobileRecordCard, MobileRecordMeta, MobileRecordAvatar } from "@/components/MobileRecordCard";
 import { Trash2, Wrench } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 export default function RegistrosMantencionTab() {
   const { data, ui, patchUi, commit } = useApp();
@@ -117,7 +118,7 @@ export default function RegistrosMantencionTab() {
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
             <div className="field" style={{ minWidth: 220, flex: 1 }}>
               <label>Máquina</label>
-              <select
+              <Desplegable
                 value={maquinariaId}
                 onChange={(e) => {
                   setMaquinariaId(e.target.value);
@@ -133,11 +134,11 @@ export default function RegistrosMantencionTab() {
                     ))}
                   </optgroup>
                 ))}
-              </select>
+              </Desplegable>
             </div>
             <div className="field" style={{ minWidth: 220, flex: 1 }}>
               <label>Mantención del plan (opcional)</label>
-              <select
+              <Desplegable
                 value={planId}
                 onChange={(e) => {
                   setPlanId(e.target.value);
@@ -151,7 +152,7 @@ export default function RegistrosMantencionTab() {
                     {p.descripcion}
                   </option>
                 ))}
-              </select>
+              </Desplegable>
             </div>
             <div className="field" style={{ minWidth: 220, flex: 1 }}>
               <label>Responsable</label>

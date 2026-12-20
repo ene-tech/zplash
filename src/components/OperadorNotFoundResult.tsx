@@ -7,6 +7,7 @@ import { useOperadorNotFoundResult } from "@/components/operador/useOperadorNotF
 import { QrPlanConTarjeta } from "@/components/operador/OperadorFoundOfertas";
 import AvisoPlanAMedias from "@/components/operador/AvisoPlanAMedias";
 import { usePlanAMedias } from "@/components/operador/usePlanAMedias";
+import Desplegable from "@/components/ui/desplegable";
 
 export default function OperadorNotFoundResult({
   plate,
@@ -39,7 +40,6 @@ export default function OperadorNotFoundResult({
     qGiroRef,
     qCuponRef,
   });
-
   // Empezó a contratar el plan en la web y nunca llegó a tener ficha.
   const planAMedias = usePlanAMedias(plate, true);
   const precioAMedias = planAMedias?.plan === PLAN_X3 ? r.precioPlanX3Web : r.precioPlanWeb;
@@ -203,10 +203,10 @@ export default function OperadorNotFoundResult({
             </div>
             <div>
               <label>Tipo de documento</label>
-              <select value={r.tipoDoc} onChange={(e) => r.setTipoDoc(e.target.value as "Boleta" | "Factura")}>
+              <Desplegable value={r.tipoDoc} onChange={(e) => r.setTipoDoc(e.target.value as "Boleta" | "Factura")}>
                 <option value="Boleta">Boleta</option>
                 <option value="Factura">Factura</option>
-              </select>
+              </Desplegable>
             </div>
             {r.tipoDoc === "Factura" && (
               <div>
