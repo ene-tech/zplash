@@ -50,33 +50,33 @@ export function puedeIngresarTunelDetailing(estado: Cita["estado"]): boolean {
 
 /**
  * Ventas de cada hora agendada, por id de cita. Salen de las ventas y no de las
- * notas de la cita: el panel la reescribe entera al cambiarle el estado, a
- * veces con una copia de antes del pago. Lo devuelto por completo no cuenta;
- * con una devolución parcial la hora sigue pagada.
+ * notas de la cita, que no cambian al devolver el pago. Lo devuelto por completo
+ * no cuenta; con una devolución parcial la hora sigue pagada.
  */
-export function ventasPorCita(ventas: Venta[], cuenta: (v: Venta) => boolean = () => true): Map<string, Venta[]> {
+export function ventasPorCita(ventas: Venta[]): Map<string, Venta[]> {
+  // Índice aparte: el panel trae todas las ventas, y buscar cada devolución
+  // recorriendo la lista se siente en los celulares del mesón.
+  const devuelto = new Map(ventas.filter((v) => v.id.startsWith(PREFIJO_VENTA_REEMBOLSO)).map((v) => [v.id, -v.precio]));
   const porCita = new Map<string, Venta[]>();
   for (const v of ventas) {
-    if (!v.citaId || !cuenta(v)) continue;
-    const devolucion = ventas.find((r) => r.id === PREFIJO_VENTA_REEMBOLSO + v.id);
-    if (devolucion && -devolucion.precio >= v.precio) continue;
+    if (!v.citaId) continue;
+    const monto = devuelto.get(PREFIJO_VENTA_REEMBOLSO + v.id);
+    if (monto !== undefined && monto >= v.precio) continue;
     porCita.set(v.citaId, [...(porCita.get(v.citaId) ?? []), v]);
   }
   return porCita;
 }
 
-/** Solo lo pagado en la web (ver ligarPagoACita en @/lib/pagos/pagoCitaAgendada). */
-export function pagosWebPorCita(ventas: Venta[]): Map<string, Venta[]> {
-  return ventasPorCita(ventas, (v) => esTarjetaWeb(v.creadoPor));
-}
-
 /** Lo que el mesón tiene que saber de una hora pagada en la web, o null si no
- * se pagó ahí. En rojo, lo que hay que devolver. */
-export function avisoPagoWeb(estado: Cita["estado"], pagos: Venta[] = []): { cls: "ok" | "bad"; texto: string } | null {
-  if (!pagos.length) return null;
-  if (pagos.length > 1) return { cls: "bad", texto: `Pagada ${pagos.length} veces en la web: devolver` };
+ * se pagó ahí. `ventas` son todas las de esa hora (ver ventasPorCita), también
+ * la del mesón. En rojo, lo que hay que devolver. */
+export function avisoPagoWeb(estado: Cita["estado"], ventas: Venta[] = []): { cls: "ok" | "bad"; texto: string } | null {
+  const web = ventas.filter((v) => esTarjetaWeb(v.creadoPor));
+  if (!web.length) return null;
+  if (web.length > 1) return { cls: "bad", texto: `Pagada ${web.length} veces en la web: devolver` };
+  if (ventas.length > 1) return { cls: "bad", texto: "Pagada en la web y cobrada en el local: devolver" };
   if (estado === "cancelada") return { cls: "bad", texto: "Pagada en la web: devolver o dar otra hora" };
-  return { cls: "ok", texto: `Pagada en la web: ${fmtCLP(pagos[0].precio)}` };
+  return { cls: "ok", texto: `Pagada en la web: ${fmtCLP(web[0].precio)}` };
 }
 
 /** Nota con que nace una hora agendada en la web. El auto y el tamaño solo

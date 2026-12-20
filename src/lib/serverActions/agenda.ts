@@ -53,6 +53,17 @@ export async function upsertCitas(rows: Cita[]): Promise<boolean> {
   return dataAccess.upsertCitas(filas);
 }
 
+/** Cambia solo el estado, con los mismos resguardos que upsertCitas. */
+export async function cambiarEstadoCitas(cambios: Pick<Cita, "id" | "estado">[]): Promise<boolean> {
+  if (!(await tieneSesionValida())) return false;
+  const estadosActuales = await dataAccess.getEstadosCitas(cambios.map((c) => c.id));
+  const validos = cambios.filter(({ id, estado }) => {
+    const actual = estadosActuales.get(id);
+    return actual && !esEstadoFinal(actual) && !esRetrocesoInvalido(actual, estado);
+  });
+  return dataAccess.cambiarEstadoCitas(validos);
+}
+
 /** Horas que esta patente agendó en la web, pagadas y por cobrar. Sin sesión
  * falla en vez de responder vacío: "no se pudo revisar" no es "no agendó". */
 export async function horasWebDePatente(patente: string): ReturnType<typeof pagoCita.horasWebDePatente> {

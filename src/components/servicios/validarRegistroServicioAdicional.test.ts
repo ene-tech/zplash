@@ -19,7 +19,7 @@ const cita = (c: Partial<Cita> = {}): Cita => ({
 const validar = (d: Partial<DatosValidacionServicioAdicional>) =>
   validarRegistroServicioAdicional({
     lineasCount: 1,
-    hayDetailingSeleccionado: false,
+    hayServicioDeCatalogo: true,
     tamanoElegido: true,
     nombre: "ANA",
     telefonoValor: "+56911112222",
@@ -51,6 +51,11 @@ describe("validarRegistroServicioAdicional con una hora de la web", () => {
   it("la hora web no choca consigo misma al cobrarla", () => {
     expect(validar({ citaWeb: cita() }).ok).toBe(true);
     expect(validar({})).toEqual(OCUPADA);
+  });
+
+  it("si la reserva no traía el tamaño, hay que elegirlo: de él sale el precio", () => {
+    expect(validar({ citaWeb: cita(), tamanoElegido: false }).ok).toBe(false);
+    expect(validar({ tamanoElegido: false, hayServicioDeCatalogo: false, citasDelDiaCita: [] }).ok).toBe(true);
   });
 
   it("se puede cobrar aunque ese día se haya bloqueado después", () => {

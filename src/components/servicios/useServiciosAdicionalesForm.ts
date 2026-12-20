@@ -30,6 +30,7 @@ import { useHorasWeb } from "./useHorasWeb";
 import { useServicioSeleccion } from "./useServicioSeleccion";
 
 const ERROR_GUARDADO = "No se pudo guardar el servicio (sin conexión con el almacenamiento). Verifica tu conexión e inténtalo de nuevo.";
+const CAMBIO_EN_LA_WEB = "Cambió lo que esta patente agendó o pagó en la web. Revisa el aviso de arriba y vuelve a registrar.";
 export const CATEGORIA_ADICIONALES = "Servicios Adicionales";
 export const AJUSTES = [5000, 10000] as const;
 // Duración a usar en la agenda cuando lo vendido no incluye ningún servicio
@@ -57,7 +58,9 @@ type FormRefs = {
 // catálogo vive en useServicioSeleccion y lo que el cliente agendó en la web en
 // useHorasWeb (dominios propios).
 export function useServiciosAdicionalesForm(refs: FormRefs) {
-  const { data, ui, commit, guardando } = useApp();
+  const { data, ui, commit, guardando: guardandoDatos } = useApp();
+  const [revisando, setRevisando] = useState(false);
+  const guardando = guardandoDatos || revisando;
   const {
     patenteRef,
     nombreRef,
@@ -73,7 +76,7 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
   } = refs;
   const [err, setErr] = useState("");
   const seleccion = useServicioSeleccion(detallePersonalizadoRef, setErr);
-  const { lineas, totalListado, serviciosSeleccionados, hayDetailingSeleccionado, tamano } = seleccion;
+  const { lineas, totalListado, serviciosSeleccionados, tamano } = seleccion;
   const web = useHorasWeb();
 
   const [montoAbonoTexto, setMontoAbonoTexto] = useState("");
@@ -113,19 +116,24 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
   const duracionServicios = lineas.length > 0 ? duracionCatalogoTotal || DURACION_DEFAULT_MINUTOS : 0;
 
   // Hora web que se está cobrando: la que eligió el operador o, si llenó el
-  // formulario a mano, la que esta patente ya tiene tomada a esa hora. Se cobra
-  // sobre esa misma cita: una nueva chocaría con ella o quedaría repetida.
-  const horasPorCobrar = web.horas && web.horas !== "error" ? web.horas.porCobrar : [];
+  // formulario a mano, la que esta patente ya tiene tomada a esa hora por el
+  // mismo servicio. Se cobra sobre esa misma cita: una nueva chocaría con ella.
   const inicioElegido = Date.parse(`${fechaCita}T${horaCita}:00`);
   const citaWeb =
     web.elegida ??
-    horasPorCobrar.find((c) => {
+    web.horas.porCobrar.find((c) => {
       const inicio = Date.parse(c.fechaHora);
-      return seSuperponen(inicioElegido, inicioElegido + duracionServicios * 60_000, inicio, inicio + c.duracionMinutos * 60_000);
+      return (
+        c.servicioIds.some((id) => serviciosSeleccionados.includes(id)) &&
+        seSuperponen(inicioElegido, inicioElegido + duracionServicios * 60_000, inicio, inicio + c.duracionMinutos * 60_000)
+      );
     });
   const duracionCita = Math.max(duracionServicios, citaWeb?.duracionMinutos ?? 0);
   const horarioConfigurado = data.horariosAgenda.length > 0;
-  const citasDelDiaCita = data.citas.filter((c) => c.fechaHora.slice(0, 10) === fechaCita);
+  // Las de esta patente en la web se suman aparte: el panel puede no conocerlas.
+  const citasDelDiaCita = [...data.citas, ...web.horas.pagadas.map((p) => p.cita), ...web.horas.porCobrar].filter(
+    (c) => c.fechaHora.slice(0, 10) === fechaCita
+  );
 
   // Entrega sugerida = Inicio + duración de lo seleccionado. Se recalcula sola
   // hasta que el operador edite el campo de Entrega directamente.
@@ -154,14 +162,19 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
     telefonoRef.current.value = fmtTelefono(raw);
   };
 
-  const resetFormulario = () => {
+  const soltarHoraWeb = () => {
+    web.setElegidaId(null);
     seleccion.resetSeleccion();
+    setFechaCita(todayYMD());
+    setHoraCita("");
+  };
+
+  const resetFormulario = () => {
+    soltarHoraWeb();
     web.limpiar();
     setEstadoPago(null);
     setMontoAbonoTexto("");
     setMetodoPago(null);
-    setFechaCita(todayYMD());
-    setHoraCita("");
     setFechaEntregaManual("");
     setHoraEntregaManual("");
     setEntregaEditadaManualmente(false);
@@ -192,9 +205,9 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
   // Carga lo que el cliente agendó en la web. Nombre, teléfono y vehículo solo
   // si faltan: manda lo de la ficha y lo que ya escribió el operador.
   const cobrarHoraWeb = (cita: Cita) => {
-    web.setElegida(cita);
+    web.setElegidaId(cita.id);
     const { auto, tamano: tamanoAgendado } = autoYTamanoDeNota(cita.notas);
-    if (tamanoAgendado) seleccion.cargarReserva(cita.servicioIds, tamanoAgendado);
+    seleccion.cargarReserva(cita.servicioIds, tamanoAgendado);
     const inicio = new Date(cita.fechaHora);
     setFechaCita(ymd(inicio));
     setHoraCita(inicio.toTimeString().slice(0, 5));
@@ -225,7 +238,7 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
 
     const resultado = validarRegistroServicioAdicional({
       lineasCount: lineas.length,
-      hayDetailingSeleccionado,
+      hayServicioDeCatalogo: serviciosSeleccionados.length > 0,
       tamanoElegido: tamano !== null,
       nombre,
       telefonoValor,
@@ -258,36 +271,48 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
     setErr("");
     const notas = notasRef.current?.value.trim() || "";
 
-    const patch = registrarServicioAdicional(data, {
-      existente: clienteExistente,
-      patente: patenteBuscada,
-      nombre,
-      telefono: formatTelefono(telefonoValor),
-      email: emailValor,
-      vehiculo: vehiculoValor,
-      tipoDoc,
-      razonSocial: razonSocialValor,
-      rut: resultado.rut,
-      direccion: direccionValor,
-      giro: giroValor,
-      notas,
-      horaEntrega: horaEntregaCampo || "",
-      fechaEntrega: horaEntregaCampo ? fechaEntregaCampo || fechaCita : "",
-      lineas,
-      serviciosSeleccionados,
-      totalListado,
-      // ya validados no-null por validarRegistroServicioAdicional arriba
-      metodoPago: metodoPago!,
-      estadoPago: estadoPago!,
-      montoCobradoTotal,
-      horaCita,
-      fechaCita,
-      duracionCita,
-      citaWeb,
-      creadoPor: ui.perfilActual?.nombre || "",
-    });
+    // Desde que se buscó la patente el cliente pudo pagar en la web, cancelar o
+    // agendar. Si lo que hay ya no es lo que el operador tiene a la vista, se le
+    // muestra antes de cobrar.
+    setRevisando(true);
+    const alDia = await web.consultar(patenteBuscada);
+    setRevisando(false);
+    if (!alDia) return;
+    if (alDia === "error" || JSON.stringify(alDia) !== JSON.stringify(web.horas)) {
+      setErr(alDia === "error" ? ERROR_GUARDADO : CAMBIO_EN_LA_WEB);
+      return;
+    }
 
-    const ok = await commit(patch);
+    const ok = await commit((actual) =>
+      registrarServicioAdicional(actual, {
+        existente: findClient(actual.clientes, patenteBuscada) ?? null,
+        patente: patenteBuscada,
+        nombre,
+        telefono: formatTelefono(telefonoValor),
+        email: emailValor,
+        vehiculo: vehiculoValor,
+        tipoDoc,
+        razonSocial: razonSocialValor,
+        rut: resultado.rut,
+        direccion: direccionValor,
+        giro: giroValor,
+        notas,
+        horaEntrega: horaEntregaCampo || "",
+        fechaEntrega: horaEntregaCampo ? fechaEntregaCampo || fechaCita : "",
+        lineas,
+        serviciosSeleccionados,
+        totalListado,
+        // ya validados no-null por validarRegistroServicioAdicional arriba
+        metodoPago: metodoPago!,
+        estadoPago: estadoPago!,
+        montoCobradoTotal,
+        horaCita,
+        fechaCita,
+        duracionCita,
+        citaWeb,
+        creadoPor: ui.perfilActual?.nombre || "",
+      })
+    );
     if (!ok) {
       setErr(ERROR_GUARDADO);
       return;
@@ -328,8 +353,10 @@ export function useServiciosAdicionalesForm(refs: FormRefs) {
     duracionCita,
     horarioConfigurado,
     horasWeb: web.horas,
+    errorHorasWeb: web.error,
     citaWeb,
     cobrarHoraWeb,
+    soltarHoraWeb,
     buscarPatente,
     cambiarPatente,
     registrar,

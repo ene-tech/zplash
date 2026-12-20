@@ -7,7 +7,7 @@ export type MetodoPagoServicioAdicional = "efectivo" | "tarjeta" | "transferenci
 
 export interface DatosValidacionServicioAdicional {
   lineasCount: number;
-  hayDetailingSeleccionado: boolean;
+  hayServicioDeCatalogo: boolean;
   tamanoElegido: boolean;
   nombre: string;
   telefonoValor: string;
@@ -51,9 +51,8 @@ function esLaHoraReservada(d: DatosValidacionServicioAdicional): boolean {
 // pasa (único dato derivado que el caller necesita de vuelta).
 export function validarRegistroServicioAdicional(d: DatosValidacionServicioAdicional): ResultadoValidacionServicioAdicional {
   if (d.lineasCount === 0) return { ok: false, error: "Selecciona al menos un servicio" };
-  if (d.hayDetailingSeleccionado && !d.tamanoElegido) {
-    return { ok: false, error: "Selecciona el tamaño del vehículo para el Lavado Completo Detailing" };
-  }
+  // El tamaño fija el precio de todo el catálogo.
+  if (d.hayServicioDeCatalogo && !d.tamanoElegido) return { ok: false, error: "Selecciona el tamaño del vehículo" };
   if (!d.nombre) return { ok: false, error: "El nombre es obligatorio" };
   if (!d.telefonoValor) return { ok: false, error: "El teléfono es obligatorio" };
   if (!isValidTelefono(d.telefonoValor)) return { ok: false, error: TELEFONO_FORMATO_MSG };

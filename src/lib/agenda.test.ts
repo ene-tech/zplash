@@ -7,7 +7,6 @@ import {
   lunesDe,
   notaReservaWeb,
   notasDeHoraPagada,
-  pagosWebPorCita,
   puedeIngresarTunelDetailing,
   seSuperponen,
   validarDisponibilidad,
@@ -129,30 +128,32 @@ describe("esRetrocesoInvalido", () => {
   });
 });
 
-describe("pagosWebPorCita y avisoPagoWeb", () => {
+describe("ventasPorCita y avisoPagoWeb", () => {
   const venta = (v: Partial<Venta>) => ({ id: "wp-1", precio: 53982, creadoPor: "Automático (Webpay)", citaId: "c1", ...v }) as Venta;
-  const pagos = (...ventas: Venta[]) => pagosWebPorCita(ventas).get("c1");
+  const deLaHora = (...ventas: Venta[]) => ventasPorCita(ventas).get("c1");
+  const DEL_MESON = venta({ id: "v1", creadoPor: "Pedro" });
 
-  it("cuenta el pago web de la hora, no lo cobrado en el mesón", () => {
-    expect(avisoPagoWeb("agendado", pagos(venta({})))).toEqual({ cls: "ok", texto: "Pagada en la web: $53.982" });
-    expect(avisoPagoWeb("agendado", pagos(venta({ creadoPor: "Pedro" })))).toBeNull();
-    expect(avisoPagoWeb("agendado", pagos(venta({ citaId: undefined })))).toBeNull();
+  it("avisa el pago web de la hora, no lo cobrado en el mesón", () => {
+    expect(avisoPagoWeb("agendado", deLaHora(venta({})))).toEqual({ cls: "ok", texto: "Pagada en la web: $53.982" });
+    expect(avisoPagoWeb("agendado", deLaHora(DEL_MESON))).toBeNull();
+    expect(avisoPagoWeb("agendado", deLaHora(venta({ citaId: undefined })))).toBeNull();
   });
 
   it("para saber si falta cobrarla cuenta también lo del mesón", () => {
-    expect(ventasPorCita([venta({ creadoPor: "Pedro" })]).has("c1")).toBe(true);
-    expect(ventasPorCita([]).has("c1")).toBe(false);
+    expect(deLaHora(DEL_MESON)).toHaveLength(1);
+    expect(deLaHora()).toBeUndefined();
   });
 
   it("sigue pagada con una devolución parcial y deja de estarlo con la total", () => {
     const devolucion = (precio: number) => venta({ id: "reembolso-wp-1", precio, creadoPor: "Automático (Reembolso)", citaId: undefined });
-    expect(pagos(venta({}), devolucion(-10000))).toHaveLength(1);
-    expect(pagos(venta({}), devolucion(-53982))).toBeUndefined();
+    expect(deLaHora(venta({}), devolucion(-10000))).toHaveLength(1);
+    expect(deLaHora(venta({}), devolucion(-53982))).toBeUndefined();
   });
 
-  it("marca en rojo lo que hay que devolver: pagada dos veces o con la hora cancelada", () => {
-    expect(avisoPagoWeb("agendado", pagos(venta({}), venta({ id: "wp-2" })))).toMatchObject({ cls: "bad" });
-    expect(avisoPagoWeb("cancelada", pagos(venta({})))).toMatchObject({ cls: "bad" });
+  it("marca en rojo lo que hay que devolver: pagada dos veces, en la web y en el local, o con la hora cancelada", () => {
+    expect(avisoPagoWeb("agendado", deLaHora(venta({}), venta({ id: "wp-2" })))).toMatchObject({ cls: "bad" });
+    expect(avisoPagoWeb("agendado", deLaHora(DEL_MESON, venta({})))).toMatchObject({ cls: "bad" });
+    expect(avisoPagoWeb("cancelada", deLaHora(venta({})))).toMatchObject({ cls: "bad" });
   });
 });
 

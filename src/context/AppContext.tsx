@@ -174,7 +174,10 @@ interface AppUiContextValue {
 // perfil de la sesión (ver las deps de commit), así que quien solo los
 // necesita no se suscribe ni a `data` ni a `ui`.
 interface AppAccionesContextValue {
-  commit: (patch: Partial<AppData>) => Promise<boolean>;
+  /** Acepta una función por lo mismo que aplicarLocal: quien esperó una
+   * respuesta antes de guardar tiene un `data` viejo, y commit() borra de la
+   * base las filas que le falten a un arreglo del patch. */
+  commit: (patch: Partial<AppData> | ((actual: AppData) => Partial<AppData>)) => Promise<boolean>;
   /** Funde en el snapshot local un patch que YA está guardado en la base
    * (ej. el resultado de registrarVentaPos, que escribe en su propia
    * transacción server-side). No dispara Server Actions ni auditoría.
@@ -564,10 +567,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Por registro nuevo (pasada o venta), el guardado que lo creó.
   const guardadoDe = useRef(new Map<string, Promise<boolean>>());
   const commit = useCallback(
-    (patch: Partial<AppData>): Promise<boolean> => {
+    (cambio: Partial<AppData> | ((actual: AppData) => Partial<AppData>)): Promise<boolean> => {
+      const previo = dataRef.current;
+      const patch = typeof cambio === "function" ? cambio(previo) : cambio;
       // Segundo toque del mismo botón: no se graba otra vez, y la respuesta es
       // la del primero (que puede ir todavía en camino, o fallar).
-      const previo = dataRef.current;
       const primeros = gemelosDe(previo, patch)?.map((id) => guardadoDe.current.get(id));
       if (primeros?.every((p) => !!p)) return Promise.all(primeros).then((r) => r.every(Boolean));
       // Contador y no booleano: con dos guardados a la vez, el primero que

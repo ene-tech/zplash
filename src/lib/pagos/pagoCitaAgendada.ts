@@ -2,8 +2,8 @@ import "server-only";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import { citas, citaServicios, clientes, pagosWebpay, pagosWebpayItems, ventas } from "@/db/schema";
-import { avisoPagoWeb, esEstadoFinal, notasDeHoraPagada, pagosWebPorCita, ventasPorCita } from "@/lib/agenda";
-import { DESCUENTO_PAGO_ONLINE, diaYHoraDeCita, enSantiago, PREFIJO_CITA_SIN_PAGO } from "@/lib/agendaWeb";
+import { avisoPagoWeb, esEstadoFinal, notasDeHoraPagada, puedeIngresarTunelDetailing, ventasPorCita } from "@/lib/agenda";
+import { DESCUENTO_PAGO_ONLINE, diaYHoraDeCita, enSantiago, PREFIJO_CITA_SIN_PAGO, sumarDiasYMD } from "@/lib/agendaWeb";
 import { citaFromRow } from "@/lib/dataAccess/agenda";
 import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import { PREFIJO_VENTA_REEMBOLSO } from "@/lib/helpers";
@@ -93,7 +93,6 @@ export async function citaDeOrden(buyOrder: string): Promise<{ dia: string; hora
 /** Ventas de estas citas, junto con sus devoluciones (que no llevan la cita:
  * se hallan por el id de la venta que anulan). */
 async function ventasDeCitas(citaIds: string[]): Promise<Venta[]> {
-  if (!citaIds.length) return [];
   const db = getDb();
   const filas = await db.select().from(ventas).where(inArray(ventas.citaId, citaIds));
   if (!filas.length) return [];
@@ -106,6 +105,10 @@ export async function citaYaCobrada(citaId: string): Promise<boolean> {
   return ventasPorCita(await ventasDeCitas([citaId])).has(citaId);
 }
 
+/** Un auto recibido hace más de estos días ya se fue, aunque nadie haya marcado
+ * su hora como retirada. */
+const DIAS_EN_EL_LOCAL = 7;
+
 /**
  * Horas que una patente agendó en la web, para el formulario donde el mesón
  * cobra los servicios (ver AvisoHorasWeb). Se leen de la base y no del panel,
@@ -115,41 +118,36 @@ export async function citaYaCobrada(citaId: string): Promise<boolean> {
  * - `porCobrar`: las que se agendaron sin pagar, para cobrarlas sobre la misma
  *   cita. De una que nadie recibió, solo si es de hoy en adelante.
  */
-export async function horasWebDePatente(patente: string): Promise<{
-  pagadas: { id: string; dia: string; hora: string; texto: string; servicio: string; notas: string | null }[];
-  porCobrar: Cita[];
-}> {
+export async function horasWebDePatente(patente: string): Promise<{ pagadas: { cita: Cita; texto: string }[]; porCobrar: Cita[] }> {
   const db = getDb();
-  const filas = await db
-    .select()
-    .from(citas)
-    .where(and(eq(citas.patente, patente), ne(citas.estado, "retirado")))
-    .orderBy(citas.fechaHora);
-  const deLasCitas = await ventasDeCitas(filas.map((c) => c.id));
-
-  const pagosWeb = pagosWebPorCita(deLasCitas);
-  const pagadas = filas.flatMap((c) => {
-    const deLaCita = pagosWeb.get(c.id) ?? [];
-    const aviso = avisoPagoWeb(c.estado as Cita["estado"], deLaCita);
-    if (!aviso) return [];
-    // El tipo de la venta es el servicio con su adicional: sin él no se sabe si
-    // la Ducha Grafitada va pagada o hay que cobrarla.
-    const servicio = deLaCita[0].tipo.replace(/ \(Web\)$/, "");
-    return [{ id: c.id, ...diaYHoraDeCita(c.fechaHora), texto: aviso.texto, servicio, notas: notasDeHoraPagada(c.notas) }];
-  });
-
-  const cobradas = ventasPorCita(deLasCitas);
   const hoy = enSantiago(new Date()).fecha;
-  const sinCobrar = filas.filter(
-    (c) =>
-      c.id.startsWith(PREFIJO_CITA_SIN_PAGO) &&
-      !esEstadoFinal(c.estado as Cita["estado"]) &&
-      !cobradas.has(c.id) &&
-      (c.estado !== "agendado" || enSantiago(c.fechaHora).fecha >= hoy)
-  );
-  const servicios = sinCobrar.length
-    ? await db.select().from(citaServicios).where(inArray(citaServicios.citaId, sinCobrar.map((c) => c.id)))
-    : [];
-  const porCobrar = sinCobrar.map((c) => citaFromRow(c, servicios.filter((s) => s.citaId === c.id).map((s) => s.servicioId)));
-  return { pagadas, porCobrar };
+  const diaDe = (c: { fechaHora: string }) => enSantiago(c.fechaHora).fecha;
+  const filas = (
+    await db
+      .select()
+      .from(citas)
+      .where(and(eq(citas.patente, patente), ne(citas.estado, "retirado")))
+      .orderBy(citas.fechaHora)
+  ).filter((c) => !puedeIngresarTunelDetailing(c.estado as Cita["estado"]) || diaDe(c) >= sumarDiasYMD(hoy, -DIAS_EN_EL_LOCAL));
+  if (!filas.length) return { pagadas: [], porCobrar: [] };
+
+  const ids = filas.map((c) => c.id);
+  // Con orden fijo: el formulario compara esta respuesta con la anterior.
+  const servicios = await db.select().from(citaServicios).where(inArray(citaServicios.citaId, ids)).orderBy(citaServicios.id);
+  const horas = filas.map((c) => citaFromRow(c, servicios.filter((s) => s.citaId === c.id).map((s) => s.servicioId)));
+  const cobradas = ventasPorCita(await ventasDeCitas(ids));
+
+  return {
+    pagadas: horas.flatMap((cita) => {
+      const aviso = avisoPagoWeb(cita.estado, cobradas.get(cita.id));
+      return aviso ? [{ cita, texto: aviso.texto }] : [];
+    }),
+    porCobrar: horas.filter(
+      (c) =>
+        c.id.startsWith(PREFIJO_CITA_SIN_PAGO) &&
+        !esEstadoFinal(c.estado) &&
+        !cobradas.has(c.id) &&
+        (c.estado !== "agendado" || diaDe(c) >= hoy)
+    ),
+  };
 }

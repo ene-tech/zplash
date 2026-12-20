@@ -1,6 +1,6 @@
 import "server-only";
 
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { bloqueosAgenda, citaServicios, citas, horariosAgenda } from "@/db/schema";
 import type { BloqueoAgenda, Cita, HorarioAgenda } from "@/types";
@@ -153,6 +153,17 @@ export async function upsertCitas(rows: Cita[]): Promise<boolean> {
     return true;
   } catch (error) {
     console.error("Error guardando citas", error);
+    return false;
+  }
+}
+
+export async function cambiarEstadoCitas(cambios: Pick<Cita, "id" | "estado">[]): Promise<boolean> {
+  try {
+    const db = getDb();
+    for (const { id, estado } of cambios) await db.update(citas).set({ estado }).where(eq(citas.id, id));
+    return true;
+  } catch (error) {
+    console.error("Error cambiando el estado de citas", error);
     return false;
   }
 }

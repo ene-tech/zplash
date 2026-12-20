@@ -3,7 +3,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAppData } from "@/context/AppContext";
-import { avisoPagoWeb, diaSemanaDe, lunesDe, minutosDesdeMedianoche, pagosWebPorCita } from "@/lib/agenda";
+import { avisoPagoWeb, diaSemanaDe, lunesDe, minutosDesdeMedianoche, ventasPorCita } from "@/lib/agenda";
 import { sumarDias, todayYMD } from "@/lib/helpers";
 import type { Cita } from "@/types";
 
@@ -50,7 +50,7 @@ export function AgendaSemanal() {
   const { data } = useAppData();
   const hoy = todayYMD();
   const [lunes, setLunes] = useState(() => lunesDe(hoy));
-  const pagosWeb = useMemo(() => pagosWebPorCita(data.ventas), [data.ventas]);
+  const ventasDe = useMemo(() => ventasPorCita(data.ventas), [data.ventas]);
 
   const dias = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
   const citasSemana = data.citas.filter((c) => dias.includes(c.fechaHora.slice(0, 10)));
@@ -201,7 +201,7 @@ export function AgendaSemanal() {
                     const color = COLOR_ESTADO[c.estado];
                     const anulada = c.estado === "cancelada" || c.estado === "no_asistio";
                     const servicios = nombresServicios(c.servicioIds);
-                    const pagoWeb = avisoPagoWeb(c.estado, pagosWeb.get(c.id));
+                    const pagoWeb = avisoPagoWeb(c.estado, ventasDe.get(c.id));
                     return (
                       <div
                         key={c.id}

@@ -76,7 +76,14 @@ export default function ServiciosAdicionalesForm() {
             </button>
           </div>
 
-          <AvisoHorasWeb horas={r.horasWeb} servicios={r.data.servicios} cobrandoId={r.citaWeb?.id} onCobrar={r.cobrarHoraWeb} />
+          <AvisoHorasWeb
+            horas={r.horasWeb}
+            error={r.errorHorasWeb}
+            servicios={r.data.servicios}
+            cobrandoId={r.citaWeb?.id}
+            onCobrar={r.cobrarHoraWeb}
+            onSoltar={r.soltarHoraWeb}
+          />
 
           <ServicioCatalogoSelector {...r.seleccion} detallePersonalizadoRef={detallePersonalizadoRef} />
 

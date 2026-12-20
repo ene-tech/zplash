@@ -1,4 +1,12 @@
-import { deleteBloqueosAgenda, deleteCitas, deleteHorariosAgenda, upsertBloqueosAgenda, upsertCitas, upsertHorariosAgenda } from "@/lib/serverActions";
+import {
+  cambiarEstadoCitas,
+  deleteBloqueosAgenda,
+  deleteCitas,
+  deleteHorariosAgenda,
+  upsertBloqueosAgenda,
+  upsertCitas,
+  upsertHorariosAgenda,
+} from "@/lib/serverActions";
 import type { AuditoriaEntrada, BloqueoAgenda, Cita, HorarioAgenda } from "@/types";
 import { auditEntries, diffPorId, SIN_CAMBIOS, type CommitResult } from "./shared";
 
@@ -20,6 +28,9 @@ export function commitBloqueosAgenda(previous: BloqueoAgenda[], siguientes: Bloq
   return { ops, auditoria: [] };
 }
 
+const soloCambioElEstado = (antes: Cita | undefined, ahora: Cita) =>
+  !!antes && (Object.keys(ahora) as (keyof Cita)[]).every((k) => k === "estado" || ahora[k] === antes[k]);
+
 // A diferencia del resto de entidades, citas se resuelve y se espera acá
 // mismo, en vez de sumarse al arreglo `ops` compartido de commit(): commit()
 // debe awaitear el resultado ANTES de procesar patch.ventas, porque
@@ -35,8 +46,15 @@ export async function commitCitas(
   if (!siguientes) return { ok: true, auditoria: [] };
   try {
     const { cambiados, eliminados } = diffPorId(previous, siguientes);
+    // Un cambio de estado va solo: la copia del panel puede ser de antes de que
+    // la hora se pagara en la web o se cobrara en otro equipo, y guardarla
+    // entera le devolvería los servicios, la ficha y las notas de entonces.
+    const prevById = new Map(previous.map((c) => [c.id, c]));
+    const deEstado = cambiados.filter((c) => soloCambioElEstado(prevById.get(c.id), c));
+    const enteras = cambiados.filter((c) => !deEstado.includes(c));
     const resultados = await Promise.all([
-      cambiados.length ? upsertCitas(cambiados) : true,
+      enteras.length ? upsertCitas(enteras) : true,
+      deEstado.length ? cambiarEstadoCitas(deEstado.map(({ id, estado }) => ({ id, estado }))) : true,
       eliminados.length ? deleteCitas(eliminados) : true,
     ]);
     return { ok: resultados.every(Boolean), auditoria: auditEntries("citas", previous, cambiados, eliminados, usuario) };

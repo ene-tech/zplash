@@ -61,8 +61,9 @@ export function useServicioSeleccion(detallePersonalizadoRef: RefObject<HTMLInpu
   };
 
   /** Deja elegido lo que el cliente reservó en la web. Un servicio que ya no
-   * se vende no está en el catálogo y queda fuera. */
-  const cargarReserva = (ids: string[], tamanoReservado: TamanoVehiculo) => {
+   * se vende no está en el catálogo y queda fuera. Sin tamaño en la reserva, lo
+   * tiene que elegir el operador (lo exige validarRegistroServicioAdicional). */
+  const cargarReserva = (ids: string[], tamanoReservado: TamanoVehiculo | null) => {
     setTamano(tamanoReservado);
     setServiciosSeleccionados(ids.filter((id) => catalogo.some((s) => s.id === id)));
   };

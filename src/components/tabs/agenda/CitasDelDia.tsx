@@ -2,14 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { useAppData } from "@/context/AppContext";
-import { avisoPagoWeb, ESTADOS_CITA, esEstadoFinal, esRetrocesoInvalido, notasDeHoraPagada, pagosWebPorCita } from "@/lib/agenda";
+import { avisoPagoWeb, ESTADOS_CITA, esEstadoFinal, esRetrocesoInvalido, notasDeHoraPagada, ventasPorCita } from "@/lib/agenda";
 import { fmtTelefono, sumarDias, todayYMD } from "@/lib/helpers";
 import type { Cita, Venta } from "@/types";
 
 /** Etiqueta de una hora pagada en la web. Va con las notas porque ahí está el
  * auto y el tamaño que declaró el cliente, que es lo que definió el precio. */
-function PagoWeb({ cita, pagos }: { cita: Cita; pagos?: Venta[] }) {
-  const aviso = avisoPagoWeb(cita.estado, pagos);
+function PagoWeb({ cita, ventas }: { cita: Cita; ventas?: Venta[] }) {
+  const aviso = avisoPagoWeb(cita.estado, ventas);
   if (!aviso) return null;
   return (
     <div style={{ marginTop: 4, color: "var(--gray)", fontSize: 12 }}>
@@ -38,7 +38,7 @@ export function CitasDelDia() {
     .filter((c) => c.fechaHora.slice(0, 10) === fecha)
     .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
 
-  const pagosWeb = useMemo(() => pagosWebPorCita(data.ventas), [data.ventas]);
+  const ventasDe = useMemo(() => ventasPorCita(data.ventas), [data.ventas]);
 
   const cambiarEstado = (cita: Cita, estado: Cita["estado"]) => {
     commit({ citas: data.citas.map((c) => (c.id === cita.id ? { ...c, estado } : c)) });
@@ -82,7 +82,7 @@ export function CitasDelDia() {
                   <td>{nombresServicios(c.servicioIds)}</td>
                   <td>
                     {c.nombre} <span className="plate-tag">{c.patente}</span>
-                    <PagoWeb cita={c} pagos={pagosWeb.get(c.id)} />
+                    <PagoWeb cita={c} ventas={ventasDe.get(c.id)} />
                   </td>
                   <td>{c.telefono ? fmtTelefono(c.telefono) : "-"}</td>
                   <td>
