@@ -2,12 +2,12 @@
 
 import { Check, Gift } from "lucide-react";
 import Image, { getImageProps } from "next/image";
-import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtCLP, ivaDeBruto, netoDeBruto } from "@/lib/helpers";
 import { textoDuracion } from "@/lib/agendaWeb";
 import { NO_ESTA, type VehiculoElegido } from "@/lib/vehiculos";
 import { TAMANO_DESCRIPCION, type TamanoVehiculo } from "@/types";
+import EnlaceInicio from "@/components/cliente/EnlaceInicio";
 import SelectorVehiculo from "@/components/cliente/SelectorVehiculo";
 import { DatosReserva, ElegirDiaHora, ErrorAgenda, fechaLarga, NotaReservada } from "./partes";
 import PagarOnline from "./PagarOnline";
@@ -272,9 +272,7 @@ export default function AgendarPorPantallas({
               </dl>
               <NotaReservada reservada={a.reservada} />
               <PagarOnline reservada={a.reservada} />
-              <Link href="/" className={`btn ghost ${css.avanzar}`}>
-                Volver al inicio
-              </Link>
+              <EnlaceInicio className={`btn ghost ${css.avanzar}`}>Volver al inicio</EnlaceInicio>
             </>
           )}
         </div>

@@ -4153,8 +4153,97 @@ body:has(.aviso-cookies) #app {
   width: auto;
   margin: 0 0 16px;
 }
+/* Comprar: renglones claros con el número grande de la portada saliéndose por
+   arriba (miCuenta/OpcionCompra.tsx). */
+.opciones-compra.app {
+  gap: 30px;
+  padding-top: 24px;
+}
+.opciones-compra.app .opciones-compra-sep {
+  margin: 0 0 -4px;
+}
+.offer-card > .opcion-compra--numero {
+  margin-top: 30px;
+}
+.opcion-compra--numero {
+  min-height: 72px;
+  padding: 12px 14px 12px 10px;
+  border-color: var(--border);
+  border-radius: 16px;
+  background: #fff;
+}
+.opcion-compra--numero.opcion-compra--plan {
+  border: 2px solid var(--gold-relleno);
+  background: #fff8e1;
+}
+.opcion-compra--numero .oc-texto {
+  flex: 1;
+}
+.opcion-compra--numero .oc-titulo {
+  font-size: 15px;
+}
+.opcion-compra--numero .oc-precio {
+  color: var(--white);
+  font-size: 18px;
+}
+.oc-precio s {
+  color: var(--gray);
+  font-size: 12px;
+  font-weight: 500;
+}
+/* Lavado de chasis (miCuenta/ChasisApp.tsx): la foto arriba y los datos abajo. */
+.app-chasis {
+  display: block;
+  overflow: hidden;
+  margin: 20px 0 26px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-panel);
+  color: var(--white);
+  text-decoration: none;
+}
+.app-chasis img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.app-chasis-texto {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+}
+.app-chasis-texto > strong {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.app-chasis-texto small {
+  color: var(--gray);
+  font-size: 13px;
+}
+.app-chasis-precio {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.app-chasis-precio b {
+  color: var(--gold);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.app-chasis .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 8px 0 4px;
+}
+.app-chasis .btn + small {
+  text-align: center;
+}
 /* El carrito es de la tienda web: en la app sacaba al cliente de Mi Cuenta. */
-.tema-app #app:has(.app-tabs-barra) .carrito-link {
+.tema-app #app .carrito-link {
   display: none;
 }
 .app-pack-cifra {
