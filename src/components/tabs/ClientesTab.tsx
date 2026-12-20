@@ -5,7 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { useEsEscritorio } from "@/hooks/useEsEscritorio";
 import { TRAMO_LISTA, useListaPorTramos } from "@/hooks/useListaPorTramos";
 import { normPlate } from "@/lib/helpers";
-import { listarSuscripcionesOneclick } from "@/lib/serverActions";
+import { listarSuscripcionesOneclick, motivoNoBorrarCliente } from "@/lib/serverActions";
 import type { Cliente } from "@/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClientesMobileList } from "./clientes/ClientesMobileList";
@@ -144,7 +144,14 @@ export default function ClientesTab() {
   const abrirEditar = useCallback((c: Cliente) => patchUi({ modal: { type: "client", data: c } }), [patchUi]);
 
   const eliminar = useCallback(
-    (c: Cliente) => {
+    async (c: Cliente) => {
+      const motivo = await motivoNoBorrarCliente(c.id).catch(() => "No se pudo revisar la ficha. Intenta de nuevo.");
+      if (motivo) {
+        patchUi({
+          modal: { type: "confirm", mensaje: `No se puede eliminar a ${c.nombre} (${c.patente || "sin auto"}).\n\n${motivo}`, confirmLabel: "Entendido", danger: false, onConfirm: () => {} },
+        });
+        return;
+      }
       patchUi({
         modal: {
           type: "confirm",

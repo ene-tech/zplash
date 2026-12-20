@@ -59,8 +59,10 @@ export async function leerPreciosPublicos(): Promise<PreciosPublicos> {
       .limit(1),
   ]);
   const preciosMap = Object.fromEntries(filas.map((p) => [p.plan, { normal: p.normal, promo: p.promo }]));
+  // Web Settings guarda la fila con los cuatro tamaños en 0 al editar un servicio
+  // de precio único: eso es "sin precio por tamaño", no un servicio a $0.
   const preciosTamanoMap = Object.fromEntries(
-    filasTamano.map((p) => [p.servicioId, { s: p.s, m: p.m, l: p.l, xl: p.xl }])
+    filasTamano.filter((p) => p.s || p.m || p.l || p.xl).map((p) => [p.servicioId, { s: p.s, m: p.m, l: p.l, xl: p.xl }])
   );
   // El fallback es solo para una tabla vacía: con todos los servicios
   // desactivados (oct-2026 quedó solo el lavado de chasis) el catálogo queda vacío.

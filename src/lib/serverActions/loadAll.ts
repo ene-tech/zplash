@@ -1,15 +1,18 @@
 "use server";
 
 import * as dataAccess from "@/lib/dataAccess";
-import { tieneSesionValida } from "@/lib/session";
-import type { AppData, PerfilPublico } from "@/types";
+import { MODULOS_VEN_MOVIMIENTOS, soloLoDeSusModulos, tieneAlguno } from "@/lib/datosPorPerfil";
+import { sesionActual, tieneAlgunModulo } from "@/lib/session";
+import type { Cupon, PerfilPublico } from "@/types";
 
 // Toda función exportada de este archivo es un endpoint POST invocable desde
 // afuera sin pasar por la UI (ver el comentario de @/lib/serverActions), y el
 // id de la acción viaja en el bundle público porque AppContext —un componente
 // "use client"— las importa. El chequeo Origin/Host que Next.js aplica solo
 // frena a un navegador en otro origen, no a un curl que manda el Origin que
-// quiera. Por eso todo lo que devuelva datos de negocio exige sesión acá.
+// quiera. Por eso todo lo que devuelva datos de negocio exige sesión acá, y
+// entrega solo lo que muestran los módulos de ese perfil (ver datosPorPerfil):
+// esconder el botón no basta si los datos igual llegan al celular.
 
 /**
  * Lo ÚNICO que se puede pedir sin haber iniciado sesión: id/nombre/modulos/
@@ -26,16 +29,20 @@ export async function loadPerfilesLogin(): Promise<PerfilPublico[]> {
 }
 
 export async function loadCore(): Promise<dataAccess.AppDataCore> {
-  if (!(await tieneSesionValida())) throw new Error("Sin sesión");
-  return dataAccess.loadCore();
+  const sesion = await sesionActual();
+  if (!sesion) throw new Error("Sin sesión");
+  return soloLoDeSusModulos(await dataAccess.loadCore(), sesion);
 }
 
 export async function loadHistorial(): Promise<dataAccess.AppDataHistorial> {
-  if (!(await tieneSesionValida())) throw new Error("Sin sesión");
-  return dataAccess.loadHistorial();
+  const sesion = await sesionActual();
+  if (!sesion) throw new Error("Sin sesión");
+  return dataAccess.loadHistorial(tieneAlguno(sesion.modulos, MODULOS_VEN_MOVIMIENTOS));
 }
 
-export async function loadAll(): Promise<AppData> {
-  if (!(await tieneSesionValida())) throw new Error("Sin sesión");
-  return dataAccess.loadAll();
+/** Historial de descuentos vencidos, para Estadísticas y Tickets y descuentos
+ * (ver useDescuentosVencidos): la carga inicial no los trae. */
+export async function loadDescuentosVencidos(): Promise<Cupon[]> {
+  if (!(await tieneAlgunModulo(["empresa", "stats"]))) throw new Error("Sin acceso");
+  return dataAccess.loadDescuentosVencidos();
 }

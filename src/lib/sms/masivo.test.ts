@@ -15,12 +15,14 @@ vi.mock("@/db", () => ({
 let clientes: Cliente[] = [];
 let cuponesPrevios: Cupon[] = [];
 let generadosPara: string[] = [];
+let celularDeBaja = "";
 const textosEnviados: string[] = [];
 
 vi.mock("@/lib/dataAccess", () => ({
   getClientesByIds: () => Promise.resolve(clientes),
   clienteIdsConSmsDeCampana: () => Promise.resolve([]),
   cuponesVigentesDeLote: () => Promise.resolve(cuponesPrevios),
+  celularDadoDeBaja: (t?: string) => Promise.resolve(t === celularDeBaja),
   getConfig: () => Promise.resolve({}),
 }));
 vi.mock("@/lib/whatsapp/masivo", async (importOriginal) => ({
@@ -62,6 +64,15 @@ describe("enviarMensajesMasivosSms — reintento con cupón", () => {
     expect(generadosPara).toEqual(["BBBB22"]);
     expect(textosEnviados).toEqual(["Descuento $2.000 Tu codigo: PREVIO-A.", "Descuento $3.000 Tu codigo: NUEVO-BBBB22."]);
     expect(r.enviados).toBe(2);
+  });
+
+  it("no le manda al que pidió la baja desde otra ficha con el mismo celular", async () => {
+    clientes = [cliente("c1", "AAAA11"), { ...cliente("c2", "BBBB22"), telefono: "+56987654321" }];
+    celularDeBaja = "+56987654321";
+    const r = await enviarMensajesMasivosSms({ campana: "prueba", texto: "Hola", clienteIds: ["c1", "c2"], accion: "cupon_descuento", cuponValor: 3000 });
+    celularDeBaja = "";
+    expect(r).toMatchObject({ enviados: 1, omitidos: 1 });
+    expect(generadosPara).toEqual(["AAAA11"]);
   });
 
   it("sin cupón en la campaña no busca ni emite nada", async () => {

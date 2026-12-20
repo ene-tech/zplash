@@ -1,3 +1,4 @@
+import { notasDeHoraPagada } from "@/lib/agenda";
 import { formatRut, uid, uidVenta } from "@/lib/helpers";
 import type { AppData, Cita, Cliente, Empresa, Venta } from "@/types";
 
@@ -25,6 +26,8 @@ export interface DatosServicioAdicional {
   horaCita: string;
   fechaCita: string;
   duracionCita: number;
+  /** Hora que el cliente agendó en la web: se cobra sobre esa misma cita. */
+  citaWeb?: Cita;
   creadoPor: string;
 }
 
@@ -113,7 +116,8 @@ export function registrarServicioAdicional(data: AppData, d: DatosServicioAdicio
   // (sin horario de atención configurado ese campo es opcional y casi
   // nunca se llena): todo vehículo que pasa por acá debe quedar trackeable
   // en el circuito, se haya agendado con hora o no.
-  const citaId = uid();
+  const { citaWeb } = d;
+  const citaId = citaWeb?.id ?? uid();
 
   // Un vehículo = un registro: aunque se hayan elegido varios servicios,
   // se guarda UNA sola Venta con el precio total y el detalle de
@@ -140,13 +144,21 @@ export function registrarServicioAdicional(data: AppData, d: DatosServicioAdicio
     esServicioAdicional: true,
   };
 
-  const citaNueva: Cita = {
-    id: citaId,
+  const cita: Cita = {
+    // La hora web conserva lo suyo: su estado, que es pública (por eso le llega
+    // el recordatorio) y el nombre y celular que dio el cliente al agendar.
+    ...(citaWeb ?? {
+      id: citaId,
+      patente: d.patente,
+      nombre: d.nombre,
+      telefono: d.telefono || undefined,
+      estado: "agendado",
+      origen: "interno",
+      creadoPor: d.creadoPor,
+      creadoEn: ahora,
+    }),
     clienteId,
     servicioIds: d.serviciosSeleccionados,
-    patente: d.patente,
-    nombre: d.nombre,
-    telefono: d.telefono || undefined,
     // La hora que eligió el operador es hora local, y la columna es
     // timestamptz: mandarla sin zona ("2026-08-21T09:42:00") hacía que
     // Postgres la leyera como UTC y la cita apareciera 4 h antes en la Agenda
@@ -156,19 +168,18 @@ export function registrarServicioAdicional(data: AppData, d: DatosServicioAdicio
     // ponytail: asume que la agenda nunca cruza medianoche UTC, o sea horario
     // de cierre < 20:00 en Chile (hoy 19:00). Si el local abriera de noche,
     // los .slice(0, 10) que agrupan citas por día tendrían que pasar a diaCaja().
-    fechaHora: d.horaCita ? new Date(`${d.fechaCita}T${d.horaCita}:00`).toISOString() : ahora,
+    fechaHora: d.horaCita ? new Date(`${d.fechaCita}T${d.horaCita}:00`).toISOString() : (citaWeb?.fechaHora ?? ahora),
     duracionMinutos: d.duracionCita,
-    estado: "agendado",
-    notas: d.notas || undefined,
-    origen: "interno",
-    creadoPor: d.creadoPor,
-    creadoEn: ahora,
+    notas:
+      [notasDeHoraPagada(citaWeb?.notas, d.estadoPago === "pagado" ? "cobrada en el local" : "con abono en el local"), d.notas]
+        .filter(Boolean)
+        .join(" · ") || undefined,
   };
 
   return {
     clientes,
     ventas: [ventaNueva, ...data.ventas],
     ...(nuevaEmpresa ? { empresas: [...data.empresas, nuevaEmpresa] } : {}),
-    citas: [citaNueva, ...data.citas],
+    citas: [cita, ...data.citas.filter((c) => c.id !== cita.id)],
   };
 }

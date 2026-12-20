@@ -1981,6 +1981,13 @@ describe("resolverPatentePendiente", () => {
     expect(patenteAnterior).toBe("AB1234");
   });
 
+  it("si la patente pedida ya tiene otra ficha, renueva el plan sin cambiar la patente", () => {
+    const conSolicitud = anterior({ vencimiento: "2026-01-10", patentePendiente: "XY9876", patentePendienteDesde: "2026-01-05" });
+    const { fila, patenteAnterior } = resolverPatentePendiente(conSolicitud, { ...conSolicitud, vencimiento: "2026-02-10" }, true);
+    expect(patenteAnterior).toBeUndefined();
+    expect(fila).toMatchObject({ vencimiento: "2026-02-10", patente: "AB1234", patentePendiente: "XY9876" });
+  });
+
   it("un patch parcial que no incluye vencimiento nunca cuenta como renovación", () => {
     const conSolicitud = anterior({ vencimiento: "2026-01-10", patentePendiente: "XY9876", patentePendienteDesde: "2026-01-05" });
     const patch = { id: "c1", visitas: 5 };

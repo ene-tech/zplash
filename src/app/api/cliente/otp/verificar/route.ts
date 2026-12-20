@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { otpsCliente } from "@/db/schema";
 import { buscarClientesPorEmail, vincularPatenteACuenta } from "@/lib/dataAccess/clientes";
@@ -55,17 +55,26 @@ export async function POST(request: NextRequest) {
   const db = getDb();
   let fila: typeof otpsCliente.$inferSelect | undefined;
   try {
+    // El intento se cuenta antes de comparar y en un solo UPDATE: con requests
+    // en paralelo no se pasa del límite (mismo patrón que datos-contacto).
     [fila] = await db
-      .select()
-      .from(otpsCliente)
-      .where(and(eq(otpsCliente.id, solicitudId), isNull(otpsCliente.usadoEn)))
-      .limit(1);
+      .update(otpsCliente)
+      .set({ intentos: sql`${otpsCliente.intentos} + 1` })
+      .where(
+        and(
+          eq(otpsCliente.id, solicitudId),
+          isNull(otpsCliente.usadoEn),
+          sql`${otpsCliente.intentos} < ${LIMITE_INTENTOS_CODIGO}`,
+          sql`${otpsCliente.expiraEn} > now()`
+        )
+      )
+      .returning();
   } catch (error) {
     console.error("Error consultando código OTP", error);
     return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
   }
 
-  if (!fila || new Date(fila.expiraEn).getTime() < Date.now() || fila.intentos >= LIMITE_INTENTOS_CODIGO) {
+  if (!fila) {
     return NextResponse.json({ ok: false, error: "Código inválido o expirado, solicita uno nuevo" }, { status: 400 });
   }
   // El correo sale de la fila, no del cuerpo del request: es el que resolvió
@@ -75,11 +84,17 @@ export async function POST(request: NextRequest) {
 
   const coincide = await bcrypt.compare(codigo, fila.codigoHash);
   if (!coincide) {
-    await db.update(otpsCliente).set({ intentos: fila.intentos + 1 }).where(eq(otpsCliente.id, fila.id));
     return NextResponse.json({ ok: false, error: "Código incorrecto" }, { status: 400 });
   }
 
-  await db.update(otpsCliente).set({ usadoEn: new Date().toISOString() }).where(eq(otpsCliente.id, fila.id));
+  const [consumido] = await db
+    .update(otpsCliente)
+    .set({ usadoEn: new Date().toISOString() })
+    .where(and(eq(otpsCliente.id, fila.id), isNull(otpsCliente.usadoEn)))
+    .returning({ id: otpsCliente.id });
+  if (!consumido) {
+    return NextResponse.json({ ok: false, error: "Código inválido o expirado, solicita uno nuevo" }, { status: 400 });
+  }
 
   const clientesEncontrados = await buscarClientesPorEmail(email);
   const ids = clientesEncontrados.map((c) => c.id);

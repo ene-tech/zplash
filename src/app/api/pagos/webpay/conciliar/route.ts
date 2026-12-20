@@ -3,7 +3,7 @@ import { and, eq, gte, isNotNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pagosWebpay } from "@/db/schema";
 import { rechazoSiNoEsCron } from "@/lib/cron";
-import { aplicarRetornoWebpay, conciliarComprasOneclick } from "@/lib/pagos";
+import { aplicarRetornoWebpay, conciliarCobrosPlan, conciliarComprasOneclick } from "@/lib/pagos";
 import { webpayTransaction } from "@/lib/transbank";
 
 export const runtime = "nodejs";
@@ -85,6 +85,11 @@ export async function GET(request: NextRequest) {
     console.error("No se pudieron conciliar las compras Oneclick", error);
     return [];
   });
+  // Y los cobros del plan que quedaron igual.
+  const planes = await conciliarCobrosPlan().catch((error) => {
+    console.error("No se pudieron conciliar los cobros del plan", error);
+    return [];
+  });
 
-  return NextResponse.json({ ok: true, revisados: pendientes.length, resultados, compras });
+  return NextResponse.json({ ok: true, revisados: pendientes.length, resultados, compras, planes });
 }

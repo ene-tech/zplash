@@ -139,7 +139,7 @@ describe("SMS de la cita web", () => {
   });
 
   it("no pasa del máximo de segmentos con el nombre de servicio más largo", () => {
-    const largo = { ...cita, nombre: "Maximiliano", servicio: "Transformador de óxido Würth + Antigravilla y protector de bajos" };
+    const largo = { ...cita, nombre: "Maximiliano", servicio: "Pintado de Chasis con Anticorrosivo Triple Acción + Antigravilla y protector de bajos" };
     expect(segmentosSms(normalizarSms(textoSmsCitaAgendada(largo)))).toBeLessThanOrEqual(MAX_SEGMENTOS_SMS);
     expect(segmentosSms(normalizarSms(textoSmsRecordatorioCita(largo)))).toBeLessThanOrEqual(MAX_SEGMENTOS_SMS);
   });

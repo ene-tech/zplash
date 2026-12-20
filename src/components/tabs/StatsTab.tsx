@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAppData } from "@/context/AppContext";
+import { useDescuentosVencidos } from "@/hooks/useDescuentosVencidos";
 import { useStatsData } from "@/components/tabs/stats/useStatsData";
 import { RecorridoEtapas } from "@/components/tabs/stats/RecorridoEtapas";
 import { StatsResumenGlobal } from "@/components/tabs/stats/StatsResumenGlobal";
@@ -17,6 +18,9 @@ export default function StatsTab() {
   // todavía no lleguen (oleada "historial", ver AppContext).
   const r = useStatsData();
   const { loadingHistorial } = useAppData();
+  // Campañas y premios se cuentan con todo lo emitido, vencidos incluidos.
+  const { vencidos: descuentosVencidos, estado: estadoVencidos } = useDescuentosVencidos();
+  const cupones = useMemo(() => [...r.data.cupones, ...descuentosVencidos], [r.data.cupones, descuentosVencidos]);
   // Sub-pestaña local y no un módulo propio: el permiso que corresponde es el
   // mismo "stats" que ya habilita este tab, y agregar un Modulo nuevo dejaría
   // la pantalla invisible en producción hasta que Gerencia se lo asigne a
@@ -45,7 +49,7 @@ export default function StatsTab() {
     );
   }
 
-  if (loadingHistorial) {
+  if (loadingHistorial || estadoVencidos === "cargando") {
     return (
       <div>
         {pestanas}
@@ -54,13 +58,13 @@ export default function StatsTab() {
     );
   }
 
-  const referidos = r.data.cupones.filter((c) => c.nombreLote.startsWith("Referido - "));
+  const referidos = cupones.filter((c) => c.nombreLote.startsWith("Referido - "));
   // Los códigos de referido (oct-2026) los emite una regla y nacen abiertos: no
   // son patentes que llegaron, recién cuentan cuando un amigo los canjea.
   const esCodigo = (c: (typeof referidos)[number]) => !!c.creadoPor?.startsWith("regla-whatsapp:");
   const porLink = referidos.filter((c) => !esCodigo(c));
   const codigos = referidos.filter(esCodigo);
-  const premios = r.data.cupones.filter((c) => c.nombreLote.startsWith("Premio referido - ")).length;
+  const premios = cupones.filter((c) => c.nombreLote.startsWith("Premio referido - ")).length;
 
   return (
     <div>
@@ -113,7 +117,7 @@ export default function StatsTab() {
 
       <StatsPacksLavados packsLavados={r.packsLavados} upgradesPack={r.upgradesPack} />
 
-      <StatsTicketsCampanas {...ticketsYCampanas(r.data.cupones, r.desde, r.hasta)} />
+      <StatsTicketsCampanas {...ticketsYCampanas(cupones, r.desde, r.hasta)} />
 
       <StatsVentasQr
         ventasQrCantidad={r.ventasQrCantidad}

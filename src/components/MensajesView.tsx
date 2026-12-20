@@ -129,15 +129,20 @@ export default function MensajesView() {
 
   useEffect(() => {
     let cancelado = false;
+    // Con la pestaña oculta no se consulta (son todas las conversaciones, cada
+    // 10 s); al volver se pone al día en el momento. Sin red, queda lo último.
     const cargar = async () => {
-      const rows = await listarConversaciones();
-      if (!cancelado) setConversaciones(rows);
+      if (document.hidden) return;
+      const rows = await listarConversaciones().catch(() => null);
+      if (!cancelado && rows) setConversaciones(rows);
     };
     cargar();
     const id = setInterval(cargar, INTERVALO_POLL_MS);
+    document.addEventListener("visibilitychange", cargar);
     return () => {
       cancelado = true;
       clearInterval(id);
+      document.removeEventListener("visibilitychange", cargar);
     };
   }, []);
 
@@ -145,15 +150,18 @@ export default function MensajesView() {
     if (!seleccionada) return;
     let cancelado = false;
     const cargar = async () => {
-      const rows = await listarMensajes(seleccionada);
-      if (!cancelado) setMensajes(rows);
+      if (document.hidden) return;
+      const rows = await listarMensajes(seleccionada).catch(() => null);
+      if (!cancelado && rows) setMensajes(rows);
     };
     cargar();
     marcarLeida(seleccionada);
     const id = setInterval(cargar, INTERVALO_POLL_MS);
+    document.addEventListener("visibilitychange", cargar);
     return () => {
       cancelado = true;
       clearInterval(id);
+      document.removeEventListener("visibilitychange", cargar);
     };
   }, [seleccionada]);
 

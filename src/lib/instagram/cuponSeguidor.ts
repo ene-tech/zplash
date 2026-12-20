@@ -142,10 +142,6 @@ export function datosQueFaltan(c: { nombre?: string | null; telefono?: string | 
   };
 }
 
-function algunoFalta(f: DatosFaltantes): boolean {
-  return f.nombre || f.telefono || f.email;
-}
-
 export interface EntradaCanje {
   patente: string;
   nombre?: string;

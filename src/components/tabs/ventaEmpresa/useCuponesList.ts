@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { useAppData } from "@/context/AppContext";
+import { useDescuentosVencidos } from "@/hooks/useDescuentosVencidos";
 import { estadoCupon, fmtCaducidad, fmtCLP } from "@/lib/helpers";
 import type { Cupon } from "@/types";
 
@@ -13,7 +15,8 @@ export function valorCupon(c: Cupon): string {
 // Listado de todos los cupones (vale + descuento) generados: búsqueda,
 // eliminación, y export a Excel.
 export function useCuponesList() {
-  const { data, commit, patchUi } = useAppData();
+  const { data, commit, aplicarLocal, patchUi } = useAppData();
+  const { vencidos, estado, quitar } = useDescuentosVencidos();
   const [busqueda, setBusqueda] = useState("");
 
   // Con confirmación: el basurero borraba al primer clic y el 28-ago-2026, al
@@ -27,19 +30,29 @@ export function useCuponesList() {
         mensaje: `¿Eliminar el ${cup.tipo === "descuento" ? "descuento" : "ticket"} ${cup.codigo} (${cup.nombreLote})?${
           cup.email ? `\nYa se le envió a ${cup.email}: dejará de funcionar en el local.` : ""
         }`,
-        onConfirm: () => {
-          commit({ cupones: data.cupones.filter((x) => x.id !== cup.id) });
+        onConfirm: async () => {
+          // Un descuento vencido no está en data.cupones, y commit() solo borra
+          // lo que ve desaparecer: se agrega un instante para que lo borre (y
+          // lo anote en la auditoría) igual que a cualquiera.
+          aplicarLocal((actual) => (actual.cupones.some((x) => x.id === cup.id) ? {} : { cupones: [...actual.cupones, cup] }));
+          const ok = await commit({ cupones: data.cupones.filter((x) => x.id !== cup.id) });
+          if (ok) quitar(cup.id);
         },
       },
     });
-  }, [data.cupones, commit, patchUi]);
+  }, [data.cupones, commit, aplicarLocal, patchUi, quitar]);
 
   // Hay >10.000 cupones (oct-2026): ordenar y filtrar en cada render hacía que
   // escribir en cualquier campo de la pestaña tardara 15 s o más. Se ordena una
   // vez por cambio de data y la búsqueda se difiere para no frenar el teclado.
   const ordenados = useMemo(
-    () => data.cupones.slice().sort((a, b) => new Date(b.creadoEn).getTime() - new Date(a.creadoEn).getTime()),
-    [data.cupones]
+    () => {
+      const enMemoria = new Set(data.cupones.map((c) => c.id));
+      return [...data.cupones, ...vencidos.filter((c) => !enMemoria.has(c.id))].sort(
+        (a, b) => new Date(b.creadoEn).getTime() - new Date(a.creadoEn).getTime()
+      );
+    },
+    [data.cupones, vencidos]
   );
   const q = useDeferredValue(busqueda).toLowerCase().trim();
   const filtrados = useMemo(
@@ -48,6 +61,15 @@ export function useCuponesList() {
   );
 
   const descargar = () => {
+    // Con los vencidos en camino el Excel saldría a medias y sin avisar.
+    if (estado !== "listo") {
+      toast.error(
+        estado === "cargando"
+          ? "Todavía se están cargando los descuentos vencidos. Intenta de nuevo en unos segundos."
+          : "No se pudieron cargar los descuentos vencidos: recarga la página antes de descargar."
+      );
+      return;
+    }
     import("xlsx").then((XLSX) => {
       const filas = filtrados.map((c) => {
         const est = estadoCupon(c);

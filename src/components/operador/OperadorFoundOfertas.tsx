@@ -4,6 +4,7 @@ import { useState, type ReactElement, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useAppData } from "@/context/AppContext";
 import { DIAS_PROMO_RECOMPRA_2, DIAS_PROMO_VIP, PASES_INCLUIDOS_X3, PASES_INCLUIDOS_X5, PLAN_X3, PLANES, type PlanOneclick, PROMOS_LAVADOS, PROMO_RECOMPRA_2_KEY, PROMO_VIP_KEY, TICKETS_UPGRADE_DESCUENTO, TICKETS_UPGRADE_PACK, TICKETS_VIP_PATENTE, finGarantia, fmtCaducidad, fmtCLP, fmtFecha, fmtHora, fmtVencimiento } from "@/lib/helpers";
+import type { PlanAMedias } from "@/lib/helpers/planAMedias";
 import type { useOperadorFoundResult } from "./useOperadorFoundResult";
 
 // Lo que el operador tiene que contarle al cliente que todavía anda con el
@@ -11,7 +12,7 @@ import type { useOperadorFoundResult } from "./useOperadorFoundResult";
 // ofrecerse y cualquier pago lo deja en el X5, así que el cliente no puede
 // enterarse del tope después de haber pagado. Se muestra solo si el plan
 // guardado no es el que se vende hoy.
-function AvisoPasaAX5({ plan, precioAdicional }: { plan: string | null | undefined; precioAdicional: number }) {
+export function AvisoPasaAX5({ plan, precioAdicional }: { plan: string | null | undefined; precioAdicional: number }) {
   if (!plan || plan === PLANES[0]) return null;
   return (
     <div style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
@@ -74,7 +75,11 @@ type Props = Pick<
   | "precioQrTarjeta"
   | "precioQrX3"
   | "perfilId"
->;
+> & {
+  // Ya se mostró arriba con su propio QR (ver AvisoPlanAMedias): el de ese
+  // mismo plan no se repite en la lista.
+  planAMedias?: PlanAMedias | null;
+};
 
 // Las distintas "ofertas" que el Operador puede ver sobre un cliente
 // encontrado (descuento solo-web, túnel pendiente, promociones de plan,
@@ -354,7 +359,7 @@ export default function OperadorFoundOfertas(props: Props) {
             </div>
           </div>
         )],
-        [qr?.primerCobro, qr && (
+        [qr?.primerCobro, qr && props.planAMedias?.plan !== PLANES[0] && (
           <QrPlanConTarjeta
             key="qr"
             patente={c.patente}
@@ -364,7 +369,7 @@ export default function OperadorFoundOfertas(props: Props) {
             aviso={<AvisoPasaAX5 plan={c.plan} precioAdicional={props.precioAdicional} />}
           />
         )],
-        [props.precioQrX3?.primerCobro, qr && props.precioQrX3 && (
+        [props.precioQrX3?.primerCobro, qr && props.precioQrX3 && props.planAMedias?.plan !== PLAN_X3 && (
           <QrPlanConTarjeta key="qr-x3" patente={c.patente} precio={props.precioQrX3} perfilId={props.perfilId} plan={PLAN_X3} />
         )],
         [props.precioLavadoUnicoFinal, sinPlan && (

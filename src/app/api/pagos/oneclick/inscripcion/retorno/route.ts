@@ -6,6 +6,8 @@ import {
   conservaTarjetaAlReinscribir,
   diasVencido,
   esInscripcionSoloTarjeta,
+  esMarcaInscripcionFallida,
+  INSCRIPCION_FALLIDA,
   MARCA_SOLO_TARJETA,
   PLAN_X3,
   planDeSuscripcion,
@@ -31,7 +33,9 @@ function redirectResultado(origin: string, estado: string, buyOrder?: string): N
 // Igual que Webpay Plus, el retorno de la inscripción llega con TBK_TOKEN
 // por GET en API 1.1+ (POST en versiones anteriores) — se aceptan ambos.
 async function procesarRetorno(origin: string, tbkToken: string | null): Promise<NextResponse> {
-  if (!tbkToken) {
+  // La marca de una inscripción fallida vive en la misma columna que el token:
+  // mandada a mano en la URL calzaría con filas ajenas.
+  if (!tbkToken || esMarcaInscripcionFallida(tbkToken)) {
     return redirectResultado(origin, "error");
   }
 
@@ -67,7 +71,7 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
   }
 
   // La inscripción falló o el cliente la abandonó. Si la fila ya tenía una
-  // tarjeta que cobra, queda como estaba y solo se limpia el token: el par
+  // tarjeta que cobra, queda como estaba y solo cambia el token: el par
   // (username, tbkUser) viejo sigue vivo en Transbank —empezar una inscripción
   // no da de baja nada— y cancelarla acá era apagarle la renovación automática
   // al cliente por intentar cambiar de tarjeta.
@@ -76,10 +80,20 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
       .update(suscripcionesOneclick)
       .set({
         estado: conservaTarjeta ? suscripcion.estado : "cancelada",
-        tokenInscripcion: null,
+        // Para el aviso del mesón: si lo que falló era el plan o solo guardar
+        // la tarjeta. Una activa o pausada no lleva marca: esa sigue cobrando.
+        tokenInscripcion:
+          conservaTarjeta && suscripcion.estado !== "suspendida"
+            ? null
+            : esSoloTarjeta
+              ? INSCRIPCION_FALLIDA.soloTarjeta
+              : INSCRIPCION_FALLIDA.plan,
         actualizadoEn: new Date().toISOString(),
       })
-      .where(eq(suscripcionesOneclick.id, suscripcion.id));
+      // Solo si la inscripción sigue en vuelo: si Transbank avisa dos veces a
+      // la vez, el otro aviso ya pudo activarla y cobrarla (deja el token en
+      // null), y este la dejaba "cancelada" recién pagada.
+      .where(and(eq(suscripcionesOneclick.id, suscripcion.id), eq(suscripcionesOneclick.tokenInscripcion, suscripcion.tokenInscripcion!)));
   }
 
   let resultado: { response_code: number; tbk_user?: string; authorization_code?: string; card_type?: string; card_number?: string };

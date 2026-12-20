@@ -7,6 +7,7 @@ import {
   categoriaAGrupo,
   fechaEfectiva,
   fmtCLP,
+  gastoSinIva,
   GRUPOS_GASTO_EERR,
   mesActualKey,
   mesDesplazado,
@@ -132,15 +133,17 @@ export default function EERRTab({ caja = false }: { caja?: boolean }) {
       } else {
         const categoria = mov.categoria || "Otros Gastos Directos";
         const grupo = categoriaAGrupo(data.categoriasGasto, categoria);
-        e.cat[categoria] = (e.cat[categoria] || 0) + mov.monto;
-        e.grupo[grupo] = (e.grupo[grupo] || 0) + mov.monto;
+        const monto = caja ? mov.monto : gastoSinIva(mov);
+        e.cat[categoria] = (e.cat[categoria] || 0) + monto;
+        e.grupo[grupo] = (e.grupo[grupo] || 0) + monto;
       }
     }
     return mapa;
   }, [data.movimientosContables, data.categoriasGasto, meses, caja]);
 
   // Los ingresos se registran con IVA incluido (precio de venta al público); el
-  // EERR reporta ingresos netos. El flujo de caja no: lo que entró a la cuenta
+  // EERR reporta ingresos netos, y los gastos con factura también (ver
+  // gastoSinIva). El flujo de caja no: lo que entró a la cuenta
   // entró con IVA y así hay que verlo.
   const serieIngresos = meses.map((m) => (caja ? porMes[m].ingresos : porMes[m].ingresos / 1.19));
   const serieGrupo = (grupo: string) => meses.map((m) => porMes[m].grupo[grupo] || 0);
@@ -193,7 +196,7 @@ export default function EERRTab({ caja = false }: { caja?: boolean }) {
         Se calcula a partir de los movimientos registrados en Ingresos y Egresos/Gastos para {rango}.{" "}
         {caja
           ? "Cada monto cae en el mes en que la plata se movió de verdad, no en el de la operación: una venta a 60 días recién aparece acá cuando se cobra (y lo mismo un gasto, cuando se paga). Los montos van con IVA incluido, tal como entran o salen de la cuenta. Al pie se informa lo devengado del periodo que todavía no se mueve."
-          : "Los ingresos de explotación se muestran netos de IVA (monto registrado / 1,19)."}{" "}
+          : "Los ingresos de explotación se muestran netos de IVA (monto registrado / 1,19), y los gastos con factura también, porque ese IVA se recupera. Boletas, sueldos y gastos sin factura van por el total."}{" "}
         Los ingresos no operacionales (venta de activos fijos, etc.) aún no tienen un formulario propio, por lo que se
         muestran en $0.
         {conVariacion

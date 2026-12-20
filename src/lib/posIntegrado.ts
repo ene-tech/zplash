@@ -37,9 +37,7 @@ let puertoAbierto: string | null = null;
 
 async function sdk(): Promise<SdkPos> {
   // Import dinámico: el SDK abre sockets y toca `window`, solo se carga al
-  // cobrar con terminal. @ts-ignore (y no @ts-expect-error) para que compile
-  // con y sin el paquete instalado.
-  // @ts-ignore -- dependencia opcional hasta correr npm install
+  // cobrar con terminal.
   const mod = await import("transbank-pos-sdk-web");
   return (mod.default ?? mod.POS) as SdkPos;
 }

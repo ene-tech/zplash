@@ -83,6 +83,29 @@ export async function darDeBajaPorCodigoSms(codigo: string): Promise<boolean> {
   return true;
 }
 
+/** Los últimos 9 dígitos: el mismo celular escrito con o sin +56. */
+const claveTelefono = (t: string | null | undefined) => (t ?? "").replace(/\D/g, "").slice(-9);
+let celularesDeBaja: { leidoEn: number; claves: Promise<Set<string>> } | null = null;
+
+/** ¿El dueño de este celular pidió no recibir mensajes en ALGUNA de sus fichas?
+ * La baja se marca en una ficha, pero la pide una persona: con dos autos seguía
+ * recibiendo los SMS del otro. Se lee una vez por minuto y no por envío. */
+export async function celularDadoDeBaja(telefono: string | null | undefined): Promise<boolean> {
+  const clave = claveTelefono(telefono);
+  if (clave.length < 9) return false;
+  if (!celularesDeBaja || Date.now() - celularesDeBaja.leidoEn > 60_000) {
+    const claves = getDb()
+      .select({ telefono: clientes.telefono })
+      .from(clientes)
+      .where(eq(clientes.sinComunicacionAuto, true))
+      .then((filas) => new Set(filas.map((f) => claveTelefono(f.telefono)).filter((c) => c.length === 9)));
+    celularesDeBaja = { leidoEn: Date.now(), claves };
+    // Una lectura fallida no puede quedar guardada: el próximo envío reintenta.
+    claves.catch(() => (celularesDeBaja = null));
+  }
+  return (await celularesDeBaja.claves).has(clave);
+}
+
 // Web Settings → Mensajes de texto: SMS del período agrupados por campaña. Las
 // reglas automáticas usan campana "regla:<id>" (ver ejecutarAccionRegla en
 // @/lib/whatsapp/reglas/motor), por eso el join para mostrar su nombre.

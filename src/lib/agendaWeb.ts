@@ -38,6 +38,10 @@ export const MAX_RESERVAS_WEB_POR_PATENTE = 2;
 export const MAX_RESERVAS_WEB_POR_DIA = 30;
 /** Las reservas sin pago llevan este prefijo de id (las pagadas, "web-"). */
 export const PREFIJO_CITA_SIN_PAGO = "agw-";
+/** Descuento (%) por pagar online al terminar de agendar (decisión del usuario,
+ * 19-dic-2026). Solo se ofrece en esa pantalla: en el local se paga completo. */
+export const DESCUENTO_PAGO_ONLINE = 10;
+export const precioPagoOnline = (precio: number) => Math.round((precio * (100 - DESCUENTO_PAGO_ONLINE)) / 100);
 /** Campaña de mensajes_sms del aviso al agendar, y prefijo del recordatorio
  * del día anterior (uno por cita: así el cron sabe que ya salió). */
 export const CAMPANA_SMS_CITA_AGENDADA = "cita-web-agendada";

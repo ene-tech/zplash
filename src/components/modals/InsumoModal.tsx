@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import PriceInput from "@/components/PriceInput";
 import { uid } from "@/lib/helpers";
 import type { Insumo } from "@/types";
+import { useStockAlDia } from "./useStockAlDia";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ export default function InsumoModal({ data: ins }: { data: Insumo | null }) {
 
   const nombreRef = useRef<HTMLInputElement>(null);
   const stockRef = useRef<HTMLInputElement>(null);
+  useStockAlDia("insumos", ins, stockRef);
   const stockMinRef = useRef<HTMLInputElement>(null);
   const stockMaxRef = useRef<HTMLInputElement>(null);
   const [categoria, setCategoria] = useState(it.categoriaId || SIN_CATEGORIA);

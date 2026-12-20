@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { clientes, movimientosContables, ventas } from "@/db/schema";
-import { absorberSolicitudCambioPatente, clienteFromRow, movimientoToRow } from "@/lib/dataAccess";
+import { absorberSolicitudCambioPatente, clienteFromRow, moverTarjetaDePatente, movimientoToRow, patentesOcupadas } from "@/lib/dataAccess";
 import { getConfig } from "@/lib/dataAccess/config";
 import {
   PLANES,
@@ -185,7 +185,13 @@ export async function POST(request: NextRequest) {
     // aplicaba: este webhook escribía `vencimiento` directo a la base sin
     // tocar `patente`/`patentePendiente`.
     const anterior = clienteFromRow(existente);
-    const { fila, patenteAnterior } = resolverPatentePendiente(anterior, { ...anterior, vencimiento: nuevoVencimiento });
+    const pendiente = anterior.patentePendiente;
+    const ocupante = pendiente ? (await patentesOcupadas([pendiente], db)).get(pendiente) : undefined;
+    const { fila, patenteAnterior } = resolverPatentePendiente(
+      anterior,
+      { ...anterior, vencimiento: nuevoVencimiento },
+      !!ocupante && ocupante !== clienteId
+    );
     // Contratar y renovar dejan al cliente en el plan que se vende hoy: el
     // ilimitado viejo dejó de ofrecerse.
     //
@@ -224,6 +230,7 @@ export async function POST(request: NextRequest) {
           origen: "WEB",
         })
         .where(eq(clientes.id, clienteId));
+      if (patenteAnterior) await moverTarjetaDePatente(db, patenteAnterior, fila.patente!);
     } catch (error) {
       console.error("Error actualizando cliente desde webhook WooCommerce", error);
       return NextResponse.json({ error: "Error actualizando cliente" }, { status: 500 });

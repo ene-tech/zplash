@@ -2,6 +2,7 @@
 
 import { createContext, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type CSSProperties, type ReactNode, type Ref, type RefObject, type SVGProps, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, LazyMotion, MotionConfig, animate, domMax, m, type MotionValue, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react'
+import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import Patente from '@/components/cliente/Patente'
 import { ArrowUpRight, BatteryFull, Bike, Car, CarFront, Check, ChevronRight, Clock, Flag, LoaderCircle, MapPin, Menu, MessageCircle, Navigation, Phone, Share2, ShieldCheck, Signal, Star, Wifi, X } from 'lucide-react'
@@ -1717,19 +1718,29 @@ const pathFrom = (points: PointType[]) =>
 const FondoCarrusel = ({ fotos: lista, reduceMotion }: { fotos: Exclude< NonNullable< GorideProps['fondo'] >, string >; reduceMotion: boolean }) => {
   const fotos = lista.map((f) => (typeof f === 'string' ? { src: f, posicion: undefined } : f))
   const [actual, setActual] = useState(0)
+  // Las demás fotos se bajan 3 s antes de que les toque: si van de entrada,
+  // compiten con la primera, que es lo que la visita está esperando ver.
+  const [conResto, setConResto] = useState(false)
   useEffect(() => {
     if (fotos.length < 2 || reduceMotion) return
+    const resto = setTimeout(() => setConResto(true), 3000)
     const id = setInterval(() => setActual((i) => (i + 1) % fotos.length), 6000)
-    return () => clearInterval(id)
+    return () => {
+      clearTimeout(resto)
+      clearInterval(id)
+    }
   }, [fotos.length, reduceMotion])
   return (
     <div aria-hidden className='gr-fondo pointer-events-none absolute inset-0 z-[15]'>
-      {fotos.map(({ src, posicion }, i) => (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
+      {(conResto ? fotos : fotos.slice(0, 1)).map(({ src, posicion }, i) => (
+        <Image
           key={src}
           src={src}
           alt=''
+          width={1920}
+          height={1080}
+          sizes='100vw'
+          loading='eager'
           fetchPriority={i === 0 ? 'high' : 'low'}
           className='absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out'
           style={{ opacity: i === actual ? 1 : 0, objectPosition: posicion }}

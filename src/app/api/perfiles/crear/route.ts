@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { perfiles } from "@/db/schema";
 import { hashClave } from "@/lib/auth";
 import { verificarYMigrarClave } from "@/lib/perfiles";
-import { clienteIp, rateLimited } from "@/lib/rateLimit";
+import { clienteIp, olvidarIntentos, rateLimited } from "@/lib/rateLimit";
 import { origenValido } from "@/lib/csrf";
 import { TODOS_LOS_MODULOS } from "@/lib/helpers";
 
@@ -12,6 +12,11 @@ export const runtime = "nodejs";
 
 const LIMITE_INTENTOS = 20;
 const VENTANA_MS = 5 * 60 * 1000;
+
+// Mismo contador por perfil que /api/perfiles/login: esta ruta también prueba
+// una clave, y sin él servía para adivinarla saltándose ese límite.
+const LIMITE_INTENTOS_PERFIL = 10;
+const VENTANA_MS_PERFIL = 15 * 60 * 1000;
 
 const CLAVE_MIN_LARGO = 6;
 
@@ -57,6 +62,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "Datos inválidos" }, { status: 400 });
   }
 
+  if (await rateLimited(`perfiles-login-objetivo:${actorId}`, LIMITE_INTENTOS_PERFIL, VENTANA_MS_PERFIL)) {
+    return NextResponse.json({ ok: false, error: "Demasiados intentos, espera unos minutos" }, { status: 429 });
+  }
+
   const db = getDb();
   let actorRow: { clave: string; modulos: string[] } | undefined;
   try {
@@ -72,8 +81,19 @@ export async function POST(request: NextRequest) {
   if (!actorRow || !(await verificarYMigrarClave(actorId, actorClave, actorRow.clave))) {
     return NextResponse.json({ ok: false, error: "Tu contraseña actual es incorrecta" }, { status: 401 });
   }
+  await olvidarIntentos(`perfiles-login-objetivo:${actorId}`);
   if (!actorRow.modulos.includes("perfiles")) {
     return NextResponse.json({ ok: false, error: "No tienes permiso para crear perfiles" }, { status: 403 });
+  }
+
+  // Sin "permisos" nadie da lo que no tiene: si no, quien solo administra
+  // perfiles se creaba uno con acceso a todo.
+  if (!actorRow.modulos.includes("permisos")) {
+    const propios = actorRow.modulos;
+    const ajenos = (modulos as string[]).filter((m) => !propios.includes(m));
+    if (ajenos.length) {
+      return NextResponse.json({ ok: false, error: `No puedes dar módulos que tu perfil no tiene: ${ajenos.join(", ")}` }, { status: 403 });
+    }
   }
 
   const id = "p" + Date.now() + Math.floor(Math.random() * 1000);

@@ -1,21 +1,58 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useAppUi } from "@/context/AppContext";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+// Los que se abren en medio de un cobro (mesón y tienda) van siempre
+// cargados: si se cortara la señal justo al abrirlos, no se podría cobrar.
 import ClientModal from "@/components/modals/ClientModal";
 import ConfirmModal from "@/components/modals/ConfirmModal";
-import PerfilModal from "@/components/modals/PerfilModal";
-import BulkModal from "@/components/modals/BulkModal";
-import PagoModal from "@/components/modals/PagoModal";
-import ClienteInfoModal from "@/components/modals/ClienteInfoModal";
 import EmpresaModal from "@/components/modals/EmpresaModal";
-import EmpresaFichaModal from "@/components/modals/EmpresaFichaModal";
-import ProductoModal from "@/components/modals/ProductoModal";
-import ProveedorModal from "@/components/modals/ProveedorModal";
-import InsumoModal from "@/components/modals/InsumoModal";
-import TraspasoModal from "@/components/modals/TraspasoModal";
+import PagoModal from "@/components/modals/PagoModal";
 import ServicioAdicionalModal from "@/components/modals/ServicioAdicionalModal";
-import MaquinariaFichaModal from "@/components/modals/MaquinariaFichaModal";
-import CorreoRedactarModal from "@/components/modals/CorreoRedactarModal";
+
+// El resto baja recién al abrirlo: juntos (con el editor de correos adentro)
+// pesaban varias veces lo que pesa la pantalla del operador, y se bajaban
+// hasta en el login.
+//
+// Si la descarga falla (señal, o una pestaña abierta desde antes de un
+// deploy) se muestra el aviso: sin esto se caía el panel completo.
+const sinDescargar = (error: unknown): never => {
+  console.error("No se pudo descargar una ventana del panel", error);
+  return { default: ModalSinDescargar } as never;
+};
+
+function ModalSinDescargar() {
+  const { patchUi } = useAppUi();
+  const cerrar = () => patchUi({ modal: null });
+  return (
+    <Dialog open onOpenChange={(open) => !open && cerrar()}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>No se pudo abrir</DialogTitle>
+          <DialogDescription>
+            Se cortó la conexión o hay una versión nueva del panel. Termina lo que estás haciendo y recarga la página.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button onClick={cerrar}>Entendido</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const PerfilModal = dynamic(() => import("@/components/modals/PerfilModal").catch(sinDescargar));
+const BulkModal = dynamic(() => import("@/components/modals/BulkModal").catch(sinDescargar));
+const ClienteInfoModal = dynamic(() => import("@/components/modals/ClienteInfoModal").catch(sinDescargar));
+const EmpresaFichaModal = dynamic(() => import("@/components/modals/EmpresaFichaModal").catch(sinDescargar));
+const ProductoModal = dynamic(() => import("@/components/modals/ProductoModal").catch(sinDescargar));
+const ProveedorModal = dynamic(() => import("@/components/modals/ProveedorModal").catch(sinDescargar));
+const InsumoModal = dynamic(() => import("@/components/modals/InsumoModal").catch(sinDescargar));
+const TraspasoModal = dynamic(() => import("@/components/modals/TraspasoModal").catch(sinDescargar));
+const MaquinariaFichaModal = dynamic(() => import("@/components/modals/MaquinariaFichaModal").catch(sinDescargar));
+const CorreoRedactarModal = dynamic(() => import("@/components/modals/CorreoRedactarModal").catch(sinDescargar));
 
 export default function ModalRoot() {
   const { ui } = useAppUi();

@@ -192,8 +192,8 @@ export function useOperadorFoundResult(
   // que el primer cobro del X3 en /pagar.
   const qrX3Mensual = precioPlanX3Oneclick(data.precios);
   const qrX3Primer = precioConCupon(qrX3Mensual, cuponDescuentoDePatente(data.cupones, c.patente, "web", new Date(), true));
-  const precioQrX3 =
-    !c.vencimiento && qrX3Mensual > 0 ? { primerCobro: qrX3Primer > 0 ? qrX3Primer : qrX3Mensual, mensual: qrX3Mensual } : undefined;
+  const precioX3 = qrX3Mensual > 0 ? { primerCobro: qrX3Primer > 0 ? qrX3Primer : qrX3Mensual, mensual: qrX3Mensual } : undefined;
+  const precioQrX3 = !c.vencimiento ? precioX3 : undefined;
   // Al cliente con plan vigente que ya gastó las pasadas de su ciclo (ver
   // pasesRestantes) el paso extra le sale al precio de lavado adicional, no al
   // lavado único de lista: ese sigue siendo el precio de quien no tiene plan.
@@ -342,6 +342,9 @@ export function useOperadorFoundResult(
     precioPlanWeb,
     precioQrTarjeta,
     precioQrX3,
+    // El del X3 aunque ya haya tenido plan: para terminar el X3 que él mismo
+    // dejó a medio camino (ver AvisoPlanAMedias).
+    precioX3,
     perfilId: ui.perfilActual?.id,
     precioLavadoUnicoFinal,
     // Para contarle al cliente que todavía anda con el ilimitado viejo cómo

@@ -24,6 +24,8 @@ import {
   puedoRegistrarIngresosAhora,
 } from "@/lib/serverActions";
 import { diffPorId } from "./commit/shared";
+import { gemelosDe, idsNuevos } from "./commit/repetido";
+import { revertirPatch } from "./commit/revertir";
 import {
   commitAlertasMantencion,
   commitBloqueosAgenda,
@@ -172,7 +174,10 @@ interface AppUiContextValue {
 // perfil de la sesión (ver las deps de commit), así que quien solo los
 // necesita no se suscribe ni a `data` ni a `ui`.
 interface AppAccionesContextValue {
-  commit: (patch: Partial<AppData>) => Promise<boolean>;
+  /** Acepta una función por lo mismo que aplicarLocal: quien esperó una
+   * respuesta antes de guardar tiene un `data` viejo, y commit() borra de la
+   * base las filas que le falten a un arreglo del patch. */
+  commit: (patch: Partial<AppData> | ((actual: AppData) => Partial<AppData>)) => Promise<boolean>;
   /** Funde en el snapshot local un patch que YA está guardado en la base
    * (ej. el resultado de registrarVentaPos, que escribe en su propia
    * transacción server-side). No dispara Server Actions ni auditoría.
@@ -223,7 +228,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [storageChecked, setStorageChecked] = useState(false);
   const [cargandoPerfiles, setCargandoPerfiles] = useState(true);
   const [loadingHistorial, setLoadingHistorial] = useState(true);
-  const [guardando, setGuardando] = useState(false);
+  const [guardados, setGuardados] = useState(0);
+  const guardando = guardados > 0;
   // Id del perfil cuyos datos ya están cargados en `data`. Se compara contra
   // el perfil logueado para derivar `loading` en el MISMO render en que el
   // login setea perfilActual: con un booleano puesto desde el efecto, entre
@@ -404,12 +410,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // no está habilitado no registra ingresos, y si se le rechaza recién en
     // insertIngresos la venta y el ticket ya quedaron grabados.
     const hayIngresosNuevos = altas(previous.ingresos, patch.ingresos).length > 0;
-    const [ventaDuplicada, diaCerrado, enTurno] = await Promise.all([
-      ventasNuevas.length ? hayVentaPlanDuplicada(ventasNuevas) : false,
-      // Sin red no se frena acá: insertVentas/insertIngresos lo vuelven a mirar.
-      fechasAltas.length ? hayAltaEnDiaCerrado(fechasAltas).catch(() => false) : false,
-      hayIngresosNuevos ? puedoRegistrarIngresosAhora().catch(() => true) : true,
-    ]);
+    // Deshace solo lo que este commit puso en pantalla (ver revertirPatch).
+    const revertir = () => {
+      const restaurado = revertirPatch(dataRef.current, previous, patch);
+      dataRef.current = restaurado;
+      setData(restaurado);
+    };
+    let ventaDuplicada: boolean, diaCerrado: boolean, enTurno: boolean;
+    try {
+      [ventaDuplicada, diaCerrado, enTurno] = await Promise.all([
+        ventasNuevas.length ? hayVentaPlanDuplicada(ventasNuevas) : false,
+        // Sin red no se frena acá: insertVentas/insertIngresos lo vuelven a mirar.
+        fechasAltas.length ? hayAltaEnDiaCerrado(fechasAltas).catch(() => false) : false,
+        hayIngresosNuevos ? puedoRegistrarIngresosAhora().catch(() => true) : true,
+      ]);
+    } catch (err) {
+      // Sin este catch, un corte de red acá dejaba la venta pintada como
+      // guardada: no se revertía ni se avisaba, y el commit siguiente ya la
+      // daba por existente, así que nunca llegaba a la base.
+      console.error("No se pudo revisar si la venta está duplicada: se aborta el commit completo", err);
+      revertir();
+      setStorageReady(false);
+      volverAlLoginSiVencio();
+      return false;
+    }
     if (ventaDuplicada || diaCerrado || !enTurno) {
       console.error(
         ventaDuplicada
@@ -418,8 +442,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? "Venta o ingreso nuevo en un día con la caja cerrada: se aborta el commit completo"
             : "Ingreso nuevo de un operador que no está en turno: se aborta el commit completo"
       );
-      dataRef.current = previous;
-      setData(previous);
+      revertir();
       return false;
     }
 
@@ -439,8 +462,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // completa sin efecto en vez de a medias.
     if (!clientesOk) {
       console.error("No se pudo guardar el cliente: se aborta el resto del commit para no dejar ventas huérfanas");
-      dataRef.current = previous;
-      setData(previous);
+      revertir();
       setStorageReady(false);
       volverAlLoginSiVencio();
       return false;
@@ -520,8 +542,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       volverAlLoginSiVencio();
       // Revertimos el estado local: si no se guardó en Supabase, la app no debe
       // seguir mostrando el cambio como aplicado (otras sesiones nunca lo verán).
-      dataRef.current = previous;
-      setData(previous);
+      revertir();
     } else if (auditoria.length) {
       // Best-effort: un fallo acá no revierte la escritura de negocio, que
       // ya se confirmó guardada (ver insertAuditoria en @/lib/serverActions).
@@ -543,10 +564,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Envoltorio que expone `guardando`: el único lugar donde se sabe que hay
   // una escritura en vuelo, para que cualquier botón pueda bloquearse sin
   // llevar su propio estado (ver el comentario de `guardando` arriba).
+  // Por registro nuevo (pasada o venta), el guardado que lo creó.
+  const guardadoDe = useRef(new Map<string, Promise<boolean>>());
   const commit = useCallback(
-    (patch: Partial<AppData>): Promise<boolean> => {
-      setGuardando(true);
-      return commitInterno(patch).finally(() => setGuardando(false));
+    (cambio: Partial<AppData> | ((actual: AppData) => Partial<AppData>)): Promise<boolean> => {
+      const previo = dataRef.current;
+      const patch = typeof cambio === "function" ? cambio(previo) : cambio;
+      // Segundo toque del mismo botón: no se graba otra vez, y la respuesta es
+      // la del primero (que puede ir todavía en camino, o fallar).
+      const primeros = gemelosDe(previo, patch)?.map((id) => guardadoDe.current.get(id));
+      if (primeros?.every((p) => !!p)) return Promise.all(primeros).then((r) => r.every(Boolean));
+      // Contador y no booleano: con dos guardados a la vez, el primero que
+      // terminaba desbloqueaba los botones con el otro todavía en camino.
+      setGuardados((n) => n + 1);
+      const guardado = commitInterno(patch).finally(() => setGuardados((n) => n - 1));
+      for (const id of idsNuevos(previo, patch)) guardadoDe.current.set(id, guardado);
+      return guardado;
     },
     [commitInterno]
   );

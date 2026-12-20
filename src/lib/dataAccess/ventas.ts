@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db";
-import { cobrosOneclick, pagosWebpay, pagosWebpayItems, ventas } from "@/db/schema";
+import { cobrosOneclick, comprasOneclick, pagosWebpay, pagosWebpayItems, ventas } from "@/db/schema";
 import { atribuirVentasCtwa } from "@/lib/atribucion/ctwaGuardar";
 import { MINUTOS_BLOQUEO_PLAN_DUPLICADO, TIPOS_VENTA_PLAN, esVentaAutomatica } from "@/lib/helpers";
 import { emitirFacturasAutomaticas } from "@/lib/facturacion";
@@ -300,6 +300,7 @@ export async function deleteVentas(ids: string[]): Promise<boolean> {
     await db.delete(pagosWebpay).where(inArray(pagosWebpay.ventaId, ids));
     await db.delete(pagosWebpayItems).where(inArray(pagosWebpayItems.ventaId, ids));
     await db.delete(cobrosOneclick).where(inArray(cobrosOneclick.ventaId, ids));
+    await db.delete(comprasOneclick).where(inArray(comprasOneclick.ventaId, ids));
     await db.delete(ventas).where(inArray(ventas.id, ids));
     return true;
   } catch (error) {

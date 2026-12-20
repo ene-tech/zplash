@@ -1,0 +1,116 @@
+/* Banner del chasis en la portada: la foto partida en diagonal (antes/después)
+   y encima un recuadro por servicio: qué hace y cuánto cuesta. */
+.banner {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  /* Lo que queda a la vista de la foto sobre el recuadro. */
+  padding: 310px 10px 10px;
+  color: #fff;
+}
+.foto {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.ancha {
+  display: none;
+}
+
+.rotulo {
+  position: absolute;
+  top: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgb(12 12 12 / 0.72);
+  font-size: 13px;
+  font-weight: 700;
+}
+.antes {
+  left: 12px;
+}
+.despues {
+  right: 12px;
+  background: #ffc72c;
+  color: #1a1a1a;
+}
+
+/* Medio transparente para que se siga viendo el chasis (pedido del dueño,
+   20-dic-2026); el desenfoque leve es lo que deja leer la letra encima. */
+.servicio {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgb(12 12 12 / 0.6);
+  backdrop-filter: blur(3px);
+}
+.recuadros {
+  display: grid;
+  gap: 8px;
+}
+.servicio h3 {
+  margin: 0 0 6px;
+  color: #ffc72c;
+  font-size: 16px;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.servicio ul {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.servicio li::marker {
+  color: #ffc72c;
+}
+/* Abajo a la derecha, a la misma altura en los tres recuadros. */
+.precio {
+  margin: auto 0 0;
+  padding-top: 8px;
+  text-align: right;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+@media (min-width: 768px) {
+  .banner {
+    min-height: min(56vw, 700px);
+    padding: 300px 16px 16px;
+  }
+  .alta {
+    display: none;
+  }
+  .ancha {
+    display: block;
+  }
+  .rotulo {
+    top: 16px;
+    font-size: 15px;
+  }
+  .antes {
+    left: 16px;
+  }
+  .despues {
+    right: 16px;
+  }
+  .recuadros {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .servicio {
+    padding: 16px 18px;
+  }
+  .precio {
+    font-size: 20px;
+  }
+}

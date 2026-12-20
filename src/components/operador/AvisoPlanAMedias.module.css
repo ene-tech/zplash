@@ -1,0 +1,28 @@
+/* Franja roja pegada a la tarjeta del QR: en el mesón la pantalla se mira al
+   sol, así que va en color pleno con letra blanca (~7:1), no translúcido. */
+.bloque {
+  margin-bottom: 20px;
+}
+.franja {
+  background: #b3261e;
+  color: #fff;
+  border-radius: 14px 14px 0 0;
+  padding: 16px 20px;
+  text-align: left;
+}
+.franja h4 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  line-height: 1.25;
+  color: #fff;
+}
+.franja p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.bloque :global(.offer-card) {
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  margin-bottom: 0;
+}

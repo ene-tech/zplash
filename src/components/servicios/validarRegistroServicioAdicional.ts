@@ -7,7 +7,7 @@ export type MetodoPagoServicioAdicional = "efectivo" | "tarjeta" | "transferenci
 
 export interface DatosValidacionServicioAdicional {
   lineasCount: number;
-  hayDetailingSeleccionado: boolean;
+  hayServicioDeCatalogo: boolean;
   tamanoElegido: boolean;
   nombre: string;
   telefonoValor: string;
@@ -25,6 +25,8 @@ export interface DatosValidacionServicioAdicional {
   horariosAgenda: HorarioAgenda[];
   bloqueosAgenda: BloqueoAgenda[];
   citasDelDiaCita: Cita[];
+  /** Hora agendada en la web sobre la que se cobra, si es el caso. */
+  citaWeb?: Cita;
   tipoDoc: "Boleta" | "Factura";
   razonSocialValor: string;
   rutRawValor: string;
@@ -34,6 +36,14 @@ export interface DatosValidacionServicioAdicional {
 
 export type ResultadoValidacionServicioAdicional = { ok: false; error: string } | { ok: true; rut: string };
 
+/** Cobrar una hora web sin moverla ni alargarla no toma agenda nueva, así que
+ * no hay nada que validar: se cobra aunque ese tramo se haya bloqueado después. */
+function esLaHoraReservada(d: DatosValidacionServicioAdicional): boolean {
+  if (!d.citaWeb) return false;
+  const mismaHora = Date.parse(`${d.fechaCita}T${d.horaCita}:00`) === Date.parse(d.citaWeb.fechaHora);
+  return mismaHora && d.duracionCita <= d.citaWeb.duracionMinutos;
+}
+
 // Valida y normaliza el formulario de "Registrar servicio adicional" antes de
 // armar Cliente/Venta/Cita (ver registrarServicioAdicional en @/lib/logic):
 // devuelve el primer error encontrado, en el mismo orden que antes tenía
@@ -41,9 +51,8 @@ export type ResultadoValidacionServicioAdicional = { ok: false; error: string } 
 // pasa (único dato derivado que el caller necesita de vuelta).
 export function validarRegistroServicioAdicional(d: DatosValidacionServicioAdicional): ResultadoValidacionServicioAdicional {
   if (d.lineasCount === 0) return { ok: false, error: "Selecciona al menos un servicio" };
-  if (d.hayDetailingSeleccionado && !d.tamanoElegido) {
-    return { ok: false, error: "Selecciona el tamaño del vehículo para el Lavado Completo Detailing" };
-  }
+  // El tamaño fija el precio de todo el catálogo.
+  if (d.hayServicioDeCatalogo && !d.tamanoElegido) return { ok: false, error: "Selecciona el tamaño del vehículo" };
   if (!d.nombre) return { ok: false, error: "El nombre es obligatorio" };
   if (!d.telefonoValor) return { ok: false, error: "El teléfono es obligatorio" };
   if (!isValidTelefono(d.telefonoValor)) return { ok: false, error: TELEFONO_FORMATO_MSG };
@@ -59,8 +68,16 @@ export function validarRegistroServicioAdicional(d: DatosValidacionServicioAdici
   }
   if (!d.metodoPago) return { ok: false, error: "Selecciona efectivo, tarjeta o transferencia" };
   if (d.horarioConfigurado && !d.horaCita) return { ok: false, error: "Selecciona una hora de inicio para el servicio" };
-  if (d.horaCita && d.horarioConfigurado) {
-    const motivo = validarDisponibilidad(d.fechaCita, d.horaCita, d.duracionCita, d.horariosAgenda, d.bloqueosAgenda, d.citasDelDiaCita);
+  if (d.horaCita && d.horarioConfigurado && !esLaHoraReservada(d)) {
+    const motivo = validarDisponibilidad(
+      d.fechaCita,
+      d.horaCita,
+      d.duracionCita,
+      d.horariosAgenda,
+      d.bloqueosAgenda,
+      d.citasDelDiaCita,
+      d.citaWeb?.id
+    );
     if (motivo) return { ok: false, error: motivo };
   }
   if (d.tipoDoc === "Factura") {

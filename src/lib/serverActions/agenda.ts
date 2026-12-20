@@ -2,6 +2,8 @@
 
 import * as dataAccess from "@/lib/dataAccess";
 import { esEstadoFinal, esRetrocesoInvalido } from "@/lib/agenda";
+import { normPlate } from "@/lib/helpers";
+import * as pagoCita from "@/lib/pagos/pagoCitaAgendada";
 import { tieneModulo, tieneSesionValida } from "@/lib/session";
 import type { BloqueoAgenda, Cita, HorarioAgenda } from "@/types";
 
@@ -49,6 +51,27 @@ export async function upsertCitas(rows: Cita[]): Promise<boolean> {
     return r;
   });
   return dataAccess.upsertCitas(filas);
+}
+
+/** Cambia solo el estado, con los mismos resguardos que upsertCitas. La cita que
+ * todavía no está en la base va entera: el mesón registra el servicio y marca
+ * "Recibido" al tiro, con el alta todavía en camino. */
+export async function cambiarEstadoCitas(rows: Cita[]): Promise<boolean> {
+  if (!(await tieneSesionValida())) return false;
+  const estadosActuales = await dataAccess.getEstadosCitas(rows.map((r) => r.id));
+  const validas = rows.filter((r) => {
+    const actual = estadosActuales.get(r.id);
+    return actual && !esEstadoFinal(actual) && !esRetrocesoInvalido(actual, r.estado);
+  });
+  const porCrear = rows.filter((r) => !estadosActuales.has(r.id));
+  return (await dataAccess.upsertCitas(porCrear)) && dataAccess.cambiarEstadoCitas(validas);
+}
+
+/** Horas que esta patente agendó en la web, pagadas y por cobrar. Sin sesión
+ * falla en vez de responder vacío: "no se pudo revisar" no es "no agendó". */
+export async function horasWebDePatente(patente: string): ReturnType<typeof pagoCita.horasWebDePatente> {
+  if (!(await tieneSesionValida())) throw new Error("Sin sesión");
+  return pagoCita.horasWebDePatente(normPlate(patente));
 }
 
 export async function deleteCitas(ids: string[]): Promise<boolean> {

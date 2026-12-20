@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { enAppNativa } from "@/lib/appNativa";
 import { PATENTE_FORMATO_MSG, isValidPatente, normPlate } from "@/lib/helpers";
 
 // Login del Portal Cliente: código de un solo uso por correo (ver
@@ -12,6 +13,8 @@ import { PATENTE_FORMATO_MSG, isValidPatente, normPlate } from "@/lib/helpers";
 // El modo "registro" reusa esos MISMOS dos pasos para un cliente que todavía
 // no existe: manda nombre + correo + patente, el código se envía al correo que
 // declaró y la ficha se crea recién al verificarlo (ver otp/verificar).
+
+const sinCambios = () => () => {};
 
 // El correo ya llega enmascarado desde /api/cliente/otp/solicitar y solo se
 // usa para mostrarlo: el backend nunca lo devuelve en limpio, y verificar el
@@ -31,6 +34,8 @@ export function OtpLoginForm({ onSuccess, registro = false }: { onSuccess: () =>
   const [error, setError] = useState("");
 
   const esRegistro = modo === "registro";
+  // En el servidor siempre false; en el cliente, si corre dentro de la app.
+  const nativa = useSyncExternalStore(sinCambios, enAppNativa, () => false);
 
   function cambiarModo(nuevo: "email" | "registro") {
     setModo(nuevo);
@@ -151,61 +156,68 @@ export function OtpLoginForm({ onSuccess, registro = false }: { onSuccess: () =>
   }
 
   return (
-    <div className="card" style={{ maxWidth: 420, margin: "0 auto", textAlign: "center" }}>
-      <h3>{esRegistro ? "Crear mi cuenta" : "Mi Cuenta"}</h3>
-      <p style={{ color: "var(--gray)", fontSize: 14, marginBottom: 16 }}>
-        {esRegistro
-          ? "Déjanos tu nombre, correo y patente. Te mandamos un código por correo para confirmar que es tuyo."
-          : "Ingresa tu correo y te mandamos un código para verificar que eres tú."}
-      </p>
-      <div style={{ display: "flex", gap: 8, marginBottom: 12, justifyContent: "center", flexWrap: "wrap" }}>
-        <button
-          type="button"
-          className={modo === "email" ? "btn" : "btn ghost"}
-          style={{ marginTop: 0, padding: "6px 14px", fontSize: 12.5 }}
-          onClick={() => cambiarModo("email")}
-        >
-          Ya tengo cuenta
-        </button>
-        <button
-          type="button"
-          className={esRegistro ? "btn" : "btn ghost"}
-          style={{ marginTop: 0, padding: "6px 14px", fontSize: 12.5 }}
-          onClick={() => cambiarModo("registro")}
-        >
-          Soy nuevo
+    <>
+      <div className="card" style={{ maxWidth: 420, margin: "0 auto", textAlign: "center" }}>
+        <h3>{esRegistro ? "Crear mi cuenta" : nativa ? "Mi Cuenta Zplash" : "Mi Cuenta"}</h3>
+        <p style={{ color: "var(--gray)", fontSize: 14, marginBottom: 16 }}>
+          {esRegistro
+            ? "Déjanos tu nombre, correo y patente. Te mandamos un código por correo para confirmar que es tuyo."
+            : "Ingresa tu correo y te mandamos un código para verificar que eres tú."}
+        </p>
+        <div style={{ display: "flex", gap: 8, marginBottom: 12, justifyContent: "center", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className={modo === "email" ? "btn" : "btn ghost"}
+            style={{ marginTop: 0, padding: "6px 14px", fontSize: 12.5 }}
+            onClick={() => cambiarModo("email")}
+          >
+            Ya tengo cuenta
+          </button>
+          <button
+            type="button"
+            className={esRegistro ? "btn" : "btn ghost"}
+            style={{ marginTop: 0, padding: "6px 14px", fontSize: 12.5 }}
+            onClick={() => cambiarModo("registro")}
+          >
+            Soy nuevo
+          </button>
+        </div>
+        {esRegistro && (
+          <>
+            <div className="field" style={{ marginBottom: 12 }}>
+              <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre" />
+            </div>
+            <div className="field" style={{ marginBottom: 12 }}>
+              <input
+                value={patenteNueva}
+                onChange={(e) => setPatenteNueva(e.target.value.toUpperCase())}
+                placeholder="Patente (AB1234)"
+                style={{ textTransform: "uppercase" }}
+              />
+            </div>
+          </>
+        )}
+        <div className="field" style={{ marginBottom: 12 }}>
+          <input
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
+            placeholder="correo@ejemplo.com"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            onKeyDown={(e) => e.key === "Enter" && pedirCodigo()}
+          />
+        </div>
+        {error && <div className="err">{error}</div>}
+        <button type="button" className="btn" onClick={pedirCodigo} disabled={enviando}>
+          {enviando ? "Enviando..." : "Enviarme un código por correo"}
         </button>
       </div>
-      {esRegistro && (
-        <>
-          <div className="field" style={{ marginBottom: 12 }}>
-            <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre" />
-          </div>
-          <div className="field" style={{ marginBottom: 12 }}>
-            <input
-              value={patenteNueva}
-              onChange={(e) => setPatenteNueva(e.target.value.toUpperCase())}
-              placeholder="Patente (AB1234)"
-              style={{ textTransform: "uppercase" }}
-            />
-          </div>
-        </>
+      {nativa && (
+        <p style={{ maxWidth: 420, margin: "16px auto 0", padding: "0 8px", textAlign: "center", color: "var(--gray)", fontSize: 14 }}>
+          ¿Ya viniste a ZPlash y entregaste tu correo? Entonces ya tienes tu cuenta activa: toca <b>Ya tengo cuenta</b> y entra con ese correo.
+        </p>
       )}
-      <div className="field" style={{ marginBottom: 12 }}>
-        <input
-          value={valor}
-          onChange={(e) => setValor(e.target.value)}
-          placeholder="correo@ejemplo.com"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          onKeyDown={(e) => e.key === "Enter" && pedirCodigo()}
-        />
-      </div>
-      {error && <div className="err">{error}</div>}
-      <button type="button" className="btn" onClick={pedirCodigo} disabled={enviando}>
-        {enviando ? "Enviando..." : "Enviarme un código por correo"}
-      </button>
-    </div>
+    </>
   );
 }

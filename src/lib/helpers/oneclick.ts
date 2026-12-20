@@ -37,6 +37,19 @@ export function conservaTarjetaAlReinscribir(fila: { estado: string; tbkUser?: s
  * tokens de Transbank son alfanuméricos, así que el "#" no choca con uno. */
 export const MARCA_SOLO_TARJETA = "#solo";
 
+/** Lo que queda en tokenInscripcion cuando Transbank devuelve la inscripción
+ * sin tarjeta: qué quería el cliente. El estado no alcanza ("cancelada" es lo
+ * mismo que una baja y que una tarjeta guardada que falló, y la "suspendida" se
+ * conserva). Lo lee el aviso del mesón (ver planAMedias); la siguiente
+ * inscripción o baja lo pisa. Los tokens de Transbank son alfanuméricos, así
+ * que el ":" no choca con uno. */
+export const INSCRIPCION_FALLIDA = { plan: "fallida:plan", soloTarjeta: "fallida:tarjeta" } as const;
+
+/** true si lo guardado en tokenInscripcion es la marca de arriba y no un token. */
+export function esMarcaInscripcionFallida(token: string | null | undefined): boolean {
+  return token === INSCRIPCION_FALLIDA.plan || token === INSCRIPCION_FALLIDA.soloTarjeta;
+}
+
 /** true si esta inscripción en vuelo solo guarda la tarjeta y no debe cobrar al
  * volver de Transbank — venga el bit por el estado (inscripción de una fila sin
  * tarjeta) o por la marca del token (re-inscripción sobre una que ya cobra). */

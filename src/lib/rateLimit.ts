@@ -32,6 +32,17 @@ export async function rateLimited(key: string, limite: number, ventanaMs: number
   }
 }
 
+/** Vuelve a cero el contador: para las rutas que piden la clave en cada
+ * operación, donde una tanda de aciertos no es alguien adivinando. */
+export async function olvidarIntentos(key: string): Promise<void> {
+  golpes.delete(key);
+  try {
+    await getDb().execute(sql`delete from rate_limits where clave = ${key}`);
+  } catch (error) {
+    console.error("No se pudo reiniciar el límite de intentos", error);
+  }
+}
+
 /** Respaldo por instancia (ventana deslizante) para cuando la base no responde. */
 const golpes = new Map<string, number[]>();
 

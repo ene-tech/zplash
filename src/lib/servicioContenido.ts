@@ -11,6 +11,16 @@ export interface ServicioContenido {
   imagen?: string;
   /** Rótulo chico sobre el título en /servicios/[id]. Sin él dice "Detailing". */
   eyebrow?: string;
+  /** Frase corta bajo el título en la primera pantalla (AgendarPorPantallas). Sin ella va la descripción. */
+  bajada?: string;
+  /** Foto de fondo de las pantallas: vertical para el celular y ancha para escritorio. Sin ella va `imagen`. */
+  fondo?: { alto: string; ancho: string; pie?: string };
+  /** Qué incluye, en viñetas cortas, para la pantalla de servicio (AgendarPorPantallas). Sin ellas va la descripción. */
+  puntos?: string[];
+  /** Producto que se aplica, con su foto en public/. */
+  producto?: { nombre: string; foto: string };
+  /** Lo que se lleva gratis al agendar: anuncio sobre el resumen final (AgendarPorPantallas). */
+  regalo?: string;
 }
 
 export const IMAGEN_SERVICIO_GENERICA = "/fondo-producto.jpg";
@@ -40,24 +50,39 @@ export const SERVICIO_CONTENIDO: Record<string, ServicioContenido> = {
   "chasis-grafitado": {
     eyebrow: "Cuidado del chasis",
     imagen: "/servicios/chasis-grafitado-real.jpg",
+    bajada: "Sacamos el barro, la grasa y el óxido de los bajos de tu auto. Agendas gratis y pagas en el local.",
+    // El "después" de las fotos del local visto desde más lejos, con el auto
+    // completo (pedido del dueño, 19-dic-2026). El entorno lo completó Gemini y
+    // el chasis lleva Ducha Grafitada: por eso el pie dice "referencial".
+    fondo: {
+      alto: "/servicios/chasis-completo-alto-v3.jpg",
+      ancho: "/servicios/chasis-completo-ancho-v3.jpg",
+      pie: "Foto: chasis con Ducha Grafitada, imagen referencial.",
+    },
+    puntos: ["Limpieza de grasas y aceites", "Limpieza de residuos férricos y óxidos"],
+    // El mesón lo da como pasada por el túnel de la cita del día (IDS_SERVICIOS_TUNEL_LIBRE).
+    regalo: "Tienes un lavado gratis para usar después de tu lavado de chasis",
     descripcion:
       "Levantamos el vehículo en elevador, lavamos los bajos con hidrolavadora y aplicamos una ducha química alcalina que retira barro, grasa y aceite, y luego una ducha química ácida que retira el óxido. Se termina con un enjuague.",
   },
   "ducha-grafitada": {
     eyebrow: "Cuidado del chasis",
     imagen: "/servicios/ducha-grafitada-antes-despues.jpg",
+    puntos: ["Protege contra la corrosión por 6 meses", "Protege y lubrica gomas, bujes y soportes", "Reduce ruidos"],
+    producto: { nombre: "Lubristone Grafitada Transparente", foto: "/servicios/lubristone-grafitada.jpg" },
     descripcion:
-      "Se agrega a un Lavado de Chasis: ducha grafitada de color negro que deja el chasis protegido contra la corrosión por 6 meses, y lubricación de los bujes de goma y los soportes bajo el motor y el chasis.",
+      "Se agrega a un Lavado de Chasis: ducha grafitada transparente que deja el chasis protegido contra la corrosión por 6 meses, y lubricación de los bujes de goma y los soportes bajo el motor y el chasis.",
   },
   "transformador-oxido-wurth": {
     eyebrow: "Cuidado del chasis",
-    imagen: "/servicios/transformador-oxido-wurth.jpg",
+    imagen: "/servicios/transformador-oxido-wurth-v3.jpg",
+    puntos: ["Convierte el óxido superficial en una capa protectora", "Protege contra la corrosión", "Deja el chasis pintado"],
     descripcion:
-      "Para vehículos con principios de óxido. Se agrega a un Lavado de Chasis: aplicamos el recubrimiento transformador de óxido Würth, que convierte el óxido superficial en una capa protectora.",
+      "Para vehículos con principios de óxido. Se agrega a un Lavado de Chasis: pintamos el chasis con un anticorrosivo de triple acción, que convierte el óxido superficial en una capa protectora.",
   },
   "antigravilla-bajos": {
     eyebrow: "Cuidado del chasis",
-    imagen: "/servicios/antigravilla-bajos.jpg",
+    imagen: "/servicios/antigravilla-bajos-v3.jpg",
     descripcion:
       "Se agrega a un Lavado de Chasis: aplicación de antigravilla y protector de bajos, que protege el chasis de los golpes de piedras y de la corrosión.",
   },

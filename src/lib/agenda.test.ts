@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { diaSemanaDe, esRetrocesoInvalido, lunesDe, puedeIngresarTunelDetailing, seSuperponen, validarDisponibilidad } from "./agenda";
-import type { BloqueoAgenda, Cita, HorarioAgenda } from "@/types";
+import {
+  autoYTamanoDeNota,
+  avisoPagoWeb,
+  diaSemanaDe,
+  esRetrocesoInvalido,
+  lunesDe,
+  notaReservaWeb,
+  notasDeHoraPagada,
+  puedeIngresarTunelDetailing,
+  seSuperponen,
+  validarDisponibilidad,
+  ventasPorCita,
+} from "./agenda";
+import type { BloqueoAgenda, Cita, HorarioAgenda, Venta } from "@/types";
 
 function horario(diaSemana: number, horaInicio: string, horaFin: string): HorarioAgenda {
   return { id: "h" + diaSemana + horaInicio, diaSemana, horaInicio, horaFin };
@@ -113,6 +125,59 @@ describe("esRetrocesoInvalido", () => {
   it("no restringe estados fuera de la secuencia (finales)", () => {
     expect(esRetrocesoInvalido("retirado", "agendado")).toBe(false);
     expect(esRetrocesoInvalido("listo_entrega", "cancelada")).toBe(false);
+  });
+});
+
+describe("ventasPorCita y avisoPagoWeb", () => {
+  const venta = (v: Partial<Venta>) => ({ id: "wp-1", precio: 53982, creadoPor: "Automático (Webpay)", citaId: "c1", ...v }) as Venta;
+  const deLaHora = (...ventas: Venta[]) => ventasPorCita(ventas).get("c1");
+  const DEL_MESON = venta({ id: "v1", creadoPor: "Pedro" });
+
+  it("avisa el pago web de la hora, no lo cobrado en el mesón", () => {
+    expect(avisoPagoWeb("agendado", deLaHora(venta({})))).toEqual({ cls: "ok", texto: "Pagada en la web: $53.982" });
+    expect(avisoPagoWeb("agendado", deLaHora(DEL_MESON))).toBeNull();
+    expect(avisoPagoWeb("agendado", deLaHora(venta({ citaId: undefined })))).toBeNull();
+  });
+
+  it("para saber si falta cobrarla cuenta también lo del mesón", () => {
+    expect(deLaHora(DEL_MESON)).toHaveLength(1);
+    expect(deLaHora()).toBeUndefined();
+  });
+
+  it("sigue pagada con una devolución parcial y deja de estarlo con la total", () => {
+    const devolucion = (precio: number) => venta({ id: "reembolso-wp-1", precio, creadoPor: "Automático (Reembolso)", citaId: undefined });
+    expect(deLaHora(venta({}), devolucion(-10000))).toHaveLength(1);
+    expect(deLaHora(venta({}), devolucion(-53982))).toBeUndefined();
+  });
+
+  it("marca en rojo lo que hay que devolver: pagada dos veces, en la web y en el local, o con la hora cancelada", () => {
+    expect(avisoPagoWeb("agendado", deLaHora(venta({}), venta({ id: "wp-2" })))).toMatchObject({ cls: "bad" });
+    expect(avisoPagoWeb("agendado", deLaHora(DEL_MESON, venta({})))).toMatchObject({ cls: "bad" });
+    expect(avisoPagoWeb("cancelada", deLaHora(venta({})))).toMatchObject({ cls: "bad" });
+  });
+});
+
+describe("notasDeHoraPagada", () => {
+  it("saca lo de cobrar en el local y conserva el auto y el tamaño", () => {
+    const pagada = "Agendada en la web · Toyota Hilux · tamaño L · PAGADA en la web";
+    expect(notasDeHoraPagada("Agendada en la web sin pago · Toyota Hilux · tamaño L · se cobra en el local")).toBe(pagada);
+    expect(notasDeHoraPagada(pagada)).toBe(pagada);
+    expect(notasDeHoraPagada(undefined)).toBeNull();
+  });
+});
+
+describe("nota de una hora agendada en la web", () => {
+  it("el mesón lee de vuelta el auto y el tamaño", () => {
+    expect(autoYTamanoDeNota(notaReservaWeb("RAM 2500", "xl"))).toEqual({ auto: "RAM 2500", tamano: "xl" });
+    expect(autoYTamanoDeNota(notaReservaWeb("Toyota Yaris", "s"))).toEqual({ auto: "Toyota Yaris", tamano: "s" });
+    expect(autoYTamanoDeNota(notaReservaWeb(null, "l"))).toEqual({ auto: "", tamano: "l" });
+    expect(autoYTamanoDeNota(notasDeHoraPagada(notaReservaWeb("RAM 2500", "xl"))!)).toEqual({ auto: "RAM 2500", tamano: "xl" });
+  });
+
+  it("sin tamaño en la nota no inventa uno", () => {
+    for (const nota of [undefined, "", "Cliente frecuente", notaReservaWeb()]) {
+      expect(autoYTamanoDeNota(nota)).toEqual({ auto: "", tamano: null });
+    }
   });
 });
 

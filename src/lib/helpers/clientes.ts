@@ -195,13 +195,19 @@ export function patchDeCliente(anterior: Cliente | undefined, siguiente: Cliente
  * (sin estos campos, ej. un `cliente` cargado antes de esta feature) nunca
  * borra sin querer una solicitud real al guardar cambios de otro tipo.
  *
+ * `pendienteOcupada`: la patente pedida ya tiene su propia ficha. Ahí el
+ * cambio tampoco se aplica (clientes.patente es única: el UPDATE fallaba entero
+ * y se llevaba la renovación, con la tarjeta ya cobrada); el plan se renueva
+ * igual y la solicitud queda pendiente para fusionar las fichas a mano.
+ *
  * Se usa desde dataAccess/clientes.ts::upsertClientes (con `anterior` recién
  * leído de la base) y replicado a mano en @/lib/pagos/aplicarPagoAprobado
  * (que no pasa por upsertClientes).
  */
 export function resolverPatentePendiente(
   anterior: Cliente | undefined,
-  nuevo: ClientePatch
+  nuevo: ClientePatch,
+  pendienteOcupada = false
 ): { fila: ClientePatch; patenteAnterior?: string } {
   if (!anterior?.patentePendiente) return { fila: nuevo };
 
@@ -209,7 +215,7 @@ export function resolverPatentePendiente(
   const vencNuevoTime = nuevo.vencimiento ? new Date(nuevo.vencimiento).getTime() : null;
   const renovado = vencNuevoTime !== null && (vencAnteriorTime === null || vencNuevoTime > vencAnteriorTime);
 
-  if (!renovado) {
+  if (!renovado || pendienteOcupada) {
     return { fila: { ...nuevo, patentePendiente: anterior.patentePendiente, patentePendienteDesde: anterior.patentePendienteDesde } };
   }
 

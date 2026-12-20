@@ -5,9 +5,14 @@ import { puedeBorrarCategoriaInventario } from "@/lib/helpers";
 import { sesionActual, tieneModulo } from "@/lib/session";
 import type { CategoriaProducto, Producto } from "@/types";
 
-export async function upsertProductos(rows: Producto[]): Promise<boolean> {
+export async function leerStockProducto(id: string): Promise<number | null> {
+  if (!(await tieneModulo("inventario"))) return null;
+  return dataAccess.leerStockProducto(id);
+}
+
+export async function upsertProductos(rows: Producto[], sinTocarStock: string[] = []): Promise<boolean> {
   if (!(await tieneModulo("inventario"))) return false;
-  return dataAccess.upsertProductos(rows);
+  return dataAccess.upsertProductos(rows, sinTocarStock);
 }
 
 export async function deleteProductos(ids: string[]): Promise<boolean> {

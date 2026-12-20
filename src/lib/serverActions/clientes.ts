@@ -154,10 +154,23 @@ export async function revisarContactoCliente(clienteId: string): Promise<FallasC
   return cliente ? dataAccess.fallasContactoCliente(cliente) : null;
 }
 
-export async function upsertClientes(patches: ClientePatch[]): Promise<boolean> {
+export async function upsertClientes(recibidos: ClientePatch[]): Promise<boolean> {
+  const conModuloClientes = await tieneModulo("clientes");
+  // El cambio de patente se pide por solicitarCambioPatente, que exige el
+  // módulo "clientes". Sin él se descarta (no se rechaza: una copia vieja de la
+  // ficha no puede trabar una renovación): si se guardara, la renovación
+  // siguiente pasaría la ficha y su tarjeta a la patente que eligió el operador.
+  const patches = conModuloClientes
+    ? recibidos
+    : recibidos.map((patch) => {
+        const limpio = { ...patch };
+        delete limpio.patentePendiente;
+        delete limpio.patentePendienteDesde;
+        return limpio;
+      });
   const anteriores = await dataAccess.getClientesByIds(patches.map((p) => p.id));
   const porId = new Map(anteriores.map((c) => [c.id, c]));
-  if (!(await tieneModulo("clientes")) && !(await esCambioPermitidoSinModuloClientes(patches, porId))) return false;
+  if (!conModuloClientes && !(await esCambioPermitidoSinModuloClientes(patches, porId))) return false;
   const sesion = await sesionActual();
   if (!sesion) return false;
   // La UI (ClientModal/BulkModal) ya exige nombre y patente válida antes de
@@ -206,8 +219,17 @@ export async function upsertClientes(patches: ClientePatch[]): Promise<boolean> 
   // CAMPOS_VENTA_PLAN_SIN_MODULO_CLIENTES, este swap nunca debe bloquearse
   // por falta del módulo "clientes".
   const cambiosPatente: { cliente: ClientePatch; patenteAnterior: string }[] = [];
+  const ocupadas = await dataAccess.patentesOcupadas(
+    patches.flatMap((patch) => {
+      const pendiente = patch.vencimiento ? porId.get(patch.id)?.patentePendiente : undefined;
+      return pendiente ? [pendiente] : [];
+    })
+  );
   const parchesResueltos = patches.map((patch) => {
-    const { fila, patenteAnterior } = resolverPatentePendiente(porId.get(patch.id), patch);
+    const anterior = porId.get(patch.id);
+    const ocupante = ocupadas.get(anterior?.patentePendiente ?? "");
+    const ocupada = !!ocupante && ocupante !== patch.id;
+    const { fila, patenteAnterior } = resolverPatentePendiente(anterior, patch, ocupada);
     if (patenteAnterior) cambiosPatente.push({ cliente: fila, patenteAnterior });
     return fila;
   });
@@ -298,6 +320,12 @@ export async function fusionarClientes(viejoId: string, nuevoId: string): Promis
   const sesion = await sesionActual();
   if (!sesion) return { ok: false, error: "Sin sesión" };
   return dataAccess.fusionarClientes(viejoId, nuevoId, sesion.nombre);
+}
+
+/** Lo pregunta la lista de clientes antes de confirmar el borrado. */
+export async function motivoNoBorrarCliente(id: string): Promise<string | null> {
+  if (!(await tieneModulo("clientes"))) return "Sin permiso para borrar fichas.";
+  return dataAccess.motivoNoBorrarCliente(id);
 }
 
 export async function deleteClientes(ids: string[]): Promise<boolean> {

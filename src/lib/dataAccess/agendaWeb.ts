@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq, gte, like, lt, ne, or, sql } from "drizzle-orm";
 import type { DbOrTx } from "@/db";
 import { bloqueosAgenda, citaServicios, citas, clientes, config, horariosAgenda, precios, preciosTamano, servicios } from "@/db/schema";
+import { notaReservaWeb } from "@/lib/agenda";
 import {
   ADICIONALES_AGENDA_WEB,
   DIAS_AGENDA_WEB,
@@ -17,7 +18,7 @@ import {
   sumarDiasYMD,
 } from "@/lib/agendaWeb";
 import { duracionCita, uid } from "@/lib/helpers";
-import { TAMANO_LABEL, TAMANOS_VEHICULO, type TamanoVehiculo } from "@/types";
+import { TAMANOS_VEHICULO, type TamanoVehiculo } from "@/types";
 
 export const esTamano = (t: unknown): t is TamanoVehiculo => TAMANOS_VEHICULO.includes(t as TamanoVehiculo);
 
@@ -194,7 +195,7 @@ export async function reservarSinPago(
       fechaHora,
       duracionMinutos: r.duracion,
       estado: "agendado",
-      notas: `Agendada en la web sin pago${r.auto ? ` · ${r.auto}` : ""}${r.tamano ? ` · tamaño ${TAMANO_LABEL[r.tamano]}` : ""} · se cobra en el local`,
+      notas: notaReservaWeb(r.auto, r.tamano),
       origen: "publico",
       creadoPor: "Web",
     });

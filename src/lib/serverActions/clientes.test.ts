@@ -16,9 +16,11 @@ vi.mock("@/lib/whatsapp/reglas", () => ({ evaluarReglasPorCambioPatente: async (
 
 const mockGetClientesByIds = vi.fn();
 const mockUpsertClientes = vi.fn();
+const mockPatentesOcupadas = vi.fn();
 vi.mock("@/lib/dataAccess", () => ({
   getClientesByIds: (ids: string[]) => mockGetClientesByIds(ids),
   upsertClientes: (n: unknown, a: unknown) => mockUpsertClientes(n, a),
+  patentesOcupadas: (p: string[]) => mockPatentesOcupadas(p),
 }));
 
 const { upsertClientes } = await import("./clientes");
@@ -41,6 +43,44 @@ beforeEach(() => {
   mockUpsertClientes.mockReset();
   mockUpsertClientes.mockResolvedValue(true);
   mockGetClientesByIds.mockReset();
+  mockPatentesOcupadas.mockReset();
+  mockPatentesOcupadas.mockResolvedValue(new Map());
+});
+
+describe("upsertClientes: renovar con un cambio de patente pendiente", () => {
+  const conCambio = ficha({ plan: "Plan X5", vencimiento: "2026-12-10", patentePendiente: "WXYZ98", patentePendienteDesde: "2026-12-01" });
+  const renovacion = { id: "c1", vencimiento: "2027-01-10" };
+  const escrito = () => mockUpsertClientes.mock.calls[0][1][0].patch;
+
+  it("aplica la patente nueva si está libre", async () => {
+    mockGetClientesByIds.mockResolvedValue([conCambio]);
+    expect(await upsertClientes([renovacion])).toBe(true);
+    expect(mockPatentesOcupadas).toHaveBeenCalledWith(["WXYZ98"]);
+    expect(escrito()).toMatchObject({ vencimiento: "2027-01-10", patente: "WXYZ98", patentePendiente: null });
+  });
+
+  it("si la patente nueva ya tiene ficha, renueva igual y deja el cambio pendiente", async () => {
+    mockGetClientesByIds.mockResolvedValue([conCambio]);
+    mockPatentesOcupadas.mockResolvedValue(new Map([["WXYZ98", "c2"]]));
+    expect(await upsertClientes([renovacion])).toBe(true);
+    expect(escrito()).toMatchObject({ vencimiento: "2027-01-10", patentePendiente: "WXYZ98" });
+    expect(escrito().patente).toBeUndefined();
+  });
+
+  it("si ya le pusieron la patente nueva a mano, no choca consigo misma: cierra la solicitud", async () => {
+    mockGetClientesByIds.mockResolvedValue([{ ...conCambio, patente: "WXYZ98" }]);
+    mockPatentesOcupadas.mockResolvedValue(new Map([["WXYZ98", "c1"]]));
+    expect(await upsertClientes([renovacion])).toBe(true);
+    expect(escrito()).toMatchObject({ patente: "WXYZ98", patentePendiente: null });
+  });
+});
+
+describe("upsertClientes: un operador no elige la patente nueva", () => {
+  it("descarta patentePendiente si la sesión no tiene el módulo clientes", async () => {
+    mockGetClientesByIds.mockResolvedValue([ficha()]);
+    expect(await upsertClientes([{ id: "c1", visitas: 3, patentePendiente: "WXYZ98", patentePendienteDesde: "2026-12-01" }])).toBe(true);
+    expect(mockUpsertClientes.mock.calls[0][1][0].patch).toEqual({ id: "c1", visitas: 3 });
+  });
 });
 
 describe("upsertClientes: datos de factura desde el mesón", () => {
