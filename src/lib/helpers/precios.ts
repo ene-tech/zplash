@@ -886,20 +886,38 @@ export function ventaUpgradeDescuentoElegible(
   return ultima?.viaCupon ? ultima : undefined;
 }
 
-function ultimoLavadoSinUpgrade(ventas: Venta[], clienteId: string, horasVentana: number, ahora: Date): Venta | undefined {
-  const delCliente = ventas.filter((v) => v.clienteId === clienteId);
-  const ultima = delCliente
-    .filter(esVentaLavadoUnicoUpgradable)
+function ultimoLavadoUpgradable(ventas: Venta[], clienteId: string): Venta | undefined {
+  return ventas
+    .filter((v) => v.clienteId === clienteId && esVentaLavadoUnicoUpgradable(v))
     .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0];
+}
+
+function ultimoLavadoSinUpgrade(ventas: Venta[], clienteId: string, horasVentana: number, ahora: Date): Venta | undefined {
+  const ultima = ultimoLavadoUpgradable(ventas, clienteId);
   if (!ultima) return undefined;
-  const desde = new Date(ultima.fecha).getTime();
-  if (ahora.getTime() - desde > horasVentana * 3600 * 1000) return undefined;
-  // startsWith en los dos: la venta del mesón es la clave pelada y la de la
-  // web le suma " (Web)" (ver aplicarRetornoWebpay). Sin eso un upgrade pagado
-  // por la web dejaba el lavado otra vez "elegible" y se podía comprar dos veces.
-  const esUpgrade = (tipo: string) => tipo.startsWith(UPGRADE_PACK_KEY) || tipo.startsWith(UPGRADE_DESCUENTO_KEY);
-  if (delCliente.some((v) => esUpgrade(v.tipo) && new Date(v.fecha).getTime() >= desde)) return undefined;
-  return ultima;
+  if (ahora.getTime() - new Date(ultima.fecha).getTime() > horasVentana * 3600 * 1000) return undefined;
+  return upgradeYaComprado(ventas, clienteId) ? undefined : ultima;
+}
+
+/** ¿Es la venta de uno de los dos upgrades del lavado único? startsWith: la
+ * venta del mesón es la clave pelada y la de la web le suma " (Web)" (ver
+ * aplicarRetornoWebpay). */
+export function esVentaUpgradeLavado(tipo: string): boolean {
+  return tipo.startsWith(UPGRADE_PACK_KEY) || tipo.startsWith(UPGRADE_DESCUENTO_KEY);
+}
+
+/**
+ * La venta del upgrade que ya completó el último lavado único del cliente, o
+ * undefined si ese lavado sigue sin completar. A diferencia de las de arriba
+ * no mira la ventana de horas: responde solo "¿ya lo compró?", que es lo que
+ * hay que volver a preguntar justo antes de cobrar (ver conUpgradeSinRepetir y
+ * upgradeYaVendido) — un pago empezado a tiempo no se rechaza por tardar.
+ */
+export function upgradeYaComprado(ventas: Venta[], clienteId: string): Venta | undefined {
+  const lavado = ultimoLavadoUpgradable(ventas, clienteId);
+  if (!lavado) return undefined;
+  const desde = new Date(lavado.fecha).getTime();
+  return ventas.find((v) => v.clienteId === clienteId && esVentaUpgradeLavado(v.tipo) && new Date(v.fecha).getTime() >= desde);
 }
 
 /**

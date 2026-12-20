@@ -3,7 +3,7 @@ import { and, eq, gte, isNotNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pagosWebpay } from "@/db/schema";
 import { rechazoSiNoEsCron } from "@/lib/cron";
-import { aplicarRetornoWebpay, conciliarCobrosPlan, conciliarComprasOneclick } from "@/lib/pagos";
+import { aplicarRetornoWebpay, conciliarCobrosPlan, conciliarComprasOneclick, conUpgradeSinRepetir, UPGRADE_REPETIDO } from "@/lib/pagos";
 import { webpayTransaction } from "@/lib/transbank";
 
 export const runtime = "nodejs";
@@ -28,6 +28,11 @@ const SIN_PAGO = new Set(["INITIALIZED", "FAILED", "REVERSED", "NULLIFIED"]);
  * veces. Si Transbank dice que no hubo pago queda "anulada" para no volver a
  * consultarla; si no contesta, se deja para la próxima vuelta: nunca se anula
  * un pago sin que Transbank lo confirme.
+ *
+ * La excepción es el upgrade que el lavado ya tiene (ver conUpgradeSinRepetir):
+ * ese no se confirma, y queda "anulada". Si Transbank lo da por AUTHORIZED es
+ * que el retorno ya lo había confirmado y se perdió la escritura: está cobrado,
+ * así que se aplica igual, que es mejor que dejar al cliente sin nada.
  */
 export async function GET(request: NextRequest) {
   const rechazo = rechazoSiNoEsCron(request);
@@ -50,16 +55,19 @@ export async function GET(request: NextRequest) {
   const resultados: { buyOrder: string; resultado: string }[] = [];
   for (const { buyOrder, token } of pendientes) {
     try {
-      let commit: { response_code: number; authorization_code?: string; amount: number } | null = null;
-      try {
-        commit = await webpayTransaction().commit(token as string);
-      } catch {
-        // Ya confirmado (por el retorno) o vencido/abandonado: lo dice status().
-      }
-      if (commit) {
+      const confirmado = await conUpgradeSinRepetir(buyOrder, async () => {
+        let commit: { response_code: number; authorization_code?: string; amount: number };
+        try {
+          commit = await webpayTransaction().commit(token as string);
+        } catch {
+          // Ya confirmado (por el retorno) o vencido/abandonado: lo dice status().
+          return null;
+        }
         console.error("Pago Webpay que el retorno no alcanzó a confirmar — conciliado", buyOrder, commit.response_code);
-        const r = await aplicarRetornoWebpay(buyOrder, commit);
-        resultados.push({ buyOrder, resultado: r.tipo });
+        return (await aplicarRetornoWebpay(buyOrder, commit)).tipo;
+      });
+      if (confirmado && confirmado !== UPGRADE_REPETIDO) {
+        resultados.push({ buyOrder, resultado: confirmado });
         continue;
       }
       const st = await webpayTransaction().status(token as string);

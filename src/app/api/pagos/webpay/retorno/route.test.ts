@@ -22,7 +22,13 @@ vi.mock("@/db", () => ({
 const commit = vi.fn();
 vi.mock("@/lib/transbank", () => ({ webpayTransaction: () => ({ commit: (t: string) => commit(t) }) }));
 const aplicarRetornoWebpay = vi.fn(() => Promise.resolve({ tipo: "ok" }));
-vi.mock("@/lib/pagos", () => ({ aplicarRetornoWebpay: () => aplicarRetornoWebpay(), TIPOS_PROMO_CUENTA: new Set<string>() }));
+let repetido = false;
+vi.mock("@/lib/pagos", () => ({
+  aplicarRetornoWebpay: () => aplicarRetornoWebpay(),
+  TIPOS_PROMO_CUENTA: new Set<string>(),
+  UPGRADE_REPETIDO: "upgrade-repetido",
+  conUpgradeSinRepetir: (_b: string, confirmar: () => unknown) => (repetido ? Promise.resolve("upgrade-repetido") : confirmar()),
+}));
 
 import { GET } from "./route";
 
@@ -46,5 +52,16 @@ describe("GET /api/pagos/webpay/retorno", () => {
     expect(commit).toHaveBeenCalledWith("tok1");
     expect(aplicarRetornoWebpay).toHaveBeenCalled();
     expect(res.headers.get("location")).toContain("estado=ok");
+  });
+
+  it("upgrade que el lavado ya tiene (dos pagos a la vez): no confirma, así Transbank no cobra", async () => {
+    previo = [{ buyOrder: "wp2", estado: "iniciada", tipo: "upgrade_pack" }];
+    repetido = true;
+    const res = await GET(retorno("tok2"));
+    repetido = false;
+    expect(commit).not.toHaveBeenCalled();
+    expect(aplicarRetornoWebpay).not.toHaveBeenCalled();
+    expect(res.headers.get("location")).toContain("estado=upgrade_repetido");
+    expect(res.headers.get("location")).toContain("origen=cuenta");
   });
 });

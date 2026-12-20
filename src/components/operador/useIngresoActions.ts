@@ -3,8 +3,8 @@
 import { useRef } from "react";
 import { useApp } from "@/context/AppContext";
 import { entregarPromoLavados, entregarPromoRecompra2, entregarPromoVip, entregarUpgradeDescuento, entregarUpgradePack, registrarIngreso, registrarIngresoCupon, registrarIngresoDetailing, registrarIngresoLavadoWeb } from "@/lib/logic";
-import { LAVADO_EXTRA_PLAN_TIPO, diaCaja, normPlate, planStatus, MSG_TICKET_YA_PASO_HOY, PROMOS_LAVADOS, PROMO_RECOMPRA_2_KEY, PROMO_VIP_KEY, TICKETS_VIP_PATENTE, SOLO_TUNEL_KEY, patenteYaPasoHoy, TICKETS_UPGRADE_DESCUENTO, TICKETS_UPGRADE_PACK, precioSoloTunel, UPGRADE_DESCUENTO_KEY, UPGRADE_PACK_KEY, ZONA_ASPIRADO_KEY, precioZonaAspirado, marcarDescuentoUsado, patenteAutorizadaParaCupon, restriccionDeUso, precioPromoLavados, uid, uidVenta, ingresoConGarantia, type EstadoReingresoPlan, type IdPromoLavados } from "@/lib/helpers";
-import { upsertEmpresas } from "@/lib/serverActions";
+import { LAVADO_EXTRA_PLAN_TIPO, diaCaja, fmtFecha, fmtHora, normPlate, planStatus, MSG_TICKET_YA_PASO_HOY, PROMOS_LAVADOS, PROMO_RECOMPRA_2_KEY, PROMO_VIP_KEY, TICKETS_VIP_PATENTE, SOLO_TUNEL_KEY, patenteYaPasoHoy, TICKETS_UPGRADE_DESCUENTO, TICKETS_UPGRADE_PACK, precioSoloTunel, UPGRADE_DESCUENTO_KEY, UPGRADE_PACK_KEY, ZONA_ASPIRADO_KEY, precioZonaAspirado, marcarDescuentoUsado, patenteAutorizadaParaCupon, restriccionDeUso, precioPromoLavados, uid, uidVenta, ingresoConGarantia, type EstadoReingresoPlan, type IdPromoLavados } from "@/lib/helpers";
+import { upgradeYaVendido, upsertEmpresas } from "@/lib/serverActions";
 import { conReglaVigente } from "./reglaVigente";
 import type { AppData, Cita, Cliente, Cupon, PagoInfo, Venta } from "@/types";
 import { ERROR_GUARDADO_INGRESO } from "./useOperadorFoundResult";
@@ -402,6 +402,16 @@ export function useIngresoActions(
   const cobrarPromoRecompra2 = (cliente: Cliente, precio: number) =>
     cobrarRecompra(cliente, precio, PROMO_RECOMPRA_2_KEY, "2 lavados para su auto", entregarPromoRecompra2);
 
+  // El upgrade va una vez por lavado, y el cliente pudo comprarlo en la web (o
+  // en otro equipo) con esta pantalla ya abierta: se pregunta a la base al abrir
+  // el cobro, y otra vez si el guardado lo rechaza (ver duplicaUpgradeLavado).
+  const revisarUpgrade = async (cliente: Cliente): Promise<string | null> => {
+    const v = await upgradeYaVendido(cliente.id);
+    if (!v) return null;
+    const donde = v.tipo.endsWith("(Web)") ? "en la web" : `en el local${v.creadoPor ? ` (${v.creadoPor})` : ""}`;
+    return `Este lavado ya tiene su upgrade: se compró ${donde} el ${fmtFecha(v.fecha)} a las ${fmtHora(v.fecha)}. No lo cobres de nuevo; recarga la página para ver sus tickets.`;
+  };
+
   // Upgrade a Promo 4 Lavados (ver UPGRADE_PACK_KEY): cobra el adicional y
   // deja los 3 tickets que le faltan al lavado único que ya pagó. Sin
   // cupón, como los packs.
@@ -412,6 +422,7 @@ export function useIngresoActions(
         monto: upgrade.precio,
         descripcion: `${TICKETS_UPGRADE_PACK} lavados más (Promo 4 lavados) para ${cliente.nombre} (${cliente.patente})`,
         cliente,
+        revisarAntes: () => revisarUpgrade(cliente),
         onConfirm: async (pago: PagoInfo) => {
           const venta: Venta = {
             id: uidVenta(),
@@ -430,7 +441,8 @@ export function useIngresoActions(
           const patch = entregarUpgradePack(data, cliente, upgrade.lavado, upgrade.precio, ui.perfilActual?.nombre);
           const ok = await commitConFicha({ ...patch, ventas: [venta, ...data.ventas] }, cliente, pago);
           if (!ok) {
-            setGuardarErr(ERROR_GUARDADO_INGRESO);
+            const yaVendido = await revisarUpgrade(cliente).catch(() => null);
+            setGuardarErr(yaVendido ? `${yaVendido} Si el cliente alcanzó a pagar dos veces, devuélvele una.` : ERROR_GUARDADO_INGRESO);
             return;
           }
           clearPlate();
@@ -449,6 +461,7 @@ export function useIngresoActions(
         monto: upgrade.precio,
         descripcion: `${TICKETS_UPGRADE_DESCUENTO} lavados más (lavado con descuento) para ${cliente.nombre} (${cliente.patente})`,
         cliente,
+        revisarAntes: () => revisarUpgrade(cliente),
         onConfirm: async (pago: PagoInfo) => {
           const venta: Venta = {
             id: uidVenta(),
@@ -467,7 +480,8 @@ export function useIngresoActions(
           const patch = entregarUpgradeDescuento(data, cliente, upgrade.precio, ui.perfilActual?.nombre);
           const ok = await commitConFicha({ ...patch, ventas: [venta, ...data.ventas] }, cliente, pago);
           if (!ok) {
-            setGuardarErr(ERROR_GUARDADO_INGRESO);
+            const yaVendido = await revisarUpgrade(cliente).catch(() => null);
+            setGuardarErr(yaVendido ? `${yaVendido} Si el cliente alcanzó a pagar dos veces, devuélvele una.` : ERROR_GUARDADO_INGRESO);
             return;
           }
           clearPlate();

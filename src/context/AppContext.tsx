@@ -437,7 +437,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (ventaDuplicada || diaCerrado || !enTurno) {
       console.error(
         ventaDuplicada
-          ? "Venta de plan duplicada (otra máquina ya la registró): se aborta el commit completo"
+          ? "Venta duplicada de plan o de upgrade (otra máquina o la web ya la registró): se aborta el commit completo"
           : diaCerrado
             ? "Venta o ingreso nuevo en un día con la caja cerrada: se aborta el commit completo"
             : "Ingreso nuevo de un operador que no está en turno: se aborta el commit completo"

@@ -1,7 +1,7 @@
 "use server";
 
 import * as dataAccess from "@/lib/dataAccess";
-import { MODULOS_CREAN_VENTAS, MODULOS_EDITAN_VENTAS, puedeCerrarCaja } from "@/lib/helpers";
+import { MODULOS_CREAN_VENTAS, MODULOS_EDITAN_VENTAS, puedeCerrarCaja, upgradeYaComprado } from "@/lib/helpers";
 import { sesionActual, tieneAlgunModulo, tieneSesionValida } from "@/lib/session";
 import type { Venta } from "@/types";
 
@@ -24,7 +24,19 @@ export async function hayVentaPlanDuplicada(rows: Venta[]): Promise<boolean> {
   // Mismo permiso que el insert que precede: si no vas a poder insertar, no
   // tienes por qué poder sondear qué ventas de plan tiene un cliente.
   if (!(await tieneAlgunModulo(MODULOS_CREAN_VENTAS))) return false;
-  return dataAccess.duplicaVentaPlanReciente(rows);
+  // El upgrade repetido se corta solo acá y no también en insertVentas: los
+  // tickets se graban antes que la venta (ver commit en AppContext), y
+  // rechazarla recién ahí los dejaría entregados sin venta.
+  return (await dataAccess.duplicaVentaPlanReciente(rows)) || (await dataAccess.duplicaUpgradeLavado(rows));
+}
+
+/** La venta del upgrade que ya tiene el último lavado del cliente, o null. El
+ * mesón la pregunta al abrir el cobro y cuando un guardado falla: su copia de
+ * las ventas puede ser de antes de que el cliente lo comprara en la web. */
+export async function upgradeYaVendido(clienteId: string): Promise<Pick<Venta, "tipo" | "fecha" | "creadoPor"> | null> {
+  if (!(await tieneAlgunModulo(MODULOS_CREAN_VENTAS))) return null;
+  const venta = await dataAccess.conCandadoUpgrade(clienteId, async (previas) => upgradeYaComprado(previas, clienteId));
+  return venta ? { tipo: venta.tipo, fecha: venta.fecha, creadoPor: venta.creadoPor } : null;
 }
 
 // El guard de día cerrado de insertVentas/insertIngresos, expuesto aparte por

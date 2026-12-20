@@ -45,6 +45,7 @@ export default function PagoModal({
   cliente,
   terminal,
   sinVenta,
+  revisarAntes,
 }: {
   monto: number;
   descripcion: string;
@@ -52,6 +53,7 @@ export default function PagoModal({
   cliente?: Cliente;
   terminal?: boolean;
   sinVenta?: boolean;
+  revisarAntes?: () => Promise<string | null>;
 }) {
   const { data, patchUi } = useAppData();
   const [metodo, setMetodo] = useState<"efectivo" | "tarjeta" | "transferencia" | null>(null);
@@ -106,6 +108,21 @@ export default function PagoModal({
       vigente = false;
     };
   }, [sinVenta]);
+
+  // Lo mismo para lo que solo sabe quien abrió el cobro (ver revisarAntes en
+  // ModalState). Sin red no frena: el guardado lo vuelve a mirar.
+  const [noCobrar, setNoCobrar] = useState<string | null>(null);
+  useEffect(() => {
+    if (!revisarAntes) return;
+    let vigente = true;
+    revisarAntes()
+      .then((motivo) => vigente && setNoCobrar(motivo))
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [revisarAntes]);
+  const bloqueado = cajaCerrada || !!noCobrar;
 
   const cerrar = () => {
     if (!cobrandoTerminal) patchUi({ modal: null });
@@ -183,7 +200,7 @@ export default function PagoModal({
   };
 
   const confirmar = () => {
-    if (cajaCerrada) return;
+    if (bloqueado) return;
     if (!metodo) {
       setErr("Selecciona una forma de pago");
       return;
@@ -201,7 +218,7 @@ export default function PagoModal({
   // no está o el terminal rechaza, el modal sigue abierto y el cajero puede
   // reintentar o elegir "Tarjeta (manual)" como siempre.
   const cobrarEnTerminal = async () => {
-    if (cobrandoTerminal || cajaCerrada) return;
+    if (cobrandoTerminal || bloqueado) return;
     const doc = documentoElegido();
     if (doc === null) return;
     setCobrandoTerminal(true);
@@ -248,6 +265,7 @@ export default function PagoModal({
               La caja de hoy ya está cerrada: esta venta no se puede guardar. No cobres; pídele a Administración que reabra el cierre del día.
             </p>
           )}
+          {noCobrar && <p className="rounded-md bg-destructive/10 p-3 text-sm font-medium text-destructive">{noCobrar}</p>}
           <p className="text-sm">{descripcion}</p>
           <p className="text-2xl font-bold text-primary">{fmtCLP(monto)}</p>
           <div className="flex flex-wrap gap-2.5">
@@ -260,7 +278,7 @@ export default function PagoModal({
               Efectivo
             </Button>
             {terminal && (
-              <Button variant="outline" className="flex-1" disabled={cobrandoTerminal || cajaCerrada} onClick={cobrarEnTerminal}>
+              <Button variant="outline" className="flex-1" disabled={cobrandoTerminal || bloqueado} onClick={cobrarEnTerminal}>
                 {cobrandoTerminal ? "Esperando el terminal…" : "Tarjeta (terminal)"}
               </Button>
             )}
@@ -410,7 +428,7 @@ export default function PagoModal({
           <Button variant="ghost" disabled={cobrandoTerminal} onClick={cerrar}>
             Cancelar
           </Button>
-          <Button disabled={cobrandoTerminal || cajaCerrada} onClick={confirmar}>
+          <Button disabled={cobrandoTerminal || bloqueado} onClick={confirmar}>
             Confirmar
           </Button>
         </DialogFooter>

@@ -1,11 +1,11 @@
 import "server-only";
 
-import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db";
 import { cobrosOneclick, comprasOneclick, pagosWebpay, pagosWebpayItems, ventas } from "@/db/schema";
 import { atribuirVentasCtwa } from "@/lib/atribucion/ctwaGuardar";
-import { MINUTOS_BLOQUEO_PLAN_DUPLICADO, TIPOS_VENTA_PLAN, esVentaAutomatica } from "@/lib/helpers";
+import { MINUTOS_BLOQUEO_PLAN_DUPLICADO, TIPOS_VENTA_PLAN, esVentaAutomatica, esVentaUpgradeLavado, upgradeYaComprado } from "@/lib/helpers";
 import { emitirFacturasAutomaticas } from "@/lib/facturacion";
 import { evaluarReglasCorreoPorVenta } from "@/lib/mailing/reglas";
 import { evaluarReglasPorVenta } from "@/lib/whatsapp/reglas";
@@ -218,6 +218,35 @@ export async function duplicaVentaPlanReciente(rows: Venta[]): Promise<boolean> 
       )
       .limit(1);
     if (previa) return true;
+  }
+  return false;
+}
+
+/** Corre `fn` con las ventas del cliente recién leídas y el candado de SU
+ * upgrade tomado hasta que termine: dos compras del mismo upgrade se atienden
+ * de a una, y la segunda ya ve la venta de la primera. `fn` puede escribir con
+ * otra conexión (aplicarRetornoWebpay lo hace): el candado no bloquea filas. */
+export async function conCandadoUpgrade<T>(clienteId: string, fn: (ventasCliente: Venta[]) => Promise<T>): Promise<T> {
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"upgrade:" + clienteId}))`);
+    return fn((await tx.select().from(ventas).where(eq(ventas.clienteId, clienteId))).map(ventaFromRow));
+  });
+}
+
+/**
+ * true si alguna de las filas es un upgrade del lavado único NUEVO para un
+ * lavado que ya lo tiene: lo compró en la web, o en otro equipo, mientras el
+ * mesón seguía con la pantalla de antes. La misma idea que
+ * duplicaVentaPlanReciente, pero sin ventana: el upgrade va una vez por lavado.
+ * Espera el candado, así que un pago web a medio confirmar se ve terminado.
+ */
+export async function duplicaUpgradeLavado(rows: Venta[]): Promise<boolean> {
+  for (const v of rows.filter((r) => r.clienteId && esVentaUpgradeLavado(r.tipo))) {
+    const repetida = await conCandadoUpgrade(v.clienteId, async (previas) =>
+      // La que ya está guardada se está editando o reintentando, no duplicando.
+      previas.some((p) => p.id === v.id) ? false : !!upgradeYaComprado(previas, v.clienteId)
+    );
+    if (repetida) return true;
   }
   return false;
 }

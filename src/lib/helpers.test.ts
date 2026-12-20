@@ -139,6 +139,7 @@ import {
   variacionPorcentual,
   ventaUpgradeElegible,
   ventaUpgradeDescuentoElegible,
+  upgradeYaComprado,
   visitasDesdeContratacion,
   visitasPeriodoPlan,
   visitasUltimos30Dias,
@@ -2064,6 +2065,22 @@ describe("ventaUpgradeDescuentoElegible", () => {
     const web = ventaLavadoUnicoBase({ id: "v3", tipo: `${UPGRADE_DESCUENTO_KEY} (Web)`, fecha: "2026-01-05T11:00:00.000Z" });
     expect(ventaUpgradeDescuentoElegible([conCupon, upgrade], "c1", 24, ahora)).toBeUndefined();
     expect(ventaUpgradeDescuentoElegible([conCupon, web], "c1", 24, ahora)).toBeUndefined();
+  });
+});
+
+describe("upgradeYaComprado", () => {
+  const lavado = ventaLavadoUnicoBase({ fecha: "2026-01-05T10:00:00.000Z" });
+  const web = ventaLavadoUnicoBase({ id: "v2", tipo: `${UPGRADE_PACK_KEY} (Web)`, fecha: "2026-01-05T11:00:00.000Z" });
+
+  it("devuelve la venta que completó el último lavado, del canal que sea y sin mirar la ventana", () => {
+    expect(upgradeYaComprado([lavado, web], "c1")).toBe(web);
+    expect(upgradeYaComprado([lavado, { ...web, tipo: UPGRADE_DESCUENTO_KEY }], "c1")?.id).toBe("v2");
+  });
+
+  it("sin upgrade, con un lavado posterior al upgrade, o con el de otro cliente: no está comprado", () => {
+    expect(upgradeYaComprado([lavado], "c1")).toBeUndefined();
+    expect(upgradeYaComprado([lavado, web, ventaLavadoUnicoBase({ id: "v3", fecha: "2026-01-06T10:00:00.000Z" })], "c1")).toBeUndefined();
+    expect(upgradeYaComprado([lavado, { ...web, clienteId: "c2" }], "c1")).toBeUndefined();
   });
 });
 

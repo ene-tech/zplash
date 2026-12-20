@@ -52,6 +52,9 @@ export type ModalState =
       // El cobro solo marca pagado un movimiento ya existente (cuentas por
       // cobrar), así que no lo frena una caja cerrada (ver PagoModal).
       sinVenta?: boolean;
+      // Se pregunta al servidor al abrir: si devuelve un texto, se muestra y no
+      // deja cobrar (ver cobrarUpgradePack).
+      revisarAntes?: () => Promise<string | null>;
     }
   | { type: "clienteInfo"; data: Cliente }
   // onGuardada: el POS la usa para dejar seleccionada la empresa que se

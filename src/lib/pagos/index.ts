@@ -11,3 +11,4 @@ export * from "./cuponPlan";
 export * from "./pagosSinEntregar";
 export * from "./reembolsarVenta";
 export * from "./ticketReactivacion";
+export * from "./upgradeSinRepetir";

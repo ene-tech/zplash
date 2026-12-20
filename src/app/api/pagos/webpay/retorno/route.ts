@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pagosWebpay, pagosWebpayItems } from "@/db/schema";
 import { enlazarAtribucionWebpay } from "@/lib/atribucion/guardar";
-import { aplicarRetornoWebpay, TIPOS_PROMO_CUENTA, type ResultadoRetornoWebpay } from "@/lib/pagos";
+import { aplicarRetornoWebpay, conUpgradeSinRepetir, TIPOS_PROMO_CUENTA, UPGRADE_REPETIDO, type ResultadoRetornoWebpay } from "@/lib/pagos";
 import { webpayTransaction } from "@/lib/transbank";
 
 export const runtime = "nodejs";
@@ -87,6 +87,15 @@ async function procesarRetorno(
     return redirectResultado(origin, previo.estado === "aprobada" ? "ok" : "error", previo.buyOrder, volverCuenta);
   }
 
+  const confirmar = () => confirmarYAplicar(origin, tokenWs, previo?.buyOrder);
+  if (!previo) return confirmar();
+  const respuesta = await conUpgradeSinRepetir(previo.buyOrder, confirmar);
+  return respuesta === UPGRADE_REPETIDO ? redirectResultado(origin, "upgrade_repetido", previo.buyOrder, true) : respuesta;
+}
+
+/** Le confirma el pago a Transbank (desde acá el cliente queda cobrado) y lo
+ * aplica en la base. */
+async function confirmarYAplicar(origin: string, tokenWs: string, buyOrderPrevio: string | undefined): Promise<NextResponse> {
   let commitResult: {
     response_code: number;
     buy_order: string;
@@ -97,7 +106,7 @@ async function procesarRetorno(
     commitResult = await webpayTransaction().commit(tokenWs);
   } catch (error) {
     console.error("Error al confirmar transacción Webpay", error);
-    return redirectResultado(origin, "error", previo?.buyOrder);
+    return redirectResultado(origin, "error", buyOrderPrevio);
   }
 
   const buyOrder = commitResult.buy_order;

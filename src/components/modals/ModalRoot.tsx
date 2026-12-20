@@ -77,7 +77,7 @@ export default function ModalRoot() {
     );
   if (m.type === "perfil") return <PerfilModal data={m.data} />;
   if (m.type === "bulk") return <BulkModal />;
-  if (m.type === "pago") return <PagoModal monto={m.monto} descripcion={m.descripcion} onConfirm={m.onConfirm} cliente={m.cliente} terminal={m.terminal} sinVenta={m.sinVenta} />;
+  if (m.type === "pago") return <PagoModal monto={m.monto} descripcion={m.descripcion} onConfirm={m.onConfirm} cliente={m.cliente} terminal={m.terminal} sinVenta={m.sinVenta} revisarAntes={m.revisarAntes} />;
   // key: al pasar de una ficha a otra ("Ver ficha" de otra patente) se arma de
   // cero; sin ella quedaban el cobro automático y los diálogos de la anterior.
   if (m.type === "clienteInfo") return <ClienteInfoModal key={m.data.id} data={m.data} />;

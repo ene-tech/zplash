@@ -7,6 +7,16 @@ const MENSAJES: Record<string, { titulo: string; texto: string; cls: "ok" | "war
   ok: { titulo: "¡Pago exitoso!", texto: "Tu pago se procesó correctamente.", cls: "ok", volverHref: "/pagar", volverLabel: "Volver" },
   error: { titulo: "Pago rechazado", texto: "El pago no pudo procesarse. Puedes intentar de nuevo.", cls: "bad", volverHref: "/pagar", volverLabel: "Volver" },
   anulado: { titulo: "Pago cancelado", texto: "Cancelaste el pago antes de completarlo.", cls: "warn", volverHref: "/pagar", volverLabel: "Volver" },
+  // El lavado ya tenía su upgrade (ver conUpgradeSinRepetir): el pago no se
+  // confirmó, así que no hubo cargo.
+  upgrade_repetido: {
+    titulo: "Ya habías comprado esta promoción",
+    texto:
+      "Va una vez por lavado y la tuya ya está pagada, así que este segundo pago no se cobró. Tus tickets están en Mi Cuenta.",
+    cls: "warn",
+    volverHref: "/cliente",
+    volverLabel: "Volver a Mi Cuenta",
+  },
   tarjeta_guardada: {
     titulo: "Tarjeta guardada",
     texto: "Tu tarjeta quedó registrada. Se usará para la renovación automática de tu plan cuando corresponda — no se hizo ningún cobro ahora.",
@@ -88,7 +98,7 @@ export default async function ResultadoPage({
       <div className={`result-card ${info.cls === "ok" ? "found" : "notfound"}`}>
         <div className="result-head">
           <strong>{pagoCita?.titulo ?? info.titulo}</strong>
-          <span className={`status-pill ${info.cls}`}>{estado.toUpperCase()}</span>
+          <span className={`status-pill ${info.cls}`}>{estado === "upgrade_repetido" ? "SIN COBRO" : estado.toUpperCase()}</span>
         </div>
         {cita && pagoCita ? (
           <p>
