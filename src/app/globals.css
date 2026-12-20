@@ -4344,6 +4344,44 @@ button.app-beneficio {
   outline: 3px solid var(--gold-relleno);
   outline-offset: 2px;
 }
+/* La ventana que pregunta la patente al entrar a Comprar: las mismas placas,
+   una por fila y más grandes (miCuenta/ElegirPatenteCompra.tsx). */
+.app-ventana-patente {
+  gap: 18px;
+  padding: 24px 20px 20px;
+  border-radius: 20px;
+}
+.app-ventana-patente [data-slot="dialog-title"] {
+  padding-right: 34px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.app-ventana-patente .app-elegir {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin: 0;
+}
+.app-ventana-patente .app-elegir > button {
+  padding: 0;
+  color: var(--gray);
+}
+.app-ventana-patente .app-elegir .patente-cl {
+  padding: 11px 12px;
+  border-radius: 9px;
+  font-size: 22px;
+  text-align: center;
+}
+.app-ventana-patente .app-elegir small {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.app-ventana-patente .app-elegir > .card {
+  flex: none;
+  margin: 0;
+}
 /* Los productos sueltos: el renglón y, debajo, sus condiciones en chico. */
 .app-oferta {
   display: flex;

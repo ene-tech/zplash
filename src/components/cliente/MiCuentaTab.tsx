@@ -34,6 +34,7 @@ import { beneficiosDeLaCuenta } from "@/lib/helpers/beneficiosCuenta";
 import { TicketDescuento } from "@/components/cliente/miCuenta/TicketDescuento";
 import { ChasisApp } from "@/components/cliente/miCuenta/ChasisApp";
 import { ComprarAbierto } from "@/components/cliente/miCuenta/ComprarAbierto";
+import { ElegirPatenteCompra } from "@/components/cliente/miCuenta/ElegirPatenteCompra";
 import Patente from "@/components/cliente/Patente";
 
 interface Tarjeta {
@@ -181,13 +182,21 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   const verComprar = useSearchParams().get("ver") === "comprar";
   const [pestana, setPestana] = useState<Pestana>(verComprar ? "comprar" : "inicio");
   const [patenteComprar, setPatenteComprar] = useState("");
+  // La ventana que pregunta la patente al entrar a Comprar. Con la patente ya
+  // sabida (irAComprar) no sale.
+  const [preguntaPatente, setPreguntaPatente] = useState(verComprar);
   const cambiarPestana = (p: Pestana) => {
     setPestana(p);
+    setPreguntaPatente(p === "comprar");
     window.scrollTo({ top: 0 });
   };
-  const irAComprar = (patente: string) => {
+  const elegirPatente = (patente: string) => {
     setPatenteComprar(patente);
+    setPreguntaPatente(false);
+  };
+  const irAComprar = (patente: string) => {
     cambiarPestana("comprar");
+    elegirPatente(patente);
   };
 
   if (cargando) return null;
@@ -364,6 +373,10 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
     // Sin vehículos solo queda "Abierto".
     const vCompra = patenteComprar === ABIERTO ? undefined : (sesion.vehiculos.find((v) => v.patente === patenteComprar) ?? sesion.vehiculos[0]);
     const beneficios = beneficiosDeLaCuenta({ patentes: sesion.vehiculos.map((v) => v.patente), descuentos, ofertas, ticketsReactivacion, cupones });
+    const patenteAgregada = (p: string) => {
+      elegirPatente(p);
+      refrescar();
+    };
     const descuentoCompra = vCompra && beneficios.find((b) => b.descuento && b.patente === vCompra.patente);
     return (
       <div className="app-tabs-contenido">
@@ -397,14 +410,16 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
                   <Patente patente={v.patente} />
                 </button>
               ))}
-              <AgregarPatente
-                atajo
-                onAgregado={(p) => {
-                  setPatenteComprar(p);
-                  refrescar();
-                }}
-              />
+              <AgregarPatente atajo onAgregado={patenteAgregada} />
             </div>
+            <ElegirPatenteCompra
+              abierta={preguntaPatente}
+              patentes={sesion.vehiculos.map((v) => v.patente)}
+              onElegir={elegirPatente}
+              onAbierto={() => elegirPatente(ABIERTO)}
+              onAgregada={patenteAgregada}
+              onCerrar={() => setPreguntaPatente(false)}
+            />
             {descuentoCompra?.descuento && (
               <div className="app-descuento-compra">
                 <TicketDescuento
