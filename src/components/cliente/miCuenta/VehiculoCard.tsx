@@ -491,7 +491,7 @@ export function VehiculoCard({
           {enApp ? (
             <OpcionCompra
               plan
-              numero={oferta.upgradePack.tickets}
+              numero={`${oferta.upgradePack.tickets}x`}
               titulo={pagando === "upgrade_pack" ? "Redirigiendo..." : `Sumar ${oferta.upgradePack.tickets} lavados Full Túnel`}
               sub={`Válidos hasta el ${fmtCaducidad(oferta.upgradePack.vence)} (incluido)`}
               precio={`+${fmtCLP(oferta.upgradePack.precio)}`}
@@ -529,7 +529,7 @@ export function VehiculoCard({
           {enApp ? (
             <OpcionCompra
               plan
-              numero={oferta.upgradeDescuento.tickets}
+              numero={`${oferta.upgradeDescuento.tickets}x`}
               titulo={pagando === "upgrade_descuento" ? "Redirigiendo..." : `Sumar ${oferta.upgradeDescuento.tickets} lavados Full Túnel`}
               sub={`Válidos hasta el ${fmtCaducidad(oferta.upgradeDescuento.vence)} (incluido)`}
               precio={`+${fmtCLP(oferta.upgradeDescuento.precio)}`}

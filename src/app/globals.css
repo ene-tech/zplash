@@ -4137,6 +4137,17 @@ button.app-beneficio {
   font-size: 11px;
   padding: 1px 6px;
 }
+/* Upgrade: la misma tarjeta con número grande de Comprar; arriba, aire para la
+   parte que se sale. */
+.app-beneficios li:has(> .opcion-compra) {
+  margin-top: 24px;
+}
+.app-beneficios .oc-sub .patente-cl {
+  display: table;
+  margin-top: 5px;
+  font-size: 11px;
+  padding: 1px 6px;
+}
 .app-beneficio svg {
   flex-shrink: 0;
   color: var(--gray);

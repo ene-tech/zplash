@@ -16,11 +16,14 @@ export interface DescuentoPatente {
 
 export interface Beneficio {
   clave: string;
-  /** Va grande: "$3.000", "+3", "2". */
+  /** Va grande: "$3.000", "3x", "2". */
   valor: string;
   titulo: string;
   pie: string;
   patente?: string;
+  /** Upgrade del lavado: lo que cuesta sumar esos lavados. Va con el número
+   * grande, igual que en Comprar. */
+  suma?: number;
   /** Dónde se usa. Sin destino se usa solo en el local. */
   destino?: "comprar" | "tickets";
 }
@@ -88,7 +91,16 @@ export function beneficiosDeLaCuenta({
       );
     if (o?.pagoVencido && ticketsReactivacion[patente]) promo("pagar", "1", "lavado Full Túnel gratis al pagar tu plan", `Tu plan: ${fmtCLP(o.pagoVencido.precio)}${incluido}`);
     const suma = o?.upgradePack ?? o?.upgradeDescuento;
-    if (suma) promo("sumar", `+${suma.tickets}`, `lavados Full Túnel por ${fmtCLP(suma.precio)}`, `Válidos hasta el ${fmtCaducidad(suma.vence)} (incluido)`);
+    if (suma)
+      lista.push({
+        clave: `sumar-${patente}`,
+        valor: `${suma.tickets}x`,
+        titulo: `Sumar ${suma.tickets} lavados Full Túnel`,
+        pie: `Válidos hasta el ${fmtCaducidad(suma.vence)} (incluido)`,
+        patente,
+        suma: suma.precio,
+        destino: "comprar",
+      });
   }
 
   const anunciados = new Set(lista.map((b) => b.clave));

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import Patente from "@/components/cliente/Patente";
 import type { Beneficio } from "@/lib/helpers/beneficiosCuenta";
+import { fmtCLP } from "@/lib/helpers";
+import { OpcionCompra } from "./OpcionCompra";
 import { Aparece } from "./PiezasApp";
 
 const A_LA_VISTA = 3;
@@ -33,7 +35,21 @@ export function BeneficiosApp({ beneficios, variosAutos, onIr }: { beneficios: B
             );
             return (
               <li key={b.clave}>
-                {b.destino ? (
+                {b.suma ? (
+                  <OpcionCompra
+                    plan
+                    numero={b.valor}
+                    titulo={b.titulo}
+                    sub={
+                      <>
+                        {b.pie}
+                        {variosAutos && b.patente && <Patente patente={b.patente} />}
+                      </>
+                    }
+                    precio={`+${fmtCLP(b.suma)}`}
+                    onClick={() => onIr(b)}
+                  />
+                ) : b.destino ? (
                   <button type="button" className="app-beneficio" onClick={() => onIr(b)}>
                     {contenido}
                   </button>

@@ -44,6 +44,11 @@ describe("beneficiosDeLaCuenta", () => {
     expect(armar({ ofertas, ticketsReactivacion: { ABCD12: true } })[0].titulo).toBe("lavado Full Túnel gratis al pagar tu plan");
   });
 
+  it("el upgrade va con el número grande y lo que cuesta sumar", () => {
+    const [b] = armar({ ofertas: { ABCD12: { upgradePack: { precio: 9990, tickets: 3, vence: VENCE } } } });
+    expect(b).toMatchObject({ valor: "3x", titulo: "Sumar 3 lavados Full Túnel", suma: 9990, destino: "comprar" });
+  });
+
   it("junta los lavados sin usar en una línea y no repite el descuento ya anunciado", () => {
     const r = armar({
       descuentos: { ABCD12: desc },

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { NumeroLavados } from "@/components/cliente/planVisual";
 import { fmtCLP } from "@/lib/helpers";
 
@@ -16,10 +17,10 @@ export function OpcionCompra({
   onClick,
   disabled,
 }: {
-  /** Texto ("10+") si es un mínimo: va más chico porque ocupa más ancho. */
+  /** Texto ("10+" si es un mínimo, "3x" si se suman): va más chico porque ocupa más ancho. */
   numero?: number | string;
   titulo: string;
-  sub: string;
+  sub: ReactNode;
   precio: string;
   /** Precio normal, tachado. */
   antes?: number;
