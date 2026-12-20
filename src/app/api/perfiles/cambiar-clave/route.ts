@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { perfiles } from "@/db/schema";
 import { hashClave } from "@/lib/auth";
 import { verificarYMigrarClave } from "@/lib/perfiles";
-import { clienteIp, rateLimited } from "@/lib/rateLimit";
+import { clienteIp, olvidarIntentos, rateLimited } from "@/lib/rateLimit";
 import { origenValido } from "@/lib/csrf";
 import { crearSesion } from "@/lib/session";
 import type { Modulo } from "@/types";
@@ -13,6 +13,11 @@ export const runtime = "nodejs";
 
 const LIMITE_INTENTOS = 20;
 const VENTANA_MS = 5 * 60 * 1000;
+
+// Mismo contador por perfil que /api/perfiles/login: esta ruta también prueba
+// una clave, y sin él servía para adivinarla saltándose ese límite.
+const LIMITE_INTENTOS_PERFIL = 10;
+const VENTANA_MS_PERFIL = 15 * 60 * 1000;
 
 const CLAVE_MIN_LARGO = 6;
 
@@ -50,6 +55,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: `La nueva contraseña debe tener al menos ${CLAVE_MIN_LARGO} caracteres` }, { status: 400 });
   }
 
+  if (await rateLimited(`perfiles-login-objetivo:${actorId}`, LIMITE_INTENTOS_PERFIL, VENTANA_MS_PERFIL)) {
+    return NextResponse.json({ ok: false, error: "Demasiados intentos, espera unos minutos" }, { status: 429 });
+  }
+
   const db = getDb();
   let actorRow: { clave: string; modulos: string[]; nombre: string; claveVersion: number } | undefined;
   try {
@@ -65,6 +74,7 @@ export async function POST(request: NextRequest) {
   if (!actorRow || !(await verificarYMigrarClave(actorId, actorClaveActual, actorRow.clave))) {
     return NextResponse.json({ ok: false, error: "Tu contraseña actual es incorrecta" }, { status: 401 });
   }
+  await olvidarIntentos(`perfiles-login-objetivo:${actorId}`);
   if (objetivoId !== actorId && !actorRow.modulos.includes("permisos")) {
     return NextResponse.json({ ok: false, error: "No tienes permiso para cambiar la contraseña de otro perfil" }, { status: 403 });
   }

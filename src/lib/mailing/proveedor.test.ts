@@ -143,6 +143,39 @@ describe("enviarCorreoTransaccional", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  describe("límite por segundo de Resend", () => {
+    const respuesta = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubEnv("CORREO_PROVEEDOR", "");
+      vi.stubEnv("RESEND_API_KEY", "re_x");
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("espera y reintenta: el correo sale y queda como enviado", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(respuesta(429, { statusCode: 429, name: "rate_limit_exceeded", message: "Too many requests" }))
+        .mockResolvedValueOnce(respuesta(200, { id: "re-1" }));
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      const envio = enviarCorreoTransaccional({ to: DESTINATARIO, subject: "s", html: "h" });
+      await vi.runAllTimersAsync();
+      expect(await envio).toEqual({ ok: true });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(registrarCorreoAutomatico).toHaveBeenCalledTimes(1);
+    });
+
+    it("la cuota diaria no se reintenta", async () => {
+      const fetchMock = vi.fn(async () => respuesta(429, { statusCode: 429, name: "daily_quota_exceeded", message: "Daily quota" }));
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      const envio = enviarCorreoTransaccional({ to: DESTINATARIO, subject: "s", html: "h" });
+      await vi.runAllTimersAsync();
+      expect((await envio).ok).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("error de SES: queda registrado con el mensaje y no es permanente si es transitorio", async () => {
     globalThis.fetch = vi.fn(
       async () =>

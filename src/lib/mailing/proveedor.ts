@@ -124,13 +124,24 @@ async function enviarPorProveedor(
     console.error("Error enviando correo transaccional vía SES", envio.subject, envio.to, r.error);
     return { ok: false, error: r.error.message || r.error.name || "error del proveedor", permanente: esRechazoSesDeDireccion(r.error, envio.to) };
   }
-  const { data, error } = await proveedor.resend.emails.send({
-    from: envio.from,
-    to: envio.to,
-    subject: envio.subject,
-    html: envio.html,
-    attachments: envio.adjuntos?.map((a) => ({ filename: a.nombre, content: a.contenido })),
-  });
+  const mandar = () =>
+    proveedor.resend.emails.send({
+      from: envio.from,
+      to: envio.to,
+      subject: envio.subject,
+      html: envio.html,
+      attachments: envio.adjuntos?.map((a) => ({ filename: a.nombre, content: a.contenido })),
+    });
+  let { data, error } = await mandar();
+  // Tope de correos por segundo de Resend: el correo no salió, pero un segundo
+  // después sale. Sin esto se perdían confirmaciones de renovación a las 13:00
+  // UTC, cuando parten juntos el cobro automático y sus avisos. La espera va
+  // con azar para que los que chocaron no vuelvan a chocar. Solo este error:
+  // la cuota diaria también es 429, pero esperar no la arregla.
+  for (let intento = 1; error?.name === "rate_limit_exceeded" && intento <= 3; intento++) {
+    await new Promise((listo) => setTimeout(listo, intento * 1000 + Math.random() * 500));
+    ({ data, error } = await mandar());
+  }
   if (!error) return { ok: true, proveedorId: data?.id };
   console.error("Error enviando correo transaccional vía Resend", envio.subject, envio.to, error);
   return {

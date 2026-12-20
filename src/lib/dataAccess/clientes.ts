@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { after } from "next/server";
-import { getDb } from "@/db";
+import { getDb, type DbOrTx } from "@/db";
 import {
   citas,
   clientes,
@@ -173,7 +173,12 @@ export async function upsertClientes(
     const set = columnasDelPatch(anterior, patch);
     if (!Object.keys(set).length) continue; // patch sin campos reales (solo id): nada que escribir
     try {
-      await getDb().update(clientes).set(set).where(eq(clientes.id, patch.id));
+      await getDb().transaction(async (tx) => {
+        await tx.update(clientes).set(set).where(eq(clientes.id, patch.id));
+        if (patch.patente && anterior.patente && patch.patente !== anterior.patente) {
+          await moverTarjetaDePatente(tx, anterior.patente, patch.patente);
+        }
+      });
     } catch (error) {
       ok = false;
       console.error("No se pudo actualizar el cliente", patch.id, error);
@@ -199,6 +204,49 @@ export async function upsertClientes(
   }
 
   return ok;
+}
+
+// El cobro mensual busca la ficha por la patente de la suscripción (ver
+// cobrarSuscripcion): si la ficha cambia de patente y la tarjeta se queda con
+// la vieja, al mes siguiente se le cobra igual, el plan se le renueva a un
+// "Cliente Web" nuevo y el auto de verdad queda vencido.
+export async function moverTarjetaDePatente(tx: DbOrTx, vieja: string, nueva: string): Promise<void> {
+  const subs = await tx
+    .select({ id: suscripcionesOneclick.id, patente: suscripcionesOneclick.patente, estado: suscripcionesOneclick.estado })
+    .from(suscripcionesOneclick)
+    .where(inArray(suscripcionesOneclick.patente, [vieja, nueva]));
+  const propia = subs.find((s) => s.patente === vieja);
+  const otra = subs.find((s) => s.patente === nueva);
+  if (!propia || !ESTADOS_TARJETA_VIVA.includes(propia.estado)) return;
+  if (otra && ESTADOS_TARJETA_VIVA.includes(otra.estado)) {
+    console.error("La tarjeta no siguió el cambio de patente: la nueva ya tiene su propio cobro automático", otra.id);
+    return;
+  }
+  const guardar = (id: string, set: Partial<typeof suscripcionesOneclick.$inferInsert>) =>
+    tx.update(suscripcionesOneclick).set({ ...set, actualizadoEn: new Date().toISOString() }).where(eq(suscripcionesOneclick.id, id));
+  // Una fila por patente (índice único): la inscripción muerta de la nueva se
+  // cambia de lugar con ésta. No se borra, porque se llevaría sus cobros; y si
+  // estaba a medio hacer se anula, o al volver de Transbank activaría el cobro
+  // en la patente vieja.
+  if (otra) await guardar(otra.id, { patente: `cambio-${otra.id}`, estado: "cancelada", tokenInscripcion: null });
+  await guardar(propia.id, { patente: nueva });
+  if (otra) await guardar(otra.id, { patente: vieja });
+}
+
+/** De estas patentes, las que ya están tomadas: por otra ficha (con su id) o
+ * por un cobro automático vivo sin ficha ("tarjeta"). Un cambio pendiente hacia
+ * una de ellas no se puede aplicar solo, hay que fusionar a mano. */
+export async function patentesOcupadas(patentes: string[], db: DbOrTx = getDb()): Promise<Map<string, string>> {
+  if (!patentes.length) return new Map();
+  const fichas = await db.select({ id: clientes.id, patente: clientes.patente }).from(clientes).where(inArray(clientes.patente, patentes));
+  const tarjetas = await db
+    .select({ patente: suscripcionesOneclick.patente })
+    .from(suscripcionesOneclick)
+    .where(and(inArray(suscripcionesOneclick.patente, patentes), inArray(suscripcionesOneclick.estado, ESTADOS_TARJETA_VIVA)));
+  return new Map([
+    ...tarjetas.map((t): [string, string] => [t.patente, "tarjeta"]),
+    ...fichas.flatMap((f): [string, string][] => (f.patente ? [[f.patente, f.id]] : [])),
+  ]);
 }
 
 // Arma el SET de un UPDATE parcial: reutiliza clienteToRow (mismas

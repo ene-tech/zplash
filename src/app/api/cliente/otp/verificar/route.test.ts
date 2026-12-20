@@ -9,12 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { mockDb, filas } = vi.hoisted(() => {
   const filas: unknown[] = [];
   const mockDb = {
-    select: () => ({
-      from: () => ({
-        where: () => ({ limit: () => Promise.resolve(filas) }),
-      }),
-    }),
-    update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
+    update: () => ({ set: () => ({ where: () => ({ returning: () => Promise.resolve([...filas]) }) }) }),
   };
   return { mockDb, filas };
 });
@@ -75,6 +70,14 @@ describe("POST /api/cliente/otp/verificar", () => {
     const res = await pedir({ solicitudId: "otp1", codigo: "000000", nombre: "Ana", patente: "AB1234" });
     expect(res.status).toBe(400);
     expect(mockVincular).not.toHaveBeenCalled();
+    expect(mockCrearSesion).not.toHaveBeenCalled();
+  });
+
+  // El UPDATE no devuelve fila cuando el código venció, se usó o agotó sus intentos.
+  it("no abre sesión con un código que ya no sirve, aunque sea el correcto", async () => {
+    filas.length = 0;
+    const res = await pedir({ solicitudId: "otp1", codigo: "123456" });
+    expect(res.status).toBe(400);
     expect(mockCrearSesion).not.toHaveBeenCalled();
   });
 

@@ -2,8 +2,8 @@ import "server-only";
 import { and, eq, gte, lt } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb, type DbOrTx } from "@/db";
-import { clientes, ingresos, movimientosContables, suscripcionesOneclick, ventas } from "@/db/schema";
-import { absorberSolicitudCambioPatente, clienteFromRow, movimientoToRow } from "@/lib/dataAccess";
+import { clientes, ingresos, movimientosContables, ventas } from "@/db/schema";
+import { absorberSolicitudCambioPatente, clienteFromRow, moverTarjetaDePatente, movimientoToRow, patentesOcupadas } from "@/lib/dataAccess";
 import { getConfig } from "@/lib/dataAccess/config";
 import { consumirCupon } from "./cuponPlan";
 import {
@@ -269,7 +269,13 @@ export async function aplicarPagoAprobado(
     // solicitado desde el módulo Clientes) — este es el único sitio de
     // renovación que NO pasa por dataAccess/clientes.ts::upsertClientes (ver
     // mismo tratamiento ahí), así que hay que replicar la resolución acá.
-    const { fila, patenteAnterior } = resolverPatentePendiente(anterior, { ...anterior, vencimiento: nuevoVencimiento });
+    const pendiente = anterior.patentePendiente;
+    const ocupante = pendiente ? (await patentesOcupadas([pendiente], db)).get(pendiente) : undefined;
+    const ocupada = !!ocupante && ocupante !== clienteId;
+    if (ocupada) {
+      console.error("Cambio de patente pendiente sin aplicar: la patente nueva ya está tomada, hay que fusionar", clienteId, ocupante);
+    }
+    const { fila, patenteAnterior } = resolverPatentePendiente(anterior, { ...anterior, vencimiento: nuevoVencimiento }, ocupada);
     await db
       .update(clientes)
       .set({
@@ -309,10 +315,7 @@ export async function aplicarPagoAprobado(
       // @/lib/pagos): si no se actualiza acá también, el próximo cobro
       // automático busca al cliente por la patente vieja, ya no la
       // encuentra, y termina creando un "Cliente Web" duplicado.
-      await db
-        .update(suscripcionesOneclick)
-        .set({ patente: fila.patente, actualizadoEn: new Date().toISOString() })
-        .where(eq(suscripcionesOneclick.patente, p.patente));
+      await moverTarjetaDePatente(db, patenteAnterior, fila.patente!);
       cambioPatente = { cliente: { ...anterior, ...fila }, patenteAnterior };
     }
   } else {
