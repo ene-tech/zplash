@@ -11,6 +11,7 @@ import type { DbOrTx } from "@/db";
 import { enlazarAtribucionWebpay } from "@/lib/atribucion/guardar";
 import { aplicarPagoAprobado } from "./aplicarPagoAprobado";
 import { aplicarPagoPackEmpresa } from "./aplicarPagoPackEmpresa";
+import { ligarPagoACita, TIPO_PAGO_CITA } from "./pagoCitaAgendada";
 import { otorgarTicketReactivacion } from "./ticketReactivacion";
 
 // Label de `ventas.tipo` para las 2 promociones de Mi Cuenta que se aplican
@@ -215,6 +216,7 @@ export async function aplicarRetornoWebpay(
       // tickets para la patente, ver abajo).
       const esServicioAdicional =
         item.tipo === "servicio" ||
+        item.tipo === TIPO_PAGO_CITA ||
         item.tipo === "lavado_unico" ||
         item.tipo === "aspirado" ||
         item.tipo === "upgrade_pack" ||
@@ -272,6 +274,7 @@ export async function aplicarRetornoWebpay(
             },
             tx2
           );
+          if (item.tipo === TIPO_PAGO_CITA && item.servicioId) await ligarPagoACita(tx2, item.servicioId, ventaId as string, item.monto);
           const promo = item.tipo;
           if (upgrade) {
             const generar = () =>

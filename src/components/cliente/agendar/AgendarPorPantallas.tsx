@@ -10,6 +10,7 @@ import { NO_ESTA, type VehiculoElegido } from "@/lib/vehiculos";
 import { TAMANO_DESCRIPCION, type TamanoVehiculo } from "@/types";
 import SelectorVehiculo from "@/components/cliente/SelectorVehiculo";
 import { DatosReserva, ElegirDiaHora, ErrorAgenda, fechaLarga, NotaReservada } from "./partes";
+import PagarOnline from "./PagarOnline";
 import { useAgendarServicio } from "./useAgendarServicio";
 import css from "./AgendarPorPantallas.module.css";
 
@@ -84,7 +85,7 @@ export default function AgendarPorPantallas({
   /** Qué incluye el servicio, en viñetas. */
   puntos: string[];
   /** Lo que se lleva gratis: se anuncia sobre el resumen final. */
-  regalo?: { titulo: string; detalle: string };
+  regalo?: string;
   fondo: { alto: string; ancho: string; pie?: string };
 }) {
   const [vehiculo, setVehiculo] = useState(vehiculoInicial);
@@ -227,7 +228,7 @@ export default function AgendarPorPantallas({
                 <Montos total={total} />
               </dl>
               <button type="button" className={`btn ${css.avanzar}`} onClick={() => irA(3)}>
-                Elegir hora
+                Agendar hora gratis
               </button>
               <p className={css.nota}>No pagas nada ahora: pagas en el local, con boleta o factura.</p>
             </>
@@ -254,10 +255,7 @@ export default function AgendarPorPantallas({
               {regalo && (
                 <div className={css.regalo}>
                   <Gift aria-hidden />
-                  <div>
-                    <p className={css.regaloTitulo}>{regalo.titulo}</p>
-                    <p className={css.regaloDetalle}>{regalo.detalle}</p>
-                  </div>
+                  <p>{regalo}</p>
                 </div>
               )}
               <h2 className={css.pregunta}>Resumen</h2>
@@ -273,7 +271,8 @@ export default function AgendarPorPantallas({
                 <Montos total={a.reservada.precio} />
               </dl>
               <NotaReservada reservada={a.reservada} />
-              <Link href="/" className={`btn ${css.avanzar}`}>
+              <PagarOnline token={a.reservada.tokenPago} precio={a.reservada.precio} />
+              <Link href="/" className={`btn ghost ${css.avanzar}`}>
                 Volver al inicio
               </Link>
             </>

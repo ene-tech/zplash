@@ -1,6 +1,7 @@
 import CompraMetaPixel from "@/components/cliente/CompraMetaPixel";
 import VolverBoton from "@/components/cliente/VolverBoton";
 import { montoCompraAprobada } from "@/lib/pagos/montoAprobado";
+import { citaDeOrden } from "@/lib/pagos/pagoCitaAgendada";
 
 const MENSAJES: Record<string, { titulo: string; texto: string; cls: "ok" | "warn" | "bad"; volverHref: string; volverLabel: string }> = {
   ok: { titulo: "¡Pago exitoso!", texto: "Tu pago se procesó correctamente.", cls: "ok", volverHref: "/pagar", volverLabel: "Volver" },
@@ -29,20 +30,41 @@ const MENSAJES: Record<string, { titulo: string; texto: string; cls: "ok" | "war
   },
 };
 
+// Pago opcional de una hora ya agendada (ver citaDeOrden): salga bien o mal, la
+// hora sigue en pie. El texto sale del estado guardado y no del de la URL: si
+// Transbank cobró y falló el registro, la orden sigue "iniciada" (la resuelve
+// /api/pagos/webpay/conciliar) y no hay que decirle que pague en el local.
+const PAGO_CITA: Record<string, { estado: string; titulo?: string; texto: string }> = {
+  aprobada: { estado: "ok", texto: "Tu hora quedó pagada: no tienes que pagar nada en el local." },
+  rechazada: { estado: "error", texto: "No se hizo el pago, pero tu hora sigue agendada: la pagas en el local." },
+  anulada: { estado: "anulado", texto: "No se hizo el pago, pero tu hora sigue agendada: la pagas en el local." },
+  iniciada: {
+    estado: "pendiente",
+    titulo: "Estamos confirmando tu pago",
+    texto: "Todavía no sabemos si el pago se hizo, así que no lo repitas. Tu hora sigue agendada y en el local te decimos si quedó pagada.",
+  },
+};
+
 export default async function ResultadoPage({
   searchParams,
 }: {
   searchParams: Promise<{ estado?: string; buyOrder?: string; origen?: string }>;
 }) {
   const { estado: estadoParam, buyOrder, origen } = await searchParams;
-  const estado = estadoParam || "error";
-  const info = MENSAJES[estado] || MENSAJES.error;
+  const cita = buyOrder ? await citaDeOrden(buyOrder) : null;
+  const pagoCita = cita && PAGO_CITA[cita.estadoPago];
+  const estado = pagoCita?.estado ?? (estadoParam || "error");
+  const info = MENSAJES[estado] || (pagoCita ? MENSAJES.anulado : MENSAJES.error);
   // Una promoción de plan pagada desde Mi Cuenta (ver
   // @/lib/helpers/ofertasPlan) vuelve a Mi Cuenta en vez de a /pagar —
   // ver TIPOS_PROMO_CUENTA en /api/pagos/webpay/retorno, que es quien manda
   // este `origen`.
   const { volverHref, volverLabel } =
-    origen === "cuenta" ? { volverHref: "/cliente", volverLabel: "Volver a Mi Cuenta" } : info;
+    origen === "cuenta"
+      ? { volverHref: "/cliente", volverLabel: "Volver a Mi Cuenta" }
+      : cita
+        ? { volverHref: "/", volverLabel: "Volver al inicio" }
+        : info;
   const monto = estado === "ok" && buyOrder ? await montoCompraAprobada(buyOrder) : null;
 
   return (
@@ -51,10 +73,16 @@ export default async function ResultadoPage({
       <VolverBoton href="/" label="Volver a Inicio" />
       <div className={`result-card ${info.cls === "ok" ? "found" : "notfound"}`}>
         <div className="result-head">
-          <strong>{info.titulo}</strong>
+          <strong>{pagoCita?.titulo ?? info.titulo}</strong>
           <span className={`status-pill ${info.cls}`}>{estado.toUpperCase()}</span>
         </div>
-        <p>{info.texto}</p>
+        {cita && pagoCita ? (
+          <p>
+            {pagoCita.texto} Te esperamos el <strong>{cita.dia} a las {cita.hora}</strong> en Prieto Norte 71, Temuco.
+          </p>
+        ) : (
+          <p>{info.texto}</p>
+        )}
         {buyOrder && (
           <p style={{ marginTop: 10, color: "var(--gray)", fontSize: 12.5 }}>N° de orden: {buyOrder}</p>
         )}

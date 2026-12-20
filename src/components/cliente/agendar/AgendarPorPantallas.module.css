@@ -266,17 +266,26 @@
   width: 32px;
   height: 32px;
 }
-.regaloTitulo {
+.regalo p {
   margin: 0;
   font-size: 19px;
   font-weight: 800;
   line-height: 1.2;
   text-wrap: balance;
 }
-.regaloDetalle {
-  margin: 6px 0 0;
+
+.pagar {
+  margin: 22px 0 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.pagar .pregunta {
+  margin-bottom: 4px;
+}
+.pagar > p {
+  margin: 0 0 14px;
+  color: var(--gray);
   font-size: 14px;
-  line-height: 1.4;
 }
 
 .elegido {

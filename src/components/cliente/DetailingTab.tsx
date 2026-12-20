@@ -1,11 +1,7 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { ADICIONALES_AGENDA_WEB } from "@/lib/agendaWeb";
 import { CATEGORIA_DETAILING, fmtCLP } from "@/lib/helpers";
-import { NO_ESTA, VEHICULO_VACIO } from "@/lib/vehiculos";
-import SelectorVehiculo from "./SelectorVehiculo";
 import type { PreciosPublicos } from "./types";
 
 const ALT_BANNER_CHASIS =
@@ -15,27 +11,8 @@ const ALT_BANNER_CHASIS =
 // la ventana intermedia): sin subrayado y con el color de la tarjeta.
 const ESTILO_ENLACE = { display: "block", textDecoration: "none" } as const;
 
-function CotizadorPorAuto({ servicio }: { servicio: PreciosPublicos["servicios"][number] }) {
-  const [vehiculo, setVehiculo] = useState(VEHICULO_VACIO);
-  const { marca, modelo, tamano } = vehiculo;
-  // Con el modelo basta: el tamaño solo viaja si el auto no está en la lista.
-  const query = new URLSearchParams(modelo === NO_ESTA ? { marca, tamano: tamano ?? "" } : { marca, modelo });
-  return (
-    <div className="card" style={{ marginBottom: 12 }}>
-      <h3 style={{ marginBottom: 14 }}>{servicio.nombre}: elige tu auto y ve el precio</h3>
-      <SelectorVehiculo valor={vehiculo} onChange={setVehiculo} precios={servicio.preciosTamano!} />
-      {tamano && (
-        <Link
-          href={`/servicios/${servicio.id}?${query}`}
-          className="btn"
-          style={{ marginTop: 14, display: "flex", justifyContent: "center", textDecoration: "none" }}
-        >
-          Agendar hora gratis
-        </Link>
-      )}
-    </div>
-  );
-}
+// Se suman dentro de la página de otro servicio: acá no van con botón propio.
+const SUMABLES = new Set(Object.values(ADICIONALES_AGENDA_WEB).flat());
 
 export default function DetailingTab({ precios }: { precios: PreciosPublicos | null }) {
   // La tabla `servicios` no tiene orden propio (getPreciosPublicos la lee sin
@@ -87,9 +64,9 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
       ) : (
         categorias.map((cat) => {
           const servicios = precios.servicios.filter((s) => (s.categoria || "Otros") === cat);
-          // Desde 19-dic-2026 se elige marca y modelo y sale el precio, en vez
-          // de mostrar los precios por tamaño (pedido del dueño).
-          const porTamano = servicios.filter((s) => s.preciosTamano);
+          // El precio depende del auto, que se elige en la página de agenda: acá
+          // va solo el botón que lleva a ella (pedido del dueño, 19-dic-2026).
+          const porTamano = servicios.filter((s) => s.preciosTamano && !SUMABLES.has(s.id));
           const planos = servicios.filter((s) => !s.preciosTamano);
           return (
             <div key={cat} style={{ marginBottom: 22 }}>
@@ -97,7 +74,14 @@ export default function DetailingTab({ precios }: { precios: PreciosPublicos | n
                   la sección ya la nombra; repetirla debajo sobra. */}
               {categorias.length > 1 && <h3 style={{ marginBottom: 12 }}>{cat}</h3>}
               {porTamano.map((s) => (
-                <CotizadorPorAuto key={s.id} servicio={s} />
+                <Link
+                  key={s.id}
+                  href={`/servicios/${s.id}`}
+                  className="btn"
+                  style={{ display: "block", maxWidth: 420, margin: "0 auto 20px", textAlign: "center", textDecoration: "none", fontSize: 16 }}
+                >
+                  Agendar hora gratis
+                </Link>
               ))}
               {planos.length > 0 && (
                 <div className="service-grid servicios-chasis">

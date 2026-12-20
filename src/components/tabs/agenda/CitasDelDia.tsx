@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAppData } from "@/context/AppContext";
 import { ESTADOS_CITA, esEstadoFinal, esRetrocesoInvalido } from "@/lib/agenda";
-import { fmtTelefono, sumarDias, todayYMD } from "@/lib/helpers";
+import { esTarjetaWeb, fmtTelefono, PREFIJO_VENTA_REEMBOLSO, sumarDias, todayYMD } from "@/lib/helpers";
 import type { Cita } from "@/types";
 
 // Vista de día (igual estructura que la Agenda de ConsultaPro: navegar
@@ -22,6 +22,10 @@ export function CitasDelDia() {
   const citasDelDia = data.citas
     .filter((c) => c.fechaHora.slice(0, 10) === fecha)
     .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
+
+  // Pagó en la web al agendar (ver ligarPagoACita): no se le cobra de nuevo.
+  const pagadaEnLaWeb = (citaId: string) =>
+    data.ventas.some((v) => v.citaId === citaId && esTarjetaWeb(v.creadoPor) && !data.ventas.some((r) => r.id === PREFIJO_VENTA_REEMBOLSO + v.id));
 
   const cambiarEstado = (cita: Cita, estado: Cita["estado"]) => {
     commit({ citas: data.citas.map((c) => (c.id === cita.id ? { ...c, estado } : c)) });
@@ -65,6 +69,7 @@ export function CitasDelDia() {
                   <td>{nombresServicios(c.servicioIds)}</td>
                   <td>
                     {c.nombre} <span className="plate-tag">{c.patente}</span>
+                    {pagadaEnLaWeb(c.id) && <span className="status-pill ok">Pagada en la web</span>}
                   </td>
                   <td>{c.telefono ? fmtTelefono(c.telefono) : "-"}</td>
                   <td>

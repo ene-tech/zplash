@@ -29,6 +29,7 @@ vi.mock("@/lib/agendaCodigoSms", () => ({
   textoSmsCodigoAgenda: (c: string) => c,
   verificarCodigoAgenda: m.verificar,
 }));
+vi.mock("@/lib/agendaPagoToken", () => ({ emitirPagoCita: (p: object) => JSON.stringify(p) }));
 vi.mock("@/lib/sms/enviar", () => ({ enviarSms: m.sms }));
 vi.mock("@/lib/rateLimit", () => ({ clienteIp: () => "1.2.3.4", rateLimited: async (clave: string) => m.limite(clave) }));
 
@@ -67,7 +68,12 @@ describe("POST /api/agenda/reservar", () => {
 
   it("con su cuenta, su auto y su celular agenda sin código", async () => {
     const { data } = await agendar();
-    expect(data).toEqual({ ok: true, citaId: "agw-1", precio: 29990 });
+    expect(data).toEqual({
+      ok: true,
+      citaId: "agw-1",
+      precio: 29990,
+      tokenPago: JSON.stringify({ citaId: "agw-1", precio: 29990, servicio: "Chasis" }),
+    });
     expect(m.verificar).not.toHaveBeenCalled();
     // Solo la confirmación: no se gasta un SMS de código.
     expect(m.sms).toHaveBeenCalledTimes(1);

@@ -8,10 +8,7 @@ import {
   PROMOS_LAVADOS,
   UPGRADE_PACK_KEY,
   esIdPromoLavados,
-  formatRut,
-  isValidEmail,
   isValidPatente,
-  isValidRut,
   isValidTelefono,
   MENSAJE_PAGO_NON_GRATO,
   normPlate,
@@ -28,6 +25,7 @@ import { calcularOfertasPlanDeCliente } from "@/lib/dataAccess/ofertasPlan";
 import { getConfig } from "@/lib/dataAccess/config";
 import { resolverLinkSms } from "@/lib/linkSms";
 import { buscarCuponDescuentoPlan } from "@/lib/pagos";
+import { resolverDocumento, type DatosDocumento } from "@/lib/pagos/documentoCompra";
 import { esPatenteDeLaSesion, telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { guardarAtribucionPendiente } from "@/lib/atribucion/guardar";
@@ -69,15 +67,6 @@ interface BodyItem {
   email?: string;
 }
 
-interface DatosDocumento {
-  tipoDocumento: string | null;
-  razonSocial: string | null;
-  rut: string | null;
-  direccion: string | null;
-  giro: string | null;
-  email: string | null;
-}
-
 interface ItemResuelto extends DatosDocumento {
   tipo: TipoPago;
   servicioId: string | null;
@@ -86,33 +75,6 @@ interface ItemResuelto extends DatosDocumento {
   // Se llena solo en el único ítem (plan o lavado único) al que se le aplicó
   // el cupón de la patente — viaja hasta /retorno en pagosWebpayItems.cuponCodigo.
   cuponCodigo?: string;
-}
-
-const SIN_DOCUMENTO: DatosDocumento = { tipoDocumento: null, razonSocial: null, rut: null, direccion: null, giro: null, email: null };
-
-// Boleta/Factura son opcionales (compatibilidad con llamadores que no los
-// mandan, ej. el flujo de plan vía ResultadoBusqueda): si viene "Factura" se
-// exigen los datos de la empresa, mismo criterio que ya usa
-// /api/pagos/webpay/crear-empresa para Pack Empresa.
-function resolverDocumento(item: BodyItem): { doc: DatosDocumento; error?: string } {
-  if (item.tipoDocumento !== "Factura") {
-    return item.tipoDocumento === "Boleta" ? { doc: { ...SIN_DOCUMENTO, tipoDocumento: "Boleta" } } : { doc: SIN_DOCUMENTO };
-  }
-  const razonSocial = (item.razonSocial || "").trim();
-  const rutCrudo = (item.rut || "").trim();
-  const direccion = (item.direccion || "").trim();
-  const giro = (item.giro || "").trim();
-  const email = (item.email || "").trim().toLowerCase();
-  if (!razonSocial || !rutCrudo || !direccion || !giro || !email) {
-    return { doc: SIN_DOCUMENTO, error: "Completa Razón Social, RUT, Giro, Dirección y Correo para la factura" };
-  }
-  if (!isValidRut(rutCrudo)) {
-    return { doc: SIN_DOCUMENTO, error: "RUT inválido" };
-  }
-  if (!isValidEmail(email)) {
-    return { doc: SIN_DOCUMENTO, error: "Correo inválido para la factura" };
-  }
-  return { doc: { tipoDocumento: "Factura", razonSocial, rut: formatRut(rutCrudo), direccion, giro, email } };
 }
 
 export async function POST(request: NextRequest) {
