@@ -90,7 +90,10 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
               : INSCRIPCION_FALLIDA.plan,
         actualizadoEn: new Date().toISOString(),
       })
-      .where(eq(suscripcionesOneclick.id, suscripcion.id));
+      // Solo si la inscripción sigue en vuelo: si Transbank avisa dos veces a
+      // la vez, el otro aviso ya pudo activarla y cobrarla (deja el token en
+      // null), y este la dejaba "cancelada" recién pagada.
+      .where(and(eq(suscripcionesOneclick.id, suscripcion.id), eq(suscripcionesOneclick.tokenInscripcion, suscripcion.tokenInscripcion!)));
   }
 
   let resultado: { response_code: number; tbk_user?: string; authorization_code?: string; card_type?: string; card_number?: string };

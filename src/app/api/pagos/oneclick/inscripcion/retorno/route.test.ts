@@ -1,3 +1,5 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Lo que se fija acá: el primer cobro de una tarjeta recién inscrita usa la
@@ -9,9 +11,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let suscripcionEnBase: Record<string, unknown> = {};
 const escrito = vi.fn();
+const condicion = vi.fn<(w: SQL) => void>();
 const fakeDb = {
   select: () => ({ from: () => ({ where: () => ({ limit: () => Promise.resolve([suscripcionEnBase]) }) }) }),
-  update: () => ({ set: (v: Record<string, unknown>) => (escrito(v), { where: () => Promise.resolve() }) }),
+  update: () => ({ set: (v: Record<string, unknown>) => (escrito(v), { where: (w: SQL) => (condicion(w), Promise.resolve()) }) }),
 };
 vi.mock("@/db", () => ({ getDb: () => fakeDb }));
 
@@ -104,6 +107,14 @@ describe("GET /api/pagos/oneclick/inscripcion/retorno", () => {
       expect(escrito).toHaveBeenCalledTimes(1);
       expect(escrito).toHaveBeenCalledWith(expect.objectContaining({ estado, tokenInscripcion }));
       expect(cobrarSuscripcion).not.toHaveBeenCalled();
+    });
+
+    it("solo escribe si el token sigue en la fila: otro aviso simultáneo pudo activarla y cobrarla", async () => {
+      suscripcionEnBase = { ...suscripcionEnBase, tokenInscripcion: "t1#solo" };
+      await retorno();
+      const { sql, params } = new PgDialect().sqlToQuery(condicion.mock.calls[0][0]);
+      expect(sql).toContain('"token_inscripcion" = ');
+      expect(params).toEqual(["s1", "t1#solo"]);
     });
 
     it("la marca mandada como token no calza con ninguna fila", async () => {
