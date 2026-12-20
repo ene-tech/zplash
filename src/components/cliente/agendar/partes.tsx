@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { fmtCLP } from "@/lib/helpers";
+import { fmtCLP, formatTelefono } from "@/lib/helpers";
 import { textoDuracion } from "@/lib/agendaWeb";
 import { minutosDesdeMedianoche } from "@/lib/agenda";
-import { CampoCelular } from "@/components/cliente/pagarForm/CampoCelular";
+import { CampoCelular, errorCelular } from "@/components/cliente/pagarForm/CampoCelular";
 import BloqueDelDia from "@/components/cliente/BloqueDelDia";
 import CalendarioDias from "./CalendarioDias";
 import IngresoCliente from "./IngresoCliente";
@@ -139,7 +139,8 @@ function ElegirPatente({ a }: { a: AgendaServicio }) {
 }
 
 /** Resumen de la hora y, según si es cliente o es nuevo, ingreso a la cuenta o
- * datos con código por SMS. Solo con hora elegida. */
+ * datos con código por SMS. En la app, con la cuenta abierta, nada
+ * de eso (ver sinDatos y patenteFija). Solo con hora elegida. */
 export function DatosReserva({ a, servicio }: { a: AgendaServicio; servicio: string }) {
   const { agenda, fecha, horaValida, enviando, tipo, cuenta } = a;
   const listoParaDatos = tipo === "nuevo" || !!cuenta;
@@ -151,28 +152,36 @@ export function DatosReserva({ a, servicio }: { a: AgendaServicio; servicio: str
         <br />
         {fechaLarga(fecha)}, de {horaValida} a {a.termina} aprox.
         <br />
+        {a.patenteFija && (
+          <>
+            Patente: <strong>{a.patenteFija}</strong>
+            <br />
+          </>
+        )}
         Total: <strong>{fmtCLP(agenda.precio)}</strong>
       </p>
-      <div role="group" aria-label="¿Ya eres cliente?" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 16 }}>
-        {(
-          [
-            ["actual", "Ya soy cliente"],
-            ["nuevo", "Soy nuevo"],
-          ] as const
-        ).map(([t, texto]) => (
-          <button
-            key={t}
-            type="button"
-            aria-pressed={tipo === t}
-            className={`service-btn ${tipo === t ? "selected" : ""}`}
-            style={ESTILO_CHIP}
-            disabled={enviando}
-            onClick={() => a.cambiarTipo(t)}
-          >
-            {texto}
-          </button>
-        ))}
-      </div>
+      {!a.sinDatos && (
+        <div role="group" aria-label="¿Ya eres cliente?" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 16 }}>
+          {(
+            [
+              ["actual", "Ya soy cliente"],
+              ["nuevo", "Soy nuevo"],
+            ] as const
+          ).map(([t, texto]) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={tipo === t}
+              className={`service-btn ${tipo === t ? "selected" : ""}`}
+              style={ESTILO_CHIP}
+              disabled={enviando}
+              onClick={() => a.cambiarTipo(t)}
+            >
+              {texto}
+            </button>
+          ))}
+        </div>
+      )}
       {tipo === "actual" && !cuenta && <IngresoCliente alIngresar={a.alIngresar} />}
       {listoParaDatos && <FormularioDatos a={a} />}
     </>
@@ -182,19 +191,26 @@ export function DatosReserva({ a, servicio }: { a: AgendaServicio; servicio: str
 function FormularioDatos({ a }: { a: AgendaServicio }) {
   const { agenda, comprobante, enviando, err, cuenta, tipo } = a;
   if (!agenda) return null;
+  // Sin nombre o celular en su ficha no se puede reservar: ese dato sí se pide.
+  const pedirNombre = !a.sinDatos || (cuenta?.nombre ?? "").trim().length < 2;
+  // El celular también cuando va un código por SMS: tiene que ver a qué número y poder cambiarlo.
+  const celularCuenta = formatTelefono(cuenta?.telefono);
+  const pedirCelular = !a.sinDatos || !!errorCelular(celularCuenta) || !!comprobante || formatTelefono(a.telefono) !== celularCuenta;
   return (
     <>
-      {cuenta && (
+      {cuenta && !a.sinDatos && (
         <p style={{ color: "var(--gray)", fontSize: 13.5, margin: "14px 0 0", overflowWrap: "anywhere" }}>
           Reservas con tu cuenta {cuenta.email}
         </p>
       )}
-      <ElegirPatente key={tipo} a={a} />
-      <div className="field" style={{ marginTop: 14 }}>
-        <label htmlFor="agendar-nombre">Nombre *</label>
-        <input id="agendar-nombre" value={a.nombre} onChange={(e) => a.setNombre(e.target.value)} autoComplete="name" maxLength={80} />
-      </div>
-      <CampoCelular value={a.telefono} onChange={a.cambiarTelefono} />
+      {!a.patenteFija && <ElegirPatente key={tipo} a={a} />}
+      {pedirNombre && (
+        <div className="field" style={{ marginTop: 14 }}>
+          <label htmlFor="agendar-nombre">Nombre *</label>
+          <input id="agendar-nombre" value={a.nombre} onChange={(e) => a.setNombre(e.target.value)} autoComplete="name" maxLength={80} />
+        </div>
+      )}
+      {pedirCelular && <CampoCelular value={a.telefono} onChange={a.cambiarTelefono} />}
       {comprobante && (
         <div className="field" style={{ marginTop: 14 }}>
           <label htmlFor="agendar-codigo">Código del SMS *</label>

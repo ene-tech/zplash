@@ -392,7 +392,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
               </>
             )}
             {vCompra ? vehiculoCard(vCompra, "ofertas") : sinVehiculos}
-            <ChasisApp />
+            <ChasisApp patente={patenteCompra} />
           </>
         )}
         {pestana === "tickets" && <GestionTicketsApp cupones={cupones} vehiculos={sesion.vehiculos} onCambio={cargarMiCuenta} />}

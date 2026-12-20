@@ -45,8 +45,6 @@ const Montos = ({ total }: { total: number }) => (
   </>
 );
 
-const PASOS = ["Tu auto", "Servicio", "Hora y datos"];
-
 /** Foto de fondo: vertical en el celular y ancha en escritorio. */
 function Fondo({ alto, ancho }: { alto: string; ancho: string }) {
   const comun = { alt: "", sizes: "100vw", loading: "eager", fetchPriority: "high" } as const;
@@ -70,6 +68,7 @@ export default function AgendarPorPantallas({
   precios,
   adicionales,
   vehiculoInicial,
+  patenteInicial,
   bajada,
   puntos,
   regalo,
@@ -81,6 +80,8 @@ export default function AgendarPorPantallas({
   adicionales: (Servicio & { puntos: string[]; producto?: { nombre: string; foto: string } })[];
   /** Auto ya elegido en la portada (?marca=&modelo=): se parte en la pantalla 2. */
   vehiculoInicial: VehiculoElegido;
+  /** Patente ya elegida en Comprar de la app (?patente=, ver ChasisApp). */
+  patenteInicial?: string;
   bajada: string;
   /** Qué incluye el servicio, en viñetas. */
   puntos: string[];
@@ -105,8 +106,10 @@ export default function AgendarPorPantallas({
     tamano,
     adicionalId: extras.map((s) => s.id).join(","),
     auto: vehiculo,
+    patenteInicial,
   });
   const lista = !!a.reservada;
+  const pasos = ["Tu auto", "Servicio", a.sinDatos ? "Hora" : "Hora y datos"];
 
   // Cada pantalla es una entrada del historial: el "atrás" del celular vuelve
   // a la pantalla anterior en vez de sacar al cliente de la página.
@@ -150,7 +153,7 @@ export default function AgendarPorPantallas({
       <div className={css.columna}>
         {!lista && (
           <ol className={css.pasos} aria-label="Pasos para agendar">
-            {PASOS.map((nombre, i) => {
+            {pasos.map((nombre, i) => {
               const n = i + 1;
               return (
                 <li key={nombre} aria-current={n === paso ? "step" : undefined} data-hecho={n <= paso || undefined}>
@@ -252,7 +255,7 @@ export default function AgendarPorPantallas({
               <ElegirDiaHora a={a} servicio={servicio.nombre} />
               {a.horaValida && (
                 <div className={css.datos}>
-                  <h2 className={css.pregunta}>Tus datos</h2>
+                  <h2 className={css.pregunta}>{a.sinDatos ? "Confirma tu hora" : "Tus datos"}</h2>
                   <DatosReserva a={a} servicio={nombreElegido} />
                 </div>
               )}

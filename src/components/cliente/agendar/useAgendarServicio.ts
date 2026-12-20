@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatTelefono, isValidPatente, normPlate } from "@/lib/helpers";
 import { hhmmDeMinutos, type JornadaWeb } from "@/lib/agendaWeb";
 import { minutosDesdeMedianoche } from "@/lib/agenda";
 import { trackAgendaMeta } from "@/lib/metaPixel";
 import { CELULAR_INICIAL, errorCelular } from "@/components/cliente/pagarForm/CampoCelular";
 import { useSesionCliente } from "@/hooks/useSesionCliente";
+import { enAppNativa } from "@/lib/appNativa";
 import type { SesionCliente } from "@/lib/sesionCliente";
 import type { TamanoVehiculo } from "@/types";
 
 type Dia = { fecha: string; horas: string[]; jornada: JornadaWeb | null };
 type Agenda = { precio: number; duracion: number; dias: Dia[] };
+
+const sinCambios = () => () => {};
 
 /**
  * Agenda de un servicio adicional en la web: carga las horas libres y reserva.
@@ -25,6 +28,7 @@ export function useAgendarServicio({
   tamano,
   adicionalId = null,
   auto,
+  patenteInicial,
 }: {
   servicioId: string;
   /** Con los adicionales elegidos incluidos: queda en `reservada` tal como se envió. */
@@ -34,6 +38,8 @@ export function useAgendarServicio({
   /** Ids separados por coma si son más de uno (ver conjuntoParaAgendar). */
   adicionalId?: string | null;
   auto?: { marca: string; modelo: string };
+  /** Viene en la URL: solo cuenta si es un auto de su cuenta. */
+  patenteInicial?: string;
 }) {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -46,6 +52,7 @@ export function useAgendarServicio({
   // confirma el celular por SMS. null = todavía no elige.
   const [tipo, setTipo] = useState<"actual" | "nuevo" | null>(null);
   const { sesion, refrescar } = useSesionCliente();
+  const nativa = useSyncExternalStore(sinCambios, enAppNativa, () => false);
   const [patente, setPatente] = useState("");
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState(CELULAR_INICIAL);
@@ -66,9 +73,13 @@ export function useAgendarServicio({
     tokenPago: string;
   } | null>(null);
 
+  // Con más de un auto y sin venir elegido, elige el cliente: adivinar
+  // agendaría el equivocado.
+  const patenteConocida = (cuenta: SesionCliente | null) =>
+    (cuenta?.vehiculos.find((v) => v.patente === patenteInicial) ?? (cuenta?.vehiculos.length === 1 ? cuenta.vehiculos[0] : null))?.patente;
+
   function llenarDatos(cuenta: SesionCliente | null) {
-    // Con más de un auto elige el cliente: adivinar agendaría el equivocado.
-    setPatente(cuenta?.vehiculos.length === 1 ? cuenta.vehiculos[0].patente : "");
+    setPatente(patenteConocida(cuenta) ?? "");
     setNombre(cuenta?.nombre ?? "");
     setTelefono(formatTelefono(cuenta?.telefono) || CELULAR_INICIAL);
     setComprobante(null);
@@ -122,6 +133,13 @@ export function useAgendarServicio({
   // Mismo criterio que confirmadoPorCuenta en /api/agenda/reservar, que es quien decide.
   // Mientras no elige entre sus autos tampoco se le anuncia un SMS que no va a llegar.
   const sinCodigo = autosCuenta.some((p) => !patente || p === normPlate(patente)) && formatTelefono(telefono) === formatTelefono(sesion?.telefono);
+
+  // En la app ya ingresó: no se le piden sus datos ni la patente que ya eligió
+  // en Comprar (pedidos del dueño, 20-dic-2026).
+  const sinDatos = nativa && tipo === "actual" && !!sesion;
+  const conocida = sinDatos ? patenteConocida(sesion) : null;
+  // Una que el servidor rechaza (moto, auto sin patente) no se fija: tiene que poder poner otra.
+  const patenteFija = conocida && isValidPatente(normPlate(conocida)) ? conocida : null;
 
   async function reservar(pedirOtro = false) {
     const p = normPlate(patente);
@@ -210,6 +228,9 @@ export function useAgendarServicio({
     },
     /** Cuenta con la que se reserva; null si es cliente nuevo o falta ingresar. */
     cuenta: tipo === "actual" ? (sesion ?? null) : null,
+    sinDatos,
+    /** Patente que ya se sabe y no se pregunta; null si hay que elegirla. */
+    patenteFija,
     alIngresar: refrescar,
     autosCuenta,
     sinCodigo,

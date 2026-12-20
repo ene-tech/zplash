@@ -27,7 +27,7 @@ export default async function ServicioLandingPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<"tamano" | "marca" | "modelo", string | string[] | undefined>>;
+  searchParams: Promise<Record<"tamano" | "marca" | "modelo" | "patente", string | string[] | undefined>>;
 }) {
   const { id } = await params;
   // ?marca=Toyota&modelo=Hilux (o ?tamano=m si su auto no está en la lista):
@@ -50,6 +50,7 @@ export default async function ServicioLandingPage({
           precios={servicio.preciosTamano}
           adicionales={adicionales.map((s) => ({ puntos: [], ...obtenerContenidoServicio(s.id), ...s }))}
           vehiculoInicial={vehiculoInicial}
+          patenteInicial={typeof q.patente === "string" ? q.patente : undefined}
           bajada={contenido.bajada ?? contenido.descripcion}
           puntos={contenido.puntos ?? [contenido.descripcion]}
           regalo={contenido.regalo}

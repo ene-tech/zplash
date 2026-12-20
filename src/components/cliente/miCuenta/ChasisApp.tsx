@@ -13,8 +13,9 @@ import { Aparece } from "./PiezasApp";
 type Servicio = PreciosPublicos["servicios"][number];
 
 /** Lavado de chasis en Comprar de la app (pedido del dueño, 20-dic-2026): lleva
- * a la misma agenda de la web. Sin el servicio a la venta no se muestra. */
-export function ChasisApp() {
+ * a la misma agenda de la web, con la patente elegida en Comprar para no volver
+ * a preguntarla. Sin el servicio a la venta no se muestra. */
+export function ChasisApp({ patente }: { patente?: string }) {
   const [servicios, setServicios] = useState<Servicio[]>([]);
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export function ChasisApp() {
     return (
       <Aparece key={s.id}>
         <Link
-          href={`/servicios/${s.id}`}
+          href={`/servicios/${s.id}${patente ? `?patente=${encodeURIComponent(patente)}` : ""}`}
           className="app-chasis"
           // Al volver de la agenda se cae en Comprar y no en Inicio (ver MiCuentaTab).
           onClick={() => window.history.replaceState(null, "", "/cliente?ver=comprar")}
