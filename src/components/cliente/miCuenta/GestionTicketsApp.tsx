@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronDown, Send, Settings2 } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Send, Settings2 } from "lucide-react";
 import { fmtCaducidad } from "@/lib/helpers";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
-import type { PreciosPublicos } from "@/components/cliente/types";
-import { TarjetaEmpresa } from "@/components/cliente/tiposLavado/PreciosLavados";
+import { ComprarAbierto } from "./ComprarAbierto";
 import { EditorRegla, agruparLotes, reglaDelLote, textoRegla } from "./PacksTicketsGestion";
 import { TicketsYCuponesSection, linkCompartir, type CuponCuenta } from "./TicketsYCuponesSection";
 
@@ -160,33 +159,6 @@ function Pack({
   );
 }
 
-// Compra del pack dentro de la pestaña. No se manda a /pack-tickets: es una
-// página de la web, sin la barra de la app ni cómo volver.
-function ComprarPack({ onVolver }: { onVolver: () => void }) {
-  const [precios, setPrecios] = useState<PreciosPublicos | null>(null);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/pagos/precios")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(setPrecios)
-      .catch(() => setError(true));
-  }, []);
-
-  return (
-    <>
-      <button type="button" className="btn ghost app-volver" onClick={onVolver}>
-        <ArrowLeft size={18} aria-hidden /> Volver a mis tickets
-      </button>
-      {error ? (
-        <p className="card">No pudimos cargar los precios. Vuelve atrás e intenta de nuevo.</p>
-      ) : (
-        <TarjetaEmpresa precios={precios} enApp />
-      )}
-    </>
-  );
-}
-
 export function GestionTicketsApp({
   cupones,
   vehiculos,
@@ -199,26 +171,6 @@ export function GestionTicketsApp({
   // Se monta recién al tocar la pestaña, nunca en el servidor.
   const [enviados, setEnviados] = useState(leerEnviados);
   const lotes = agruparLotes(cupones);
-  const [comprando, setComprando] = useState(false);
-
-  // Abrir la compra deja una entrada en el historial, así el botón "atrás" del
-  // teléfono vuelve a los tickets en vez de salir de la app.
-  useEffect(() => {
-    if (!comprando) return;
-    const cerrar = () => setComprando(false);
-    window.addEventListener("popstate", cerrar);
-    return () => {
-      window.removeEventListener("popstate", cerrar);
-      // Se cerró con "Volver" o cambiando de pestaña: se saca la entrada, o el
-      // siguiente "atrás" no haría nada.
-      if (window.history.state?.compraPack) window.history.back();
-    };
-  }, [comprando]);
-  const abrirCompra = () => {
-    window.history.pushState({ compraPack: true }, "", window.location.href);
-    setComprando(true);
-    window.scrollTo({ top: 0 });
-  };
 
   const marcarEnviado = (codigo: string) => {
     const nuevos = [...new Set([...enviados, codigo])];
@@ -229,8 +181,6 @@ export function GestionTicketsApp({
       // Sin almacenamiento solo se pierde el recordatorio.
     }
   };
-
-  if (comprando) return <ComprarPack onVolver={() => setComprando(false)} />;
 
   return (
     <>
@@ -251,12 +201,10 @@ export function GestionTicketsApp({
           />
         ))
       ) : (
-        <section className="card app-pack-vacio">
+        <section className="app-pack-vacio">
           <h4>Aún no tienes packs para repartir</h4>
           <p>Con un Pack de Tickets puedes enviar lavados a tu familia o a tu equipo y elegir qué patentes los usan.</p>
-          <button type="button" className="btn" onClick={abrirCompra}>
-            Ver packs de tickets
-          </button>
+          <ComprarAbierto />
         </section>
       )}
       <TicketsYCuponesSection cupones={cupones} vehiculos={vehiculos} onAgregado={onCambio} enTarjetas />

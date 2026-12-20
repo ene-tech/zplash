@@ -4169,17 +4169,6 @@ body:has(.aviso-cookies) #app {
   color: var(--gray);
   font-size: 14px;
 }
-.app-pack-vacio .btn {
-  display: inline-block;
-  text-decoration: none;
-}
-.app-volver {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: auto;
-  margin: 0 0 16px;
-}
 /* Comprar: renglones claros con el número grande de la portada saliéndose por
    arriba (miCuenta/OpcionCompra.tsx). */
 .opciones-compra.app {

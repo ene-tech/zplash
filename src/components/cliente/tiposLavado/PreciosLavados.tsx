@@ -314,8 +314,7 @@ export function TarjetaAspirado({ precios }: { precios: PreciosPublicos | null }
 
 // Venta empresa: misma tarjeta que el resto, con "10+" grande. Comprar abre el
 // mismo formulario de siempre (FormularioCompraTickets) y la consulta de tickets.
-/** `enApp`: sin el enlace a /pack-tickets, que en la app saca de Mi Cuenta. */
-export function TarjetaEmpresa({ precios, enApp }: { precios: PreciosPublicos | null; enApp?: boolean }) {
+export function TarjetaEmpresa({ precios }: { precios: PreciosPublicos | null }) {
   const [compraAbierta, setCompraAbierta] = useState(false);
   const [consultaAbierta, setConsultaAbierta] = useState(false);
   const tickets = precios?.tickets;
@@ -369,11 +368,9 @@ export function TarjetaEmpresa({ precios, enApp }: { precios: PreciosPublicos | 
                 <ConsultaTickets />
               </div>
             )}
-            {!enApp && (
-              <Link href="/pack-tickets" className="relative mt-3 block text-center text-sm font-semibold text-[#8A6500]">
-                Ver detalles del pack
-              </Link>
-            )}
+            <Link href="/pack-tickets" className="relative mt-3 block text-center text-sm font-semibold text-[#8A6500]">
+              Ver detalles del pack
+            </Link>
           </TarjetaPrecioCard>
         </motion.div>
       </div>

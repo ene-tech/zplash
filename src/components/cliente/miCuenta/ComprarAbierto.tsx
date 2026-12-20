@@ -6,8 +6,9 @@ import type { PreciosPublicos } from "@/components/cliente/types";
 import { FormularioCompraTickets } from "@/components/cliente/tiposLavado/FormularioCompraTickets";
 import { OpcionCompra } from "./OpcionCompra";
 
-/** Comprar de la app con "Abierto" elegido arriba en vez de una patente: los
- * tickets que sirven para cualquier auto. Mismo precio, formulario y pago que
+/** Los tickets que sirven para cualquier auto, en la app: en Comprar con
+ * "Abierto" elegido arriba y en Tickets y Descuentos de quien aún no tiene
+ * packs. Mismo precio, formulario y pago que
  * el Pack de Tickets ABIERTOS de la web (TarjetaEmpresa). */
 export function ComprarAbierto() {
   const [precios, setPrecios] = useState<PreciosPublicos | null>(null);
