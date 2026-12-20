@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ACCIONES, CAMPOS, OPERADORES } from "./filtrosConstantes";
 import { Plus, X } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 export default function EditorReglaFiltro({
   regla,
@@ -66,20 +67,20 @@ export default function EditorReglaFiltro({
         </div>
         {r.condiciones.map((c, i) => (
           <div key={i} className="flex items-center gap-1.5">
-            <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={c.campo} onChange={(e) => patchCondicion(i, { campo: e.target.value as CondicionFiltroCorreo["campo"] })}>
+            <Desplegable className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={c.campo} onChange={(e) => patchCondicion(i, { campo: e.target.value as CondicionFiltroCorreo["campo"] })}>
               {CAMPOS.map((x) => (
                 <option key={x.value} value={x.value}>
                   {x.label}
                 </option>
               ))}
-            </select>
-            <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={c.operador} onChange={(e) => patchCondicion(i, { operador: e.target.value as CondicionFiltroCorreo["operador"] })}>
+            </Desplegable>
+            <Desplegable className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={c.operador} onChange={(e) => patchCondicion(i, { operador: e.target.value as CondicionFiltroCorreo["operador"] })}>
               {OPERADORES.map((x) => (
                 <option key={x.value} value={x.value}>
                   {x.label}
                 </option>
               ))}
-            </select>
+            </Desplegable>
             <Input value={c.valor} onChange={(e) => patchCondicion(i, { valor: e.target.value })} placeholder="texto a buscar" className="flex-1" />
             {r.condiciones.length > 1 && (
               <button type="button" onClick={() => quitarCondicion(i)} className="text-muted-foreground hover:text-destructive">
@@ -96,7 +97,7 @@ export default function EditorReglaFiltro({
       <div className="flex flex-wrap items-end gap-2">
         <div className="grid gap-1.5">
           <Label>Acción</Label>
-          <select
+          <Desplegable
             className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
             value={r.accion}
             onChange={(e) => setR({ ...r, accion: e.target.value as ReglaFiltroCorreo["accion"] })}
@@ -106,12 +107,12 @@ export default function EditorReglaFiltro({
                 {x.label}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         {r.accion === "mover" && (
           <div className="grid gap-1.5">
             <Label>Carpeta destino</Label>
-            <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={r.carpetaDestino || ""} onChange={(e) => setR({ ...r, carpetaDestino: e.target.value })}>
+            <Desplegable className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={r.carpetaDestino || ""} onChange={(e) => setR({ ...r, carpetaDestino: e.target.value })}>
               <option value="">Elegir...</option>
               {carpetas
                 .filter((c) => c.especial !== "inbox")
@@ -120,7 +121,7 @@ export default function EditorReglaFiltro({
                     {c.nombre}
                   </option>
                 ))}
-            </select>
+            </Desplegable>
           </div>
         )}
         <label className="flex h-8 items-center gap-1.5 text-sm">

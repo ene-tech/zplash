@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { fmtDate } from "@/lib/helpers";
 import { LIBRO_MENSAJE_MAX, TIPOS_LIBRO, TIPO_LIBRO_LABELS, TIPO_LIBRO_TONE, type LibroComentario, type TipoLibro } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 // Libro de reclamos, sugerencias y felicitaciones: el cliente escribe y abajo
 // queda su historial (solo el propio — el libro completo lo lee el panel en
@@ -66,13 +67,13 @@ export function LibroComentarios() {
       <div className="card" style={{ maxWidth: 560 }}>
         <div className="field" style={{ marginBottom: 8 }}>
           <label>Tipo</label>
-          <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoLibro)}>
+          <Desplegable value={tipo} onChange={(e) => setTipo(e.target.value as TipoLibro)}>
             {TIPOS_LIBRO.map((t) => (
               <option key={t} value={t}>
                 {TIPO_LIBRO_LABELS[t]}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ marginBottom: 8 }}>
           <label>Mensaje</label>

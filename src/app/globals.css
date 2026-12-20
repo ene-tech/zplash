@@ -882,6 +882,43 @@ h4,
   font-weight: 600;
 }
 
+/* Botón de los desplegables con buscador (components/ui/desplegable.tsx). En
+   capa para que .field/.toolbar y las utilidades de Tailwind le ganen. */
+@layer components {
+  .desplegable {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--white);
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .desplegable:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+  }
+  .desplegable:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .desplegable-texto {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .quick-form {
   display: grid;
   gap: 12px;
@@ -889,7 +926,7 @@ h4,
   margin-top: 14px;
 }
 .quick-form input,
-.quick-form select {
+.quick-form .desplegable {
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--white);
@@ -1188,11 +1225,11 @@ h4,
   flex: 1;
   min-width: 180px;
 }
-/* Los select nativos del toolbar (Suscripciones, Bodegas, Guía de traspaso)
+/* Los desplegables del toolbar (Suscripciones, Bodegas, Guía de traspaso)
    no tenían caja propia: se veían del alto de la fila solo porque el flex los
    estiraba, y con align-items: center quedaban en su alto intrínseco. */
 .toolbar input,
-.toolbar select {
+.toolbar .desplegable {
   background: var(--bg-card);
   border: 1px solid var(--border);
   color: var(--white);
@@ -1401,7 +1438,7 @@ tr:hover td {
   display: block;
 }
 .field input,
-.field select,
+.field .desplegable,
 .field textarea {
   width: 100%;
   background: var(--bg);
@@ -1416,7 +1453,7 @@ tr:hover td {
   resize: vertical;
 }
 .field input:focus,
-.field select:focus,
+.field .desplegable:focus,
 .field textarea:focus {
   outline: none;
   border-color: var(--gold);
@@ -4533,7 +4570,7 @@ body:has(.aviso-cookies) #app {
   background: transparent;
 }
 .cuenta-glass .field input,
-.cuenta-glass .field select,
+.cuenta-glass .field .desplegable,
 .cuenta-glass .field textarea {
   background: rgb(255 255 255 / 70%);
   border-radius: 12px;

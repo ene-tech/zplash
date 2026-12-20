@@ -23,6 +23,7 @@ import {
 import type { CierreCaja, Ingreso, MovimientoContable, ResumenCierre, Venta } from "@/types";
 import { PRODUCTOS_CIERRE } from "./productos";
 import { tipoVentaConPlan } from "./desgloses";
+import Desplegable from "@/components/ui/desplegable";
 
 const METODOS_PAGO = [
   { value: "efectivo", label: "Efectivo" },
@@ -320,10 +321,10 @@ export function ArqueoDia(p: Props) {
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }}>
         <div className="field" style={{ maxWidth: 190 }}>
           <label>Ajuste</label>
-          <select value={ajusteResta ? "resta" : "suma"} onChange={(e) => setAjusteResta(e.target.value === "resta")}>
+          <Desplegable value={ajusteResta ? "resta" : "suma"} onChange={(e) => setAjusteResta(e.target.value === "resta")}>
             <option value="suma">Suma a la caja</option>
             <option value="resta">Resta de la caja</option>
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ maxWidth: 150 }}>
           <label>Monto</label>
@@ -331,13 +332,13 @@ export function ArqueoDia(p: Props) {
         </div>
         <div className="field" style={{ maxWidth: 190 }}>
           <label>Medio de pago</label>
-          <select value={ajusteMetodo} onChange={(e) => setAjusteMetodo(e.target.value)}>
+          <Desplegable value={ajusteMetodo} onChange={(e) => setAjusteMetodo(e.target.value)}>
             {METODOS_PAGO.map((m) => (
               <option key={m.value} value={m.value}>
                 {m.label}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ flex: 1, minWidth: 220 }}>
           <label>Motivo del ajuste</label>

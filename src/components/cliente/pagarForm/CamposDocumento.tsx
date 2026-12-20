@@ -2,6 +2,7 @@
 
 import type { DatosDocumento } from "./usePagarForm";
 import type { DatosDocumentoForm } from "./useDatosDocumento";
+import Desplegable from "@/components/ui/desplegable";
 
 // Selector Boleta/Factura + campos de la empresa (solo si Factura): mismo
 // bloque de UI usado por PagoUnicoCard, el paso "documento" de
@@ -12,10 +13,10 @@ export function CamposDocumento({ d, emailLabel }: { d: DatosDocumentoForm; emai
     <>
       <div className="field">
         <label>Tipo de documento</label>
-        <select value={d.tipoDocumento} onChange={(e) => d.setTipoDocumento(e.target.value as DatosDocumento["tipoDocumento"])}>
+        <Desplegable value={d.tipoDocumento} onChange={(e) => d.setTipoDocumento(e.target.value as DatosDocumento["tipoDocumento"])}>
           <option value="Boleta">Boleta</option>
           <option value="Factura">Factura</option>
-        </select>
+        </Desplegable>
       </div>
 
       {d.tipoDocumento === "Factura" && (

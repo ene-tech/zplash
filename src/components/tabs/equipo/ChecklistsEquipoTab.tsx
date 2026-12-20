@@ -20,6 +20,7 @@ import type { TareaTurno, TurnoConTareas, TurnoFuncionario, ZonaTurno } from "@/
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 /** Configuración de la apertura y el cierre del local: quién es el encargado
  * de cada zona cada día, qué tareas trae cada checklist y cómo se viene
@@ -212,34 +213,34 @@ export default function ChecklistsEquipoTab() {
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end", marginTop: 16 }}>
             <div className="field" style={{ minWidth: 140 }}>
               <label>Día</label>
-              <select value={cfgDia} onChange={(e) => setCfgDia(Number(e.target.value))}>
+              <Desplegable value={cfgDia} onChange={(e) => setCfgDia(Number(e.target.value))}>
                 {DIAS_ORDEN.map((i) => (
                   <option key={i} value={i}>
                     {DIAS_SEMANA[i]}
                   </option>
                 ))}
-              </select>
+              </Desplegable>
             </div>
             <div className="field" style={{ minWidth: 200 }}>
               <label>Turno y zona</label>
-              <select value={cfgRol} onChange={(e) => setCfgRol(Number(e.target.value))}>
+              <Desplegable value={cfgRol} onChange={(e) => setCfgRol(Number(e.target.value))}>
                 {TURNOS_ZONA.map((c, i) => (
                   <option key={c.label} value={i}>
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </Desplegable>
             </div>
             <div className="field" style={{ minWidth: 180 }}>
               <label>Encargado</label>
-              <select value={cfgPerfilId} onChange={(e) => setCfgPerfilId(e.target.value)}>
+              <Desplegable value={cfgPerfilId} onChange={(e) => setCfgPerfilId(e.target.value)}>
                 <option value="">Selecciona…</option>
                 {funcionarios.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.nombre}
                   </option>
                 ))}
-              </select>
+              </Desplegable>
             </div>
             <div className="field" style={{ minWidth: 120 }}>
               <label>Desde</label>

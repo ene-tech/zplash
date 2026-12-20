@@ -8,6 +8,7 @@ import { DetailList, DetailRow } from "@/components/DetailList";
 import { useServiciosAdicionalesForm } from "@/components/servicios/useServiciosAdicionalesForm";
 import AvisoHorasWeb from "@/components/servicios/AvisoHorasWeb";
 import ServicioCatalogoSelector from "@/components/servicios/ServicioCatalogoSelector";
+import Desplegable from "@/components/ui/desplegable";
 
 export default function ServiciosAdicionalesForm() {
   const patenteRef = useRef<HTMLInputElement>(null);
@@ -121,10 +122,10 @@ export default function ServiciosAdicionalesForm() {
             </div>
             <div className="field">
               <label>Tipo de documento</label>
-              <select value={r.tipoDoc} onChange={(e) => r.setTipoDoc(e.target.value as "Boleta" | "Factura")}>
+              <Desplegable value={r.tipoDoc} onChange={(e) => r.setTipoDoc(e.target.value as "Boleta" | "Factura")}>
                 <option value="Boleta">Boleta</option>
                 <option value="Factura">Factura</option>
-              </select>
+              </Desplegable>
             </div>
             {r.tipoDoc === "Factura" && (
               <div>

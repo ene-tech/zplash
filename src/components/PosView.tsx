@@ -22,6 +22,7 @@ import type { Cliente, DatosFacturacion, PagoInfo, Producto } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
 import DevolucionPosModal from "@/components/modals/DevolucionPosModal";
+import Desplegable from "@/components/ui/desplegable";
 
 interface LineaCarrito extends LineaPos {
   sku: string;
@@ -626,16 +627,16 @@ export default function PosView() {
         <div className="toolbar" style={{ alignItems: "flex-end", marginTop: 16, flexWrap: "wrap" }}>
           <div className="field" style={{ maxWidth: 150 }}>
             <label>Documento</label>
-            <select value={documento} onChange={(e) => setDocumento(e.target.value as "Boleta" | "Factura")}>
+            <Desplegable value={documento} onChange={(e) => setDocumento(e.target.value as "Boleta" | "Factura")}>
               <option value="Boleta">Boleta</option>
               <option value="Factura">Factura</option>
-            </select>
+            </Desplegable>
           </div>
           {documento === "Factura" && (
             <div className="field" style={{ minWidth: 260 }}>
               <label>Empresa</label>
               <div style={{ display: "flex", gap: 8 }}>
-                <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} style={{ flex: 1 }}>
+                <Desplegable value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} style={{ flex: 1 }}>
                   <option value={SIN_EMPRESA}>Elegir empresa…</option>
                   {[...data.empresas]
                     .sort((a, b) => a.razonSocial.localeCompare(b.razonSocial))
@@ -644,7 +645,7 @@ export default function PosView() {
                         {e.razonSocial} · {e.rut}
                       </option>
                     ))}
-                </select>
+                </Desplegable>
                 {/* La empresa que pide factura y no está registrada se crea
                     acá mismo: sin el botón habría que salir del cobro, ir a
                     Empresas y volver a armar el carrito. */}

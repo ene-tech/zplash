@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { fmtCLP } from "@/lib/helpers";
 import { linkReferido, mensajeInvitacionReferido } from "@/lib/referidos";
+import Desplegable from "@/components/ui/desplegable";
 
 // Programa de referidos (ver @/lib/referidos): el link lleva la patente del
 // cliente, el amigo recibe el descuento de bienvenida y, cuando lo usa, el
@@ -101,13 +102,13 @@ export function InvitarAmigo({
       {patentes.length > 1 && (
         <div className="field">
           <label htmlFor="referido-patente">Tu descuento va a la patente</label>
-          <select id="referido-patente" value={patente} onChange={(e) => setPatente(e.target.value)}>
+          <Desplegable id="referido-patente" value={patente} onChange={(e) => setPatente(e.target.value)}>
             {patentes.map((p) => (
               <option key={p} value={p}>
                 {p}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
       )}
       <p className="plate-tag" style={{ wordBreak: "break-all", fontSize: 13 }}>

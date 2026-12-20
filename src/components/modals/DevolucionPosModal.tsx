@@ -10,6 +10,7 @@ import type { Venta, VentaItem } from "@/types";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import Desplegable from "@/components/ui/desplegable";
 
 /** Cuánto de cada producto se devuelve y en qué estado vuelve. */
 interface LineaMarcada {
@@ -234,13 +235,13 @@ export default function DevolucionPosModal({ onCerrar }: { onCerrar: () => void 
                             />
                           </td>
                           <td>
-                            <select
+                            <Desplegable
                               value={marca.nuevo ? "nuevo" : "detalle"}
                               onChange={(e) => setMarcadas((prev) => ({ ...prev, [clave]: { ...marca, nuevo: e.target.value === "nuevo" } }))}
                             >
                               <option value="nuevo">Nuevo, vuelve a la venta</option>
                               <option value="detalle">Con detalle, a revisión</option>
-                            </select>
+                            </Desplegable>
                           </td>
                           <td>{fmtCLP(marca.cantidad * it.precioUnitario)}</td>
                         </tr>
@@ -269,13 +270,13 @@ export default function DevolucionPosModal({ onCerrar }: { onCerrar: () => void 
             ) : (
               <div className="field">
                 <Label htmlFor="dev-forma">Cómo se le devuelve</Label>
-                <select id="dev-forma" value={forma} onChange={(e) => setForma(e.target.value as typeof forma)}>
+                <Desplegable id="dev-forma" value={forma} onChange={(e) => setForma(e.target.value as typeof forma)}>
                   {FORMAS.map((f) => (
                     <option key={f.valor} value={f.valor}>
                       {f.label}
                     </option>
                   ))}
-                </select>
+                </Desplegable>
               </div>
             )}
 

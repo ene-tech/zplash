@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import MobileRowMenu, { type MobileRowAction } from "@/components/tabs/MobileRowMenu";
 import { MobileRecordCard, MobileRecordMeta, MobileRecordAvatar } from "@/components/MobileRecordCard";
 import { CreditCard } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 const ESTADO_LABEL: Record<string, string> = {
   activa: "Activa",
@@ -143,13 +144,13 @@ export default function SuscripcionesTab() {
           value={ui.search || ""}
           onChange={(e) => patchUi({ search: e.target.value })}
         />
-        <select style={{ maxWidth: 170 }} value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
+        <Desplegable style={{ maxWidth: 170 }} value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
           <option value="todos">Todos los estados</option>
           <option value="activa">Activa</option>
           <option value="suspendida">Suspendida</option>
           <option value="pendiente">Pendiente</option>
           <option value="cancelada">Cancelada</option>
-        </select>
+        </Desplegable>
       </div>
       <div className="flex flex-col gap-2 md:hidden [&>*]:rounded-lg [&>*]:border [&>*]:border-border [&>*]:bg-card">
         {cargando ? (

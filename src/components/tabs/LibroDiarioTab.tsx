@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useAppData } from "@/context/AppContext";
 import { CANAL_INGRESO_OTROS, categoriaAGrupo, diaCaja, fmtCLP, fmtFecha, fmtHora, GRUPOS_GASTO_EERR, primerDiaMesActualYMD } from "@/lib/helpers";
 import type { MovimientoContable } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 // Libro Diario: todos los ingresos y egresos de movimientos_contables en una
 // sola lista, como una cartola. Es la misma fuente del EERR (las ventas ya
@@ -159,7 +160,7 @@ export default function LibroDiarioTab() {
           Hasta
           <input type="date" value={hasta} min={desde} onChange={(e) => resetPagina(setHasta)(e.target.value)} />
         </label>
-        <select value={clasificacion} onChange={(e) => resetPagina(setClasificacion)(e.target.value)}>
+        <Desplegable value={clasificacion} onChange={(e) => resetPagina(setClasificacion)(e.target.value)}>
           <option value="todas">Todas las cuentas</option>
           <option value="tipo:ingreso">Todos los ingresos</option>
           <option value="tipo:egreso">Todos los egresos</option>
@@ -182,7 +183,7 @@ export default function LibroDiarioTab() {
                 ))}
             </optgroup>
           ))}
-        </select>
+        </Desplegable>
         <input
           placeholder="Buscar por descripción, contraparte, N° factura..."
           value={busqueda}

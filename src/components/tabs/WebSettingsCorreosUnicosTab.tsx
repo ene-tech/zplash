@@ -13,6 +13,7 @@ import {
 } from "./correosUnicos/FiltrosEnvioCorreo";
 import { filtrarClientesCorreoMasivo, type EstadoAutopago } from "./correosUnicos/filtrarClientesCorreoMasivo";
 import type { ResultadoEnvioMasivoCorreo } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 // Mismo tamaño de lote y mismo motivo que en Mensajes Únicos de WhatsApp: un
 // envío de varios cientos en una sola llamada corre la función serverless
@@ -277,7 +278,7 @@ export default function WebSettingsCorreosUnicosTab() {
 
         <div className="field" style={{ marginBottom: 10 }}>
           <label>Plantilla de correo a enviar</label>
-          <select value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
+          <Desplegable value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
             <option value="">Elige una plantilla...</option>
             {data.plantillasCorreo
               .filter((p) => p.activo)
@@ -286,7 +287,7 @@ export default function WebSettingsCorreosUnicosTab() {
                   {p.nombre}
                 </option>
               ))}
-          </select>
+          </Desplegable>
         </div>
 
         {plantilla && (

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { stockPorDestino } from "@/lib/helpers";
+import Desplegable from "@/components/ui/desplegable";
 
 export default function BodegasTab() {
   const { data, ui, patchUi } = useApp();
@@ -40,13 +41,13 @@ export default function BodegasTab() {
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
         <div className="field" style={{ minWidth: 220, flex: 1 }}>
           <label>Bodega / destino</label>
-          <select value={destinoId} onChange={(e) => setDestinoId(e.target.value)}>
+          <Desplegable value={destinoId} onChange={(e) => setDestinoId(e.target.value)}>
             {destinosActivos.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.nombre}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
       </div>
 

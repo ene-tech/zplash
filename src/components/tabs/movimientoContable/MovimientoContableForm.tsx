@@ -6,6 +6,7 @@ import PriceInput from "@/components/PriceInput";
 import { CANAL_INGRESO_OTROS, fmtCLP, todayYMD } from "@/lib/helpers";
 import type { MovimientoContable } from "@/types";
 import { CONTRAPARTE_LABEL, type useMovimientoContableForm } from "./useMovimientoContableForm";
+import Desplegable from "@/components/ui/desplegable";
 
 type Props = ReturnType<typeof useMovimientoContableForm> & {
   tipo: MovimientoContable["tipo"];
@@ -128,14 +129,14 @@ export default function MovimientoContableForm({
           />
         ) : (
           <>
-            <select value={p.categoriaIngreso} onChange={(e) => p.onCategoriaIngresoChange(e.target.value)}>
+            <Desplegable value={p.categoriaIngreso} onChange={(e) => p.onCategoriaIngresoChange(e.target.value)}>
               <option value="">Selecciona una categoría...</option>
               {p.canalesIngreso.map((c) => (
                 <option key={c.id} value={c.nombre}>
                   {c.nombre}
                 </option>
               ))}
-            </select>
+            </Desplegable>
             {p.categoriaIngreso === CANAL_INGRESO_OTROS && (
               <textarea
                 value={p.comentarioOtros}

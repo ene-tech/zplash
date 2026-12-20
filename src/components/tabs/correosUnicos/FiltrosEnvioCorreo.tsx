@@ -1,4 +1,5 @@
 import { ETIQUETA_ORIGEN } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 export const FILTROS_ESTADO_CORREO = ["todos", "Vigente", "Por vencer", "Vencido", "Sin plan"] as const;
 export type FiltroEstadoCorreo = (typeof FILTROS_ESTADO_CORREO)[number];
@@ -59,23 +60,23 @@ export function FiltrosEnvioCorreo({
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <div className="field" style={{ flex: 1, minWidth: 170, margin: 0 }}>
           <label>Estado del plan</label>
-          <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value as FiltroEstadoCorreo)}>
+          <Desplegable value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value as FiltroEstadoCorreo)}>
             {FILTROS_ESTADO_CORREO.map((f) => (
               <option key={f} value={f}>
                 {f === "todos" ? "Todos" : f}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ flex: 1, minWidth: 130, margin: 0 }}>
           <label>Origen</label>
-          <select value={filtroOrigen} onChange={(e) => setFiltroOrigen(e.target.value as FiltroOrigenCorreo)}>
+          <Desplegable value={filtroOrigen} onChange={(e) => setFiltroOrigen(e.target.value as FiltroOrigenCorreo)}>
             {FILTROS_ORIGEN_CORREO.map((o) => (
               <option key={o} value={o}>
                 {o === "todos" ? "Todos" : ETIQUETA_ORIGEN[o]}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ flex: 1, minWidth: 170, margin: 0 }}>
           <label>Vencido hace máximo (días)</label>
@@ -103,13 +104,13 @@ export function FiltrosEnvioCorreo({
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <div className="field" style={{ flex: 1, minWidth: 240, margin: 0 }}>
           <label>Cobro automático</label>
-          <select value={filtroAutopago} onChange={(e) => setFiltroAutopago(e.target.value as FiltroAutopago)}>
+          <Desplegable value={filtroAutopago} onChange={(e) => setFiltroAutopago(e.target.value as FiltroAutopago)}>
             {FILTROS_AUTOPAGO.map((a) => (
               <option key={a} value={a}>
                 {AUTOPAGO_LABEL[a]}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ flex: 1, minWidth: 180, margin: 0 }}>
           <label>Buscar por nombre o patente</label>

@@ -5,6 +5,7 @@ import DatosTransferencia from "@/components/DatosTransferencia";
 import PriceInput from "@/components/PriceInput";
 import VigenciaDiasFields from "./VigenciaDiasFields";
 import type { useGenerarCupones } from "./useGenerarCupones";
+import Desplegable from "@/components/ui/desplegable";
 
 type Props = ReturnType<typeof useGenerarCupones> & {
   nombreRef: RefObject<HTMLInputElement | null>;
@@ -115,10 +116,10 @@ export default function GenerarCuponesForm({
       />
       <div className="field">
         <label>Tipo de documento</label>
-        <select value={p.tipoDoc} onChange={(e) => p.setTipoDoc(e.target.value as "Boleta" | "Factura")}>
+        <Desplegable value={p.tipoDoc} onChange={(e) => p.setTipoDoc(e.target.value as "Boleta" | "Factura")}>
           <option value="Boleta">Boleta</option>
           <option value="Factura">Factura</option>
-        </select>
+        </Desplegable>
       </div>
       {p.tipoDoc === "Factura" && (
         <div>

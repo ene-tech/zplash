@@ -9,6 +9,7 @@ import { conectarPosIntegrado, posIntegradoConectado, ventaPosIntegrado } from "
 import type { Cliente, DatosFacturacion, PagoInfo } from "@/types";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import Desplegable from "@/components/ui/desplegable";
 
 // Valor del selector de empresa que usa los datos de la ficha del cliente.
 const FICHA = "__ficha__";
@@ -340,7 +341,7 @@ export default function PagoModal({
                 </Button>
               )}
               {documento === "Factura" && (
-                <select
+                <Desplegable
                   className="h-9 rounded-md border bg-background px-2 text-sm"
                   value={empresaId}
                   onChange={(e) => {
@@ -364,7 +365,7 @@ export default function PagoModal({
                         {e.razonSocial} · {e.rut}
                       </option>
                     ))}
-                </select>
+                </Desplegable>
               )}
               {documento === "Factura" && empresaId === NUEVA && (
                 <div className="grid gap-2">

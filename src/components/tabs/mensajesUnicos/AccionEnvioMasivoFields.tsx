@@ -1,4 +1,5 @@
 import type { AccionReglaWhatsapp } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 // Bloque "Acción" del envío masivo (Web Settings → Mensajes Únicos): mismo
 // contrato que el selector de Acción en ReglasWhatsappTab — "cupon_descuento"
@@ -46,10 +47,10 @@ export function AccionEnvioMasivoFields({
     <>
       <div className="field" style={{ marginBottom: 10 }}>
         <label>Acción</label>
-        <select value={accion} onChange={(e) => setAccion(e.target.value as AccionReglaWhatsapp)}>
+        <Desplegable value={accion} onChange={(e) => setAccion(e.target.value as AccionReglaWhatsapp)}>
           <option value="mensaje_simple">Solo enviar el mensaje</option>
           <option value="cupon_descuento">Generar descuento (reconocido por patente al volver)</option>
-        </select>
+        </Desplegable>
       </div>
 
       {accion === "cupon_descuento" && (
@@ -61,10 +62,10 @@ export function AccionEnvioMasivoFields({
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
             <div className="field" style={{ margin: 0 }}>
               <label>Tipo</label>
-              <select value={cuponEsPorcentaje ? "pct" : "monto"} onChange={(e) => setCuponEsPorcentaje(e.target.value === "pct")}>
+              <Desplegable value={cuponEsPorcentaje ? "pct" : "monto"} onChange={(e) => setCuponEsPorcentaje(e.target.value === "pct")}>
                 <option value="monto">Monto fijo ($)</option>
                 <option value="pct">Porcentaje (%)</option>
-              </select>
+              </Desplegable>
             </div>
             <div className="field" style={{ width: 140, margin: 0 }}>
               <label>Valor</label>

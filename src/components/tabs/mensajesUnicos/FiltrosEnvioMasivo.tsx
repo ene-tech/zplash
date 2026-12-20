@@ -1,4 +1,5 @@
 import { ETIQUETA_ORIGEN } from "@/types";
+import Desplegable from "@/components/ui/desplegable";
 
 export const FILTROS_ESTADO = ["todos", "Vigente", "Por vencer", "Vencido", "Sin plan"] as const;
 export type FiltroEstado = (typeof FILTROS_ESTADO)[number];
@@ -48,23 +49,23 @@ export function FiltrosEnvioMasivo({
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <div className="field" style={{ flex: 1, minWidth: 180, margin: 0 }}>
           <label>Estado del plan</label>
-          <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value as FiltroEstado)}>
+          <Desplegable value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value as FiltroEstado)}>
             {FILTROS_ESTADO.map((f) => (
               <option key={f} value={f}>
                 {f === "todos" ? "Todos" : f}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ flex: 1, minWidth: 140, margin: 0 }}>
           <label>Origen</label>
-          <select value={filtroOrigen} onChange={(e) => setFiltroOrigen(e.target.value as FiltroOrigen)}>
+          <Desplegable value={filtroOrigen} onChange={(e) => setFiltroOrigen(e.target.value as FiltroOrigen)}>
             {FILTROS_ORIGEN.map((o) => (
               <option key={o} value={o}>
                 {o === "todos" ? "Todos" : ETIQUETA_ORIGEN[o]}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field" style={{ flex: 1, minWidth: 180, margin: 0 }}>
           <label>Buscar por nombre o patente</label>

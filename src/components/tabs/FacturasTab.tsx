@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FileText } from "lucide-react";
+import Desplegable from "@/components/ui/desplegable";
 
 // Registro de las facturas emitidas, armado desde las ventas con
 // factura_emitida (ver facturasEmitidas): no hay tabla propia. El PDF se pide
@@ -121,13 +122,13 @@ function NotaCreditoDialog({ factura, razonSocial, onCerrar, onEmitida }: { fact
         </p>
         <div className="field">
           <Label htmlFor="nc-motivo">Motivo</Label>
-          <select id="nc-motivo" value={motivo} onChange={(e) => setMotivo(Number(e.target.value) as MotivoNotaCredito)}>
+          <Desplegable id="nc-motivo" value={motivo} onChange={(e) => setMotivo(Number(e.target.value) as MotivoNotaCredito)}>
             {Object.entries(MOTIVOS_NOTA_CREDITO).map(([valor, label]) => (
               <option key={valor} value={valor}>
                 {label}
               </option>
             ))}
-          </select>
+          </Desplegable>
         </div>
         <div className="field">
           <Label htmlFor="nc-glosa">Detalle (opcional, sale en el documento)</Label>
