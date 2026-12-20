@@ -276,3 +276,27 @@ export const gastoAgenteWhatsapp = pgTable(
   },
   (t) => [index("gasto_agente_whatsapp_creado_en_idx").on(t.creadoEn)]
 );
+
+// Cada vez que el bot le pasa un chat al equipo (dic-2026). Antes la
+// derivación era solo un push: si nadie lo veía, no quedaba rastro y el bot le
+// seguía diciendo al cliente que "el equipo ya tiene su caso". Con la fila, el
+// agente sabe que sigue pendiente y el cron de 15 min insiste
+// (@/lib/whatsapp/derivaciones). No tiene "resuelta": está pendiente mientras
+// nadie del equipo haya escrito en el chat después de creadoEn.
+export const derivacionesWhatsapp = pgTable(
+  "derivaciones_whatsapp",
+  {
+    id: text("id").primaryKey(),
+    conversacionId: text("conversacion_id")
+      .notNull()
+      .references(() => conversacionesWhatsapp.id, { onDelete: "cascade" }),
+    motivo: text("motivo").notNull(),
+    recordatorios: integer("recordatorios").notNull().default(0),
+    ultimoAvisoEn: timestamptz("ultimo_aviso_en").notNull().defaultNow(),
+    creadoEn: timestamptz("creado_en").notNull().defaultNow(),
+  },
+  (t) => [
+    index("derivaciones_whatsapp_conversacion_idx").on(t.conversacionId, t.creadoEn),
+    index("derivaciones_whatsapp_creado_en_idx").on(t.creadoEn),
+  ]
+);

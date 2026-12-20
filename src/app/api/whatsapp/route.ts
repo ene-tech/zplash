@@ -2,8 +2,8 @@ import { after, NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { actualizarFlowStateConversacion, buscarOCrearConversacion, insertarMensaje, marcarAnuncioOrigen, actualizarEstadoMensaje, humanoAtendiendo, recibioPlantillaReciente, registrarGastoAgenteWhatsapp, vaciarTelefonoSinWhatsapp } from "@/lib/dataAccess";
 import { ENVIADO_POR_AGENTE, opcionDeTexto, uid } from "@/lib/helpers";
-import { enviarPushAGerencia } from "@/lib/push/enviar";
 import { rateLimited } from "@/lib/rateLimit";
+import { avisarGerencia, derivarAlEquipo } from "@/lib/whatsapp/derivaciones";
 import { enviarMensajeTexto } from "@/lib/whatsapp/enviar";
 import { claveAnthropic, costoUsd, MODELO, responderConAgente } from "@/lib/whatsapp/agente";
 import { esConsultaDuranteRegistro, iniciarDesdeAnuncio, responderMensaje } from "@/lib/whatsapp/router";
@@ -30,6 +30,8 @@ function atiendeElAgente(telefono: string): boolean {
   if (modo) console.info("[agente-whatsapp]", { modo, atiende, largoClave: clave.length, formatoClave: clave.startsWith("sk-ant-api") });
   return atiende;
 }
+
+const MOTIVO_PIDE_PERSONA = "Pide hablar con una persona";
 
 const LIMITE_MENSAJES = 20;
 const VENTANA_MS = 5 * 60 * 1000;
@@ -154,7 +156,7 @@ async function manejarMensajeEntrante(msg: MetaMensaje, nombreContacto: string |
   // mensaje ya quedó guardado arriba y suma a noLeidos en el inbox. Si igual
   // pide una persona, el push a Gerencia sale (sin respuesta del bot).
   if (await humanoAtendiendo(conversacion.id)) {
-    if (opcionDeTexto(textoEntrante) === "humano") await avisarGerencia(nombreContacto || conversacion.nombreContacto || telefono, conversacion.id);
+    if (opcionDeTexto(textoEntrante) === "humano") await derivarAlEquipo(nombreContacto || conversacion.nombreContacto || telefono, conversacion.id, MOTIVO_PIDE_PERSONA);
     return;
   }
 
@@ -198,7 +200,7 @@ async function manejarMensajeEntrante(msg: MetaMensaje, nombreContacto: string |
         console.error("No se pudo registrar el gasto del agente WhatsApp", e)
       );
       const quien = nombreContacto || conversacion.nombreContacto || telefono;
-      if (agente.derivar) await avisarGerencia(quien, conversacion.id, { title: "El asistente derivó un chat", body: `${quien}: ${agente.derivar}` });
+      if (agente.derivar) await derivarAlEquipo(quien, conversacion.id, agente.derivar, { title: "El asistente derivó un chat", body: `${quien}: ${agente.derivar}` });
       if (agente.texto) await enviarMensajeTexto(telefono, agente.texto, ENVIADO_POR_AGENTE);
       return;
     }
@@ -217,7 +219,7 @@ async function manejarMensajeEntrante(msg: MetaMensaje, nombreContacto: string |
   if (!respuesta) return;
 
   const quien = nombreContacto || conversacion.nombreContacto || telefono;
-  if (respuesta.solicitaHumano) await avisarGerencia(quien, conversacion.id);
+  if (respuesta.solicitaHumano) await derivarAlEquipo(quien, conversacion.id, MOTIVO_PIDE_PERSONA);
   // Contesta a una campaña o regla con algo que el bot no entiende: el menú
   // sale igual, pero alguien tiene que ver la pregunta de verdad.
   else if (respuesta.noEntendido && textoEntrante && (await recibioPlantillaReciente(conversacion.id)))
@@ -227,33 +229,6 @@ async function manejarMensajeEntrante(msg: MetaMensaje, nombreContacto: string |
     });
 
   await enviarMensajeTexto(telefono, respuesta.texto);
-}
-
-async function avisarGerencia(
-  quien: string,
-  conversacionId: string,
-  texto = { title: "Piden hablar con una persona", body: `${quien} escribió por WhatsApp pidiendo hablar con alguien.` }
-) {
-  try {
-    // Awaited (no fire-and-forget): en el runtime serverless de Vercel una
-    // promesa suelta puede quedar cortada apenas la función responde, así
-    // que hay que esperarla antes de seguir aunque no bloquee la
-    // conversación si falla (VAPID sin configurar, Gerencia sin
-    // suscripción activa, etc. — enviarPushAGerencia no lanza en esos
-    // casos, solo devuelve false).
-    await enviarPushAGerencia({
-      ...texto,
-      // Decía "/", que es la landing pública: tocar la notificación dejaba a
-      // Gerencia en la web de clientes, con el panel a varios pasos de
-      // distancia. El panel vive en /admin, y el parámetro abre derecho el
-      // hilo de quien escribió (lo traduce a la vista AppProvider, ver
-      // @/context/AppContext) — hay 24h de ventana de Meta para contestar
-      // gratis, así que cada clic de más cuenta.
-      url: `/admin?conversacion=${conversacionId}`,
-    });
-  } catch (error) {
-    console.error("Error avisando a Gerencia por push", error);
-  }
 }
 
 export async function POST(request: NextRequest) {
