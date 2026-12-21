@@ -18,6 +18,7 @@ Desarrollador en las dos tiendas: **Servicios e Inversiones Las Águilas SpA**
 | Sitio web | https://zplash.cl |
 | Correo de soporte | contacto@zplash.cl |
 | Política de privacidad | https://zplash.cl/privacidad |
+| Términos del servicio | https://zplash.cl/politicas |
 | Eliminar la cuenta | https://zplash.cl/privacidad#eliminar-cuenta |
 | Precio | Gratis, sin compras dentro de la app (los lavados se pagan con Transbank) |
 | Público | Mayores de 18 años, sin publicidad |
@@ -38,7 +39,7 @@ Para el formulario "Acceso a la app" (Play) y "Información de inicio de sesión
 
 **Descripción breve** (máx. 80 caracteres):
 
-> Tu plan de lavado, tickets y descuentos de ZPlash Car Wash Temuco en tu bolsillo.
+> Tu plan de lavado, tickets y descuentos de ZPlash Car Wash en tu bolsillo.
 
 **Descripción completa:**
 
@@ -70,13 +71,15 @@ Para el formulario "Acceso a la app" (Play) y "Información de inicio de sesión
 
 | Tipo de dato | ¿Recopilado? | ¿Compartido? | Obligatorio | Para qué |
 |---|---|---|---|---|
-| Información personal → Correo | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta |
+| Información personal → Correo | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta, comunicaciones del desarrollador, Publicidad o marketing (campañas por correo) |
 | Información personal → Nombre | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta |
-| Información personal → Teléfono | Sí | No | Opcional | Funcionalidad, comunicaciones del desarrollador |
+| Información personal → Teléfono | Sí | No | Obligatorio (se pide al crear la cuenta) | Funcionalidad, comunicaciones del desarrollador, Publicidad o marketing (SMS) |
+| Información personal → Dirección (de factura) | Sí | No | Opcional | Funcionalidad |
 | Información personal → Otra (patente del vehículo, RUT y datos de factura si la pide) | Sí | No | Patente obligatoria, factura opcional | Funcionalidad |
 | Información financiera → Historial de compras | Sí | Sí, con Meta (si acepta las cookies) | Obligatorio | Funcionalidad, gestión de la cuenta; compartido: Publicidad o marketing |
 | Información financiera → Información de pago (tipo y últimos 4 dígitos de la tarjeta) | Sí | No | Opcional | Funcionalidad |
-| Ubicación → Ubicación aproximada | Sí | No | Opcional | Funcionalidad (aviso de descuento al pasar cerca del local) |
+| Ubicación → Ubicación precisa | Sí | No | Opcional | Funcionalidad (aviso de descuento al pasar cerca del local; cámara de la fila a menos de 20 km). Precisa porque la app pide ACCESS_FINE_LOCATION y la zona es de 400 m |
+| Actividad en la app → Otro contenido generado por el usuario (Libro de reclamos) | Sí | No | Opcional | Funcionalidad |
 | Actividad en la app → Interacciones con la app | Sí | Sí, con Meta (si acepta las cookies) | Opcional (solo si acepta las cookies) | Estadísticas; compartido: Publicidad o marketing |
 | ID de dispositivo u otros ID (token de notificaciones; cookie del píxel de Meta) | Sí | Sí, con Meta: solo la cookie del píxel | Opcional | Funcionalidad (notificaciones); compartido: Publicidad o marketing |
 
@@ -88,7 +91,7 @@ Play pide una declaración y un **video** (subido a YouTube como "no listado", m
 
 **Declaración** (pegar):
 
-> La app avisa al cliente cuando pasa cerca del local de ZPlash (radio de 400 metros) si tiene un descuento disponible. Para eso registra una geocerca del sistema alrededor del local, que debe funcionar con la app cerrada: el aviso solo sirve si llega mientras el cliente maneja cerca, no cuando abre la app. La app no lee ni guarda la ubicación ni los recorridos; el sistema solo le avisa que entró a la zona del local. El permiso es opcional: el cliente lo activa desde "Activar avisos" y puede quitarlo en los ajustes del teléfono.
+> La app avisa al cliente cuando pasa cerca del local de ZPlash (radio de 400 metros) si tiene un descuento disponible. Para eso registra una geocerca del sistema alrededor del local, que debe funcionar con la app cerrada: el aviso solo sirve si llega mientras el cliente maneja cerca, no cuando abre la app. La app no guarda la ubicación ni los recorridos; el sistema solo le avisa que entró a la zona del local. Con la app abierta, el teléfono además revisa si está a menos de 20 km del local para mostrar las fotos de la fila; esa revisión se hace en el teléfono y la ubicación no se envía a ningún servidor. El permiso es opcional: el cliente lo activa desde "Activar avisos" y puede quitarlo en los ajustes del teléfono.
 
 **Qué grabar en el video:** abrir la app → Inicio → "Activar avisos" → aceptar notificaciones → aceptar ubicación "Permitir todo el tiempo" → mostrar la notificación "Estás cerca de ZPlash" (se puede mostrar una que ya llegó en la bandeja).
 
@@ -122,7 +125,7 @@ Play pide una declaración y un **video** (subido a YouTube como "no listado", m
 
 > ZPlash es un túnel de lavado de autos físico en Temuco, Chile. La app es el portal de nuestros clientes y suma funciones nativas del teléfono: notificaciones push (aviso de vencimiento del plan y de descuentos) y una geocerca de la región del local que avisa al cliente, con la app cerrada, cuando pasa cerca y tiene un descuento. Las compras son de un servicio presencial (lavado del vehículo en el local) y se pagan con Webpay de Transbank, por lo que no corresponde compra dentro de la app (guía 3.1.3(e)). Para probar la eliminación de cuenta: Cuenta → Eliminar mi cuenta (en la cuenta de revisión no borra datos para que la cuenta siga sirviendo a otros revisores).
 
-**Privacidad de la app** (etiquetas): mismos datos que la tabla de Play, todos "vinculados al usuario", **ninguno usado para rastreo** (no hay App Tracking Transparency). Ubicación: "Ubicación aproximada", fin "Funcionalidad de la app".
+**Privacidad de la app** (etiquetas): mismos datos que la tabla de Play, todos "vinculados al usuario", **ninguno usado para rastreo** (no hay App Tracking Transparency). Ubicación: "Ubicación precisa", fin "Funcionalidad de la app".
 
 **Cifrado:** ya declarado en Info.plist (`ITSAppUsesNonExemptEncryption = false`), no pregunta nada al subir.
 

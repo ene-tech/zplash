@@ -14,7 +14,8 @@ export const runtime = "nodejs";
 // dic-2026 la ve cualquiera con cuenta, ya no solo el que tiene plan (pedido
 // del dueño), con dos condiciones que se revisan acá: tener los avisos de la
 // app activados y que el local esté abierto. La ubicación solo la sabe el
-// teléfono: esa la exige ActivarAvisosApp.
+// teléfono: el permiso lo exige ActivarAvisosApp y los 20 km del local los
+// revisa FilaEnVivo en el teléfono (no se manda acá, a propósito).
 //
 // Ojo: el registro de los avisos lo declara el propio teléfono y no se valida
 // contra Firebase, así que en los hechos basta con tener cuenta. Las cámaras

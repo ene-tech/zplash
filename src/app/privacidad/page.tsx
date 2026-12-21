@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Qué datos personales usa ZPlash en su sitio y su app, para qué, con quién se comparten y cómo pedir su eliminación.",
 };
 
-const VERSION = "19/12/2026";
+const VERSION = "21/12/2026";
 const CORREO = "contacto@zplash.cl";
 
 const SECCIONES: { id?: string; titulo: string; puntos: React.ReactNode[] }[] = [
@@ -37,8 +37,8 @@ const SECCIONES: { id?: string; titulo: string; puntos: React.ReactNode[] }[] = 
       "Uso del servicio: compras, planes, tickets y cupones, y la fecha y hora de cada pasada por el túnel.",
       "Pagos: los procesa Transbank (Webpay y Oneclick). ZPlash no recibe ni guarda el número de tu tarjeta; solo el tipo de tarjeta, sus últimos 4 dígitos y el identificador que entrega Transbank para el cobro automático.",
       "App: un identificador de tu teléfono para enviarte notificaciones.",
-      "Ubicación (solo en la app y solo si das el permiso): tu teléfono revisa si entras a una zona de unos 400 metros alrededor del local para avisarte si tienes un descuento. No recibimos ni guardamos tu ubicación ni tus recorridos: solo nos llega el aviso de que entraste a esa zona. Puedes quitar el permiso cuando quieras en los ajustes del teléfono.",
-      "Fotos de la fila: en horario de atención, los clientes que activan los avisos y la ubicación en la app pueden ver imágenes de dos cámaras del local que se actualizan cada pocos segundos. No se usan para identificar personas.",
+      "Ubicación (solo en la app y solo si das el permiso): tu teléfono revisa si entras a una zona de unos 400 metros alrededor del local para avisarte si tienes un descuento, y al abrir la app revisa si estás a menos de 20 km del local para mostrarte las fotos de la fila. No recibimos ni guardamos tu ubicación ni tus recorridos: esa revisión se hace en tu teléfono y solo nos llega el aviso de que entraste a la zona de 400 metros. Puedes quitar el permiso cuando quieras en los ajustes del teléfono.",
+      "Fotos de la fila: en horario de atención, los clientes que activan los avisos y la ubicación en la app, y están a menos de 20 km del local, pueden ver imágenes de dos cámaras del local que se actualizan cada pocos segundos. No se usan para identificar personas.",
       "Analítica del sitio web: solo si la aceptas en el aviso de cookies, medimos cómo se usa el sitio (PostHog, con servidores en la Unión Europea). En Mi Cuenta los textos e ingresos de datos van ocultos en esas mediciones.",
       "Publicidad: solo si aceptas las cookies, el píxel de Meta registra las páginas que visitas, si inicias un pago y si lo completas (monto y número de orden), para medir y mostrar nuestros anuncios en Facebook e Instagram. Esos avisos de pago también se los enviamos a Meta desde nuestro servidor junto con tu dirección IP y tu navegador; no le enviamos tu nombre, patente, correo ni teléfono.",
       "Campaña del link: si entras por un aviso o un mensaje con un link marcado (utm_campaign, utm_content y el resto de los utm, o fbclid), guardamos esa marca junto con tu compra para saber qué campaña la originó. No se la enviamos a Meta ni a PostHog. Las cookies del píxel (_fbp y _fbc) solo se guardan con esa compra si aceptaste las cookies.",
