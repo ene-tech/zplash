@@ -3,7 +3,7 @@
 Textos para copiar y pegar al publicar la app. Las capturas se sacan desde
 producción con la cuenta de revisión (ver "Cuenta de revisión" más abajo).
 
-Desarrollador en las dos tiendas: **Servicio e Inversiones Las Águilas SpA**
+Desarrollador en las dos tiendas: **Servicios e Inversiones Las Águilas SpA**
 (cuenta de organización, con D-U-N-S). Correo de contacto: contacto@zplash.cl.
 
 ---
@@ -44,11 +44,14 @@ Para el formulario "Acceso a la app" (Play) y "Información de inicio de sesión
 
 > ZPlash es el túnel de lavado de autos de Prieto Norte 71, Temuco. Con la app tienes todo tu lavado a mano:
 >
-> • Tu plan X5 y tus tickets: cuántos lavados te quedan y hasta cuándo valen.
+> • Tarjeta de Socio: cada lavado suma un sello y con 10 sellos te regalamos un lavado.
+> • Tu plan X5 o X3 y tus tickets: cuántos lavados te quedan y hasta cuándo valen.
 > • Compra tu plan, un lavado o un pack desde el teléfono y paga con Webpay.
-> • Tus descuentos a la vista: los cupones de tu patente aparecen en Inicio, listos para usar en el mesón.
+> • Tus descuentos a la vista, listos para usar en el local.
+> • Agenda tu lavado de chasis y cambia o cancela la hora desde la app.
+> • Reparte tus tickets por WhatsApp y elige qué patentes pueden usarlos.
 > • Aviso cuando pasas cerca: si tienes un descuento esperándote y pasas cerca del local, te avisamos (solo si activas la ubicación; no guardamos tus recorridos).
-> • Regala $2.000 y gana $2.000: comparte tu link con tus amigos y gana descuentos cuando lo usen.
+> • Invita a tus amigos con tu link y gana descuentos cuando lo usen.
 > • Administra tus patentes, tus tarjetas para el cobro automático y tus boletas.
 >
 > Entras con tu correo, sin contraseñas: te mandamos un código para verificar que eres tú.
@@ -61,21 +64,23 @@ Para el formulario "Acceso a la app" (Play) y "Información de inicio de sesión
 
 ### Seguridad de los datos (Data safety)
 
-- ¿Recopila o comparte datos? **Sí recopila, no comparte** (los proveedores que procesan por cuenta nuestra no cuentan como "compartir").
+- ¿Recopila o comparte datos? **Sí recopila y sí comparte**. Comparte con Meta solo si la persona acepta las cookies: el píxel de Meta corre dentro de la app y manda las visitas y las compras para medir los anuncios (`src/lib/metaPixel.ts`, `src/lib/metaCapi.ts`). PostHog, Transbank, Supabase y los envíos de correo y SMS procesan por cuenta nuestra y no cuentan como "compartir".
 - ¿Datos cifrados en tránsito? **Sí**.
 - ¿El usuario puede pedir que se borren? **Sí** → https://zplash.cl/privacidad#eliminar-cuenta
 
-| Tipo de dato | ¿Recopilado? | Obligatorio | Para qué |
-|---|---|---|---|
-| Información personal → Correo | Sí | Obligatorio | Funcionalidad, gestión de la cuenta |
-| Información personal → Nombre | Sí | Obligatorio | Funcionalidad, gestión de la cuenta |
-| Información personal → Teléfono | Sí | Opcional | Funcionalidad, comunicaciones del desarrollador |
-| Información personal → Otra (patente del vehículo, RUT y datos de factura si la pide) | Sí | Patente obligatoria, factura opcional | Funcionalidad |
-| Información financiera → Historial de compras | Sí | Obligatorio | Funcionalidad, gestión de la cuenta |
-| Información financiera → Información de pago (tipo y últimos 4 dígitos de la tarjeta) | Sí | Opcional | Funcionalidad |
-| Ubicación → Ubicación aproximada | Sí | Opcional | Funcionalidad (aviso de descuento al pasar cerca del local) |
-| Actividad en la app → Interacciones | Sí | Opcional (solo si acepta las cookies) | Estadísticas |
-| ID de dispositivo u otros ID (token de notificaciones) | Sí | Opcional | Funcionalidad (notificaciones) |
+| Tipo de dato | ¿Recopilado? | ¿Compartido? | Obligatorio | Para qué |
+|---|---|---|---|---|
+| Información personal → Correo | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta |
+| Información personal → Nombre | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta |
+| Información personal → Teléfono | Sí | No | Opcional | Funcionalidad, comunicaciones del desarrollador |
+| Información personal → Otra (patente del vehículo, RUT y datos de factura si la pide) | Sí | No | Patente obligatoria, factura opcional | Funcionalidad |
+| Información financiera → Historial de compras | Sí | Sí, con Meta (si acepta las cookies) | Obligatorio | Funcionalidad, gestión de la cuenta; compartido: Publicidad o marketing |
+| Información financiera → Información de pago (tipo y últimos 4 dígitos de la tarjeta) | Sí | No | Opcional | Funcionalidad |
+| Ubicación → Ubicación aproximada | Sí | No | Opcional | Funcionalidad (aviso de descuento al pasar cerca del local) |
+| Actividad en la app → Interacciones con la app | Sí | Sí, con Meta (si acepta las cookies) | Opcional (solo si acepta las cookies) | Estadísticas; compartido: Publicidad o marketing |
+| ID de dispositivo u otros ID (token de notificaciones; cookie del píxel de Meta) | Sí | Sí, con Meta: solo la cookie del píxel | Opcional | Funcionalidad (notificaciones); compartido: Publicidad o marketing |
+
+Revisar esta tabla si cambia el píxel o se agrega otra herramienta de terceros a la web: la app carga zplash.cl, así que todo lo que corra en el portal cliente cuenta como de la app.
 
 ### Permiso de ubicación en segundo plano
 
@@ -104,7 +109,7 @@ Play pide una declaración y un **video** (subido a YouTube como "no listado", m
 | Palabras clave (máx. 100) | lavado,autos,car wash,temuco,túnel,plan,lavado de auto,descuentos,zplash,auto limpio |
 | URL de soporte | https://zplash.cl |
 | URL de marketing | https://zplash.cl |
-| Copyright | 2026 Servicio e Inversiones Las Águilas SpA |
+| Copyright | 2026 Servicios e Inversiones Las Águilas SpA |
 | Clasificación de edad | 4+ (todo "Ninguno") |
 
 **Texto promocional** (máx. 170, se cambia sin nueva versión):
