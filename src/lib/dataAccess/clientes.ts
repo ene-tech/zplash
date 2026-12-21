@@ -462,7 +462,10 @@ export async function vincularPatenteACuenta(
   patente: string,
   nombre: string,
   email: string,
-  creadoPor: string
+  creadoPor: string,
+  // Celular ya validado (E.164): lo manda el registro de "Soy nuevo"; "Agregar
+  // vehículo" no lo pide y deja el de la ficha como estaba.
+  telefono?: string
 ): Promise<{ ok: true; clienteId: string } | { ok: false; error: string }> {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${patente}))`);
@@ -498,7 +501,10 @@ export async function vincularPatenteACuenta(
     }
 
     if (existente) {
-      await tx.update(clientes).set({ nombre, email, creadoPor }).where(eq(clientes.id, existente.id));
+      await tx
+        .update(clientes)
+        .set({ nombre, email, creadoPor, ...(telefono ? { telefono } : {}) })
+        .where(eq(clientes.id, existente.id));
       return { ok: true as const, clienteId: existente.id };
     }
 
@@ -508,6 +514,7 @@ export async function vincularPatenteACuenta(
       nombre,
       patente,
       email,
+      ...(telefono ? { telefono } : {}),
       plan: "",
       vencimiento: null,
       origen: "LOCAL",

@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { enAppNativa } from "@/lib/appNativa";
 import { PATENTE_FORMATO_MSG, isValidPatente, normPlate } from "@/lib/helpers";
+import { errorCelular } from "@/components/cliente/pagarForm/CampoCelular";
 
 // Login del Portal Cliente: código de un solo uso por correo (ver
 // @/app/api/cliente/otp), en vez de la cuenta de Google que mostraba antes
@@ -11,7 +12,7 @@ import { PATENTE_FORMATO_MSG, isValidPatente, normPlate } from "@/lib/helpers";
 // verificarlo.
 //
 // El modo "registro" reusa esos MISMOS dos pasos para un cliente que todavía
-// no existe: manda nombre + correo + patente, el código se envía al correo que
+// no existe: manda nombre + celular + correo + patente, el código se envía al correo que
 // declaró y la ficha se crea recién al verificarlo (ver otp/verificar).
 
 const sinCambios = () => () => {};
@@ -27,6 +28,7 @@ export function OtpLoginForm({ onSuccess, registro = false }: { onSuccess: () =>
   const [valor, setValor] = useState("");
   const [nombre, setNombre] = useState("");
   const [patenteNueva, setPatenteNueva] = useState("");
+  const [celular, setCelular] = useState("");
   const [emailDestino, setEmailDestino] = useState("");
   const [solicitudId, setSolicitudId] = useState("");
   const [codigo, setCodigo] = useState("");
@@ -42,6 +44,7 @@ export function OtpLoginForm({ onSuccess, registro = false }: { onSuccess: () =>
     setValor("");
     setNombre("");
     setPatenteNueva("");
+    setCelular("");
     setError("");
   }
 
@@ -50,6 +53,11 @@ export function OtpLoginForm({ onSuccess, registro = false }: { onSuccess: () =>
     if (esRegistro) {
       if (!nombre.trim()) {
         setError("Ingresa tu nombre.");
+        return;
+      }
+      const errCelular = errorCelular(celular);
+      if (errCelular) {
+        setError(errCelular);
         return;
       }
       if (!isValidPatente(patenteNueva)) {
@@ -98,8 +106,8 @@ export function OtpLoginForm({ onSuccess, registro = false }: { onSuccess: () =>
         body: JSON.stringify({
           solicitudId,
           codigo,
-          // El backend crea la ficha solo si vienen estos dos (ver verificar).
-          ...(esRegistro ? { nombre: nombre.trim(), patente: normPlate(patenteNueva) } : {}),
+          // Con nombre el backend crea la ficha, y exige patente y celular (ver verificar).
+          ...(esRegistro ? { nombre: nombre.trim(), patente: normPlate(patenteNueva), telefono: celular.trim() } : {}),
         }),
       });
       const data = await res.json();
@@ -161,7 +169,7 @@ export function OtpLoginForm({ onSuccess, registro = false }: { onSuccess: () =>
         <h3>{esRegistro ? "Crear mi cuenta" : nativa ? "Mi Cuenta Zplash" : "Mi Cuenta"}</h3>
         <p style={{ color: "var(--gray)", fontSize: 14, marginBottom: 16 }}>
           {esRegistro
-            ? "Déjanos tu nombre, correo y patente. Te mandamos un código por correo para confirmar que es tuyo."
+            ? "Déjanos tu nombre, celular, correo y patente. Te mandamos un código por correo para confirmar que es tuyo."
             : "Ingresa tu correo y te mandamos un código para verificar que eres tú."}
         </p>
         <div style={{ display: "flex", gap: 8, marginBottom: 12, justifyContent: "center", flexWrap: "wrap" }}>
@@ -186,6 +194,16 @@ export function OtpLoginForm({ onSuccess, registro = false }: { onSuccess: () =>
           <>
             <div className="field" style={{ marginBottom: 12 }}>
               <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre" />
+            </div>
+            <div className="field" style={{ marginBottom: 12 }}>
+              <input
+                value={celular}
+                onChange={(e) => setCelular(e.target.value)}
+                placeholder="Celular (9 1234 5678)"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+              />
             </div>
             <div className="field" style={{ marginBottom: 12 }}>
               <input

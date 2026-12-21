@@ -6,7 +6,7 @@ import { buscarClientesPorEmail, vincularPatenteACuenta } from "@/lib/dataAccess
 import { crearSesionCliente } from "@/lib/auth/clienteSession";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { origenValido } from "@/lib/csrf";
-import { PATENTE_FORMATO_MSG, isValidPatente, normPlate } from "@/lib/helpers";
+import { PATENTE_FORMATO_MSG, TELEFONO_FORMATO_MSG, isValidPatente, normPlate, telefonoE164 } from "@/lib/helpers";
 import bcrypt from "bcryptjs";
 
 export const runtime = "nodejs";
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "Demasiados intentos, espera unos minutos" }, { status: 429 });
   }
 
-  let body: { solicitudId?: unknown; codigo?: unknown; nombre?: unknown; patente?: unknown };
+  let body: { solicitudId?: unknown; codigo?: unknown; nombre?: unknown; patente?: unknown; telefono?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -50,6 +50,13 @@ export async function POST(request: NextRequest) {
   const esRegistro = !!nombre;
   if (esRegistro && !isValidPatente(patente)) {
     return NextResponse.json({ ok: false, error: PATENTE_FORMATO_MSG }, { status: 400 });
+  }
+  // Celular obligatorio en el registro (pedido del dueño, 21-dic-2026): sin él
+  // no hay SMS ni el bot de WhatsApp reconoce al cliente, que busca la ficha por
+  // clientes.telefono. Se valida antes de gastar el código, como la patente.
+  const telefono = esRegistro ? telefonoE164(typeof body.telefono === "string" ? body.telefono : "") : null;
+  if (esRegistro && !telefono) {
+    return NextResponse.json({ ok: false, error: TELEFONO_FORMATO_MSG }, { status: 400 });
   }
 
   const db = getDb();
@@ -103,7 +110,7 @@ export async function POST(request: NextRequest) {
     // vincularPatenteACuenta crea la ficha o reclama una huérfana (un alta por
     // WhatsApp o del mostrador que nunca tuvo correo, que es justamente el
     // cliente que llega acá a registrarse); con dueño activo devuelve error.
-    const vinculo = await vincularPatenteACuenta(patente, nombre, email, "Portal Cliente (Registro)");
+    const vinculo = await vincularPatenteACuenta(patente, nombre, email, "Portal Cliente (Registro)", telefono ?? undefined);
     if (!vinculo.ok) {
       return NextResponse.json({ ok: false, error: vinculo.error }, { status: 409 });
     }
