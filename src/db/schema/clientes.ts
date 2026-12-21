@@ -14,6 +14,11 @@ export const clientes = pgTable("clientes", {
   telefono: text("telefono"),
   email: text("email"),
   vehiculo: text("vehiculo"),
+  // Alias que el cliente le pone a la patente en Mi Cuenta ("Camioneta de
+  // Pedro"), para reconocer cada vehículo de una flota (pedido del dueño,
+  // 21-dic-2026). Solo lo leen y escriben las rutas del portal cliente: no está
+  // en clienteToRow, así que el mesón nunca lo pisa.
+  alias: text("alias"),
   plan: text("plan"),
   // Fecha hasta la cual (inclusive, ver sigueVigenteHoy) este cliente conserva
   // los lavados SIN TOPE del ilimitado viejo aunque `plan` ya diga Plan X5:

@@ -75,6 +75,22 @@ export function indexarClientesPorTelefono(clientes: Cliente[]): Map<string, Cli
   return index;
 }
 
+export const ALIAS_MAX = 40;
+
+/** Alias de una patente tal como se guarda (ver clientes.alias): sin
+ * caracteres de control ni < >, espacios simples, hasta ALIAS_MAX letras.
+ * null = sin alias (vacío o solo espacios). */
+export function limpiarAlias(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const limpio = raw
+    // Control, saltos de línea Unicode y marcas de dirección (dan vuelta el
+    // texto en pantalla). No todo \p{C}: rompería los emojis compuestos (ZWJ).
+    .replace(/[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069<>]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return limpio ? Array.from(limpio).slice(0, ALIAS_MAX).join("").trim() : null;
+}
+
 /** La carga masiva por Excel deja "Sin nombre" quemado cuando la fila no trae nombre. */
 export function esNombreVacio(nombre: string | undefined | null): boolean {
   return !nombre || !nombre.trim() || nombre.trim().toLowerCase() === "sin nombre";

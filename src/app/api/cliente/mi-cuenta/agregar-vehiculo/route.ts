@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { leerSesionCliente, crearSesionCliente } from "@/lib/auth/clienteSession";
-import { vincularPatenteACuenta } from "@/lib/dataAccess/clientes";
-import { PATENTE_FORMATO_MSG, isValidPatente, normPlate } from "@/lib/helpers";
+import { getClientesByIds, vincularPatenteACuenta } from "@/lib/dataAccess/clientes";
+import { PATENTE_FORMATO_MSG, esNombreVacio, isValidPatente, limpiarAlias, normPlate } from "@/lib/helpers";
 
 export const runtime = "nodejs";
 
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "Sin sesión" }, { status: 401 });
   }
 
-  let body: { patente?: string; nombre?: string };
+  let body: { patente?: string; alias?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -28,12 +28,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: PATENTE_FORMATO_MSG }, { status: 400 });
   }
 
-  const nombre = (body.nombre || "").trim();
-  if (!nombre) {
-    return NextResponse.json({ ok: false, error: "Ingresa un nombre referencial para el vehículo" }, { status: 400 });
-  }
+  // Desde 21-dic-2026 (pedido del dueño) se pide un alias opcional en vez del
+  // "Nombre Referencial", que terminaba como nombre de la ficha y salía en los
+  // SMS ("Hola Auto de Juan"). La ficha nueva toma el nombre de la cuenta.
+  const alias = limpiarAlias(body.alias);
+  const fichas = await getClientesByIds(sesion.clienteIds);
+  const nombre = fichas.find((c) => !esNombreVacio(c.nombre))?.nombre || "Sin nombre";
 
-  const resultado = await vincularPatenteACuenta(patente, nombre, sesion.email, "Portal Cliente (Mi Cuenta)");
+  const resultado = await vincularPatenteACuenta(patente, nombre, sesion.email, "Portal Cliente (Mi Cuenta)", { alias });
   if (!resultado.ok) {
     return NextResponse.json({ ok: false, error: resultado.error }, { status: 409 });
   }

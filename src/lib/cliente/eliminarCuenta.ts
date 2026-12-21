@@ -83,6 +83,8 @@ export async function eliminarCuentaCliente(email: string, clienteIds: string[])
           rut: null,
           direccion: null,
           giro: null,
+          // Lo escribió el cliente y puede llevar un nombre ("Camioneta de Pedro").
+          alias: null,
           sinComunicacionAuto: true,
         })
         .where(inArray(clientes.id, ids));

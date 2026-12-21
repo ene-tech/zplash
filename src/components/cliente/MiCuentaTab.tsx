@@ -409,13 +409,14 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
               {sesion.vehiculos.map((v) => (
                 <button key={v.patente} type="button" aria-pressed={v === vCompra} onClick={() => setPatenteComprar(v.patente)}>
                   <Patente patente={v.patente} />
+                  {v.alias && <small>{v.alias}</small>}
                 </button>
               ))}
               <AgregarPatente atajo onAgregado={patenteAgregada} />
             </div>
             <ElegirPatenteCompra
               abierta={preguntaPatente}
-              patentes={sesion.vehiculos.map((v) => v.patente)}
+              vehiculos={sesion.vehiculos}
               onElegir={elegirPatente}
               onAbierto={() => elegirPatente(ABIERTO)}
               onAgregada={patenteAgregada}

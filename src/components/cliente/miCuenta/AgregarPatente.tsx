@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { isValidPatente, normPlate, PATENTE_FORMATO_MSG } from "@/lib/helpers";
+import { ALIAS_MAX, isValidPatente, normPlate, PATENTE_FORMATO_MSG } from "@/lib/helpers";
 
 // Suma un vehículo a la cuenta (sin plan todavía si es de cero) — ver
 // /api/cliente/mi-cuenta/agregar-vehiculo. A diferencia de
@@ -15,7 +15,9 @@ import { isValidPatente, normPlate, PATENTE_FORMATO_MSG } from "@/lib/helpers";
 export function AgregarPatente({ onAgregado, atajo = false }: { onAgregado: (patente: string) => void; atajo?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [patente, setPatente] = useState("");
-  const [nombre, setNombre] = useState("");
+  // Opcional, para el cliente con flota ("Camioneta de Pedro"). La ficha nueva
+  // lleva el nombre del dueño de la cuenta (ver agregar-vehiculo).
+  const [alias, setAlias] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
 
@@ -36,7 +38,7 @@ export function AgregarPatente({ onAgregado, atajo = false }: { onAgregado: (pat
   function cerrar() {
     setAbierto(false);
     setPatente("");
-    setNombre("");
+    setAlias("");
     setError("");
   }
 
@@ -45,17 +47,13 @@ export function AgregarPatente({ onAgregado, atajo = false }: { onAgregado: (pat
       setError(PATENTE_FORMATO_MSG);
       return;
     }
-    if (!nombre.trim()) {
-      setError("Ingresa un nombre referencial para el vehículo.");
-      return;
-    }
     setError("");
     setEnviando(true);
     try {
       const res = await fetch("/api/cliente/mi-cuenta/agregar-vehiculo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patente: normPlate(patente), nombre }),
+        body: JSON.stringify({ patente: normPlate(patente), alias }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -89,8 +87,8 @@ export function AgregarPatente({ onAgregado, atajo = false }: { onAgregado: (pat
         />
       </div>
       <div className="field" style={{ marginBottom: 8 }}>
-        <label>Nombre Referencial (Auto/Modelo)</label>
-        <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Auto de Juan / Toyota Yaris" />
+        <label>Alias (opcional)</label>
+        <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="Ej. Camioneta de Pedro" maxLength={ALIAS_MAX} />
       </div>
       {error && <div className="err">{error}</div>}
       <div style={{ display: "flex", gap: 8 }}>

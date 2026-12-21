@@ -21,6 +21,7 @@ export async function GET() {
       const estado = planStatus(c);
       return {
         patente: c.patente,
+        alias: c.alias || null,
         plan: c.plan || "Sin plan",
         estado: { label: estado.label, cls: estado.cls },
         vencimiento: c.vencimiento || null,

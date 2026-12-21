@@ -2,6 +2,8 @@ import type { DatosFacturacion } from "@/types";
 
 export interface VehiculoSesion extends DatosFacturacion {
   patente: string;
+  // "Camioneta de Pedro": lo pone el cliente para reconocer cada auto de su flota.
+  alias: string | null;
   plan: string;
   estado: { label: string; cls: "ok" | "warn" | "bad" };
   vencimiento: string | null;

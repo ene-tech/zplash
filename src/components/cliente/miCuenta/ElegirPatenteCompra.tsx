@@ -9,14 +9,16 @@ import { AgregarPatente } from "./AgregarPatente";
  * .app-elegir, donde también se cambia después. */
 export function ElegirPatenteCompra({
   abierta,
-  patentes,
+  vehiculos,
   onElegir,
   onAbierto,
   onAgregada,
   onCerrar,
 }: {
   abierta: boolean;
-  patentes: string[];
+  // El alias ("Camioneta de Pedro") va bajo la placa: con flota es lo que
+  // dice de quién es cada una.
+  vehiculos: { patente: string; alias: string | null }[];
   onElegir: (patente: string) => void;
   onAbierto: () => void;
   onAgregada: (patente: string) => void;
@@ -27,9 +29,10 @@ export function ElegirPatenteCompra({
       <DialogContent className="app-ventana-patente">
         <DialogTitle>Selecciona la patente para la cual es el lavado</DialogTitle>
         <div className="app-elegir">
-          {patentes.map((p) => (
-            <button key={p} type="button" onClick={() => onElegir(p)}>
-              <Patente patente={p} />
+          {vehiculos.map((v) => (
+            <button key={v.patente} type="button" onClick={() => onElegir(v.patente)}>
+              <Patente patente={v.patente} />
+              {v.alias && <small>{v.alias}</small>}
             </button>
           ))}
           <button type="button" onClick={onAbierto}>

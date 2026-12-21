@@ -28,6 +28,11 @@ import { upsertRows } from "./shared";
 export async function getClientesByIds(ids: string[]): Promise<Cliente[]> {
   if (!ids.length) return [];
   const rows = await getDb().select().from(clientes).where(inArray(clientes.id, ids));
+  // En el orden de `ids` (el de la sesión): Postgres no garantiza ninguno y
+  // una ficha recién editada (ej. su alias) salía en otro lugar, así que la
+  // tarjeta saltaba de posición en Mi Cuenta.
+  const pos = new Map(ids.map((id, i) => [id, i]));
+  rows.sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
   return rows.map(clienteFromRow);
 }
 
@@ -102,6 +107,7 @@ export function clienteFromRow(r: ClienteRow): Cliente {
     telefono: r.telefono || undefined,
     email: r.email || undefined,
     vehiculo: r.vehiculo || undefined,
+    alias: r.alias || undefined,
     plan: r.plan || undefined,
     ilimitadoHasta: r.ilimitadoHasta || null,
     aceptoX5En: r.aceptoX5En || null,
@@ -463,9 +469,10 @@ export async function vincularPatenteACuenta(
   nombre: string,
   email: string,
   creadoPor: string,
-  // Celular ya validado (E.164): lo manda el registro de "Soy nuevo"; "Agregar
-  // vehículo" no lo pide y deja el de la ficha como estaba.
-  telefono?: string
+  // telefono: celular ya validado (E.164); lo manda el registro de "Soy nuevo",
+  // "Agregar vehículo" no lo pide y deja el de la ficha como estaba.
+  // alias: ya limpio (limpiarAlias); lo manda "Agregar vehículo".
+  { telefono, alias }: { telefono?: string; alias?: string | null } = {}
 ): Promise<{ ok: true; clienteId: string } | { ok: false; error: string }> {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${patente}))`);
@@ -503,7 +510,9 @@ export async function vincularPatenteACuenta(
     if (existente) {
       await tx
         .update(clientes)
-        .set({ nombre, email, creadoPor, ...(telefono ? { telefono } : {}) })
+        // El alias se escribe siempre (null si no trae): el que quedó es del
+        // dueño anterior de la patente y no le dice nada al nuevo.
+        .set({ nombre, email, creadoPor, alias: alias || null, ...(telefono ? { telefono } : {}) })
         .where(eq(clientes.id, existente.id));
       return { ok: true as const, clienteId: existente.id };
     }
@@ -515,6 +524,7 @@ export async function vincularPatenteACuenta(
       patente,
       email,
       ...(telefono ? { telefono } : {}),
+      ...(alias ? { alias } : {}),
       plan: "",
       vencimiento: null,
       origen: "LOCAL",

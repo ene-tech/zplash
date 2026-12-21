@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SolicitudCambioPatente } from "@/components/cliente/miCuenta/SolicitudCambioPatente";
 import { QuitarVehiculo } from "@/components/cliente/miCuenta/QuitarVehiculo";
+import { EditarAlias } from "@/components/cliente/miCuenta/EditarAlias";
 import { EliminarPlan } from "@/components/cliente/miCuenta/EliminarPlan";
 import { WHATSAPP_SUSCRIPCIONES, WHATSAPP_SUSCRIPCIONES_URL } from "@/lib/whatsapp";
 import { AvisoPasaAX5 } from "@/components/cliente/AvisoPasaAX5";
@@ -20,7 +21,7 @@ import Patente from "@/components/cliente/Patente";
 import { TicketDescuento } from "@/components/cliente/miCuenta/TicketDescuento";
 import { valorDescuento } from "@/lib/helpers/beneficiosCuenta";
 
-type Accion = "cambio" | "quitar" | "eliminar-plan" | null;
+type Accion = "cambio" | "quitar" | "eliminar-plan" | "alias" | null;
 
 const NOMBRE_OFERTA: Record<TipoOfertaPlan, string> = {
   renovacion_temprana: "Renovación anticipada",
@@ -223,6 +224,7 @@ export function VehiculoCard({
               <MoreVertical size={16} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setAccion("alias")}>{v.alias ? "Cambiar alias" : "Ponerle un alias"}</DropdownMenuItem>
               {tieneCambioPatente && (
                 <DropdownMenuItem onClick={() => setAccion("cambio")}>Solicitar cambio de patente</DropdownMenuItem>
               )}
@@ -240,6 +242,8 @@ export function VehiculoCard({
         </div>
       </div>
       )}
+      {/* Para el cliente con flota: de quién es este vehículo. */}
+      {!enApp && v.alias && <div className="alias-vehiculo">{v.alias}</div>}
       {verEstado && (
         <>
       {v.vencimiento &&<div style={{ color: "var(--gray)", fontSize: 12.5, marginTop: 6 }}>{v.estado.cls === "bad" ? "Fue válido" : "Válido"} hasta el {fmtVencimiento(v.vencimiento)} (incluido)</div>}
@@ -686,6 +690,13 @@ export function VehiculoCard({
           onEliminado={onActualizado}
         />
       )}
+      <EditarAlias
+        patente={v.patente}
+        alias={v.alias}
+        abierto={accion === "alias"}
+        onCerrar={() => setAccion(null)}
+        onGuardado={onActualizado}
+      />
       <QuitarVehiculo patente={v.patente} abierto={accion === "quitar"} onCerrar={() => setAccion(null)} onQuitado={onActualizado} />
     </div>
   );

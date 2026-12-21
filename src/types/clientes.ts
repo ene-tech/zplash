@@ -42,6 +42,9 @@ export interface Cliente extends DatosFacturacion {
   telefono?: string;
   email?: string;
   vehiculo?: string;
+  // Solo lectura en el dominio: lo escribe el portal cliente directo en la base
+  // (ver clientes.alias en el schema), nunca clienteToRow.
+  alias?: string;
   plan?: string;
   // Ver ilimitadoHasta en db/schema/clientes.ts — hasta cuándo se le respetan
   // los lavados sin tope del ilimitado viejo a un cliente que ya pagó el X5.

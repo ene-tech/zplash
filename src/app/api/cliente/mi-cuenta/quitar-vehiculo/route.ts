@@ -36,7 +36,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "Ese vehículo no está en tu cuenta" }, { status: 404 });
   }
 
-  await getDb().update(clientes).set({ email: null }).where(eq(clientes.id, objetivo.id));
+  // El alias es de esta cuenta: si queda, el próximo dueño de la ficha (ej. el
+  // que compra un plan web para esa patente) vería el de este cliente.
+  await getDb().update(clientes).set({ email: null, alias: null }).where(eq(clientes.id, objetivo.id));
 
   // La sesión guarda la lista de clienteIds firmada en la cookie (ver
   // clienteSession.ts): sin re-firmarla acá con el id ya afuera, este mismo

@@ -110,7 +110,7 @@ export async function POST(request: NextRequest) {
     // vincularPatenteACuenta crea la ficha o reclama una huérfana (un alta por
     // WhatsApp o del mostrador que nunca tuvo correo, que es justamente el
     // cliente que llega acá a registrarse); con dueño activo devuelve error.
-    const vinculo = await vincularPatenteACuenta(patente, nombre, email, "Portal Cliente (Registro)", telefono ?? undefined);
+    const vinculo = await vincularPatenteACuenta(patente, nombre, email, "Portal Cliente (Registro)", { telefono: telefono ?? undefined });
     if (!vinculo.ok) {
       return NextResponse.json({ ok: false, error: vinculo.error }, { status: 409 });
     }

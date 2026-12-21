@@ -2803,6 +2803,14 @@ tr:hover td {
   min-width: 0;
   flex: 1 1 auto;
 }
+/* Alias de la patente ("Camioneta de Pedro"), bajo la cabecera. */
+.vehicle-card .alias-vehiculo {
+  margin-top: 6px;
+  color: var(--white);
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .vehicle-card .cabecera-id .plate-tag {
   flex-shrink: 0;
 }
@@ -4337,6 +4345,17 @@ button.app-beneficio {
   flex: 1 0 calc(100% - 14px);
   margin: 8px 7px 0;
 }
+/* Alias bajo la placa: del ancho de la placa, cortado con "…". */
+.app-elegir > button small {
+  display: block;
+  max-width: 96px;
+  margin: 4px auto 0;
+  overflow: hidden;
+  color: var(--gray);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .app-elegir [aria-pressed="false"] .patente-cl {
   opacity: 0.6;
 }
@@ -4375,8 +4394,10 @@ button.app-beneficio {
 }
 .app-ventana-patente .app-elegir small {
   display: block;
+  max-width: none;
   margin-top: 6px;
   font-size: 13px;
+  white-space: normal;
 }
 .app-ventana-patente .app-elegir > .card {
   flex: none;

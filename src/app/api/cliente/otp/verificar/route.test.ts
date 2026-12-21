@@ -62,7 +62,7 @@ describe("POST /api/cliente/otp/verificar", () => {
   it("crea la ficha y abre sesión cuando el código es correcto (registro)", async () => {
     const res = await pedir({ solicitudId: "otp1", codigo: "123456", nombre: "Ana", patente: "AB1234", telefono: "9 1234 5678" });
     expect(res.status).toBe(200);
-    expect(mockVincular).toHaveBeenCalledWith("AB1234", "Ana", "nuevo@ejemplo.com", "Portal Cliente (Registro)", "+56912345678");
+    expect(mockVincular).toHaveBeenCalledWith("AB1234", "Ana", "nuevo@ejemplo.com", "Portal Cliente (Registro)", { telefono: "+56912345678" });
     expect(mockCrearSesion).toHaveBeenCalledWith(["c1"], "nuevo@ejemplo.com");
   });
 
