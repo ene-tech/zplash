@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import SiteNav from "@/components/cliente/SiteNav";
 import SiteFooter from "@/components/cliente/SiteFooter";
 
@@ -113,6 +114,12 @@ export default function PrivacidadPage() {
             </ul>
           </div>
         ))}
+
+        {/* La app abre esta página desde Cuenta y no tiene botón atrás: sin esto
+            el cliente queda en la web sin cómo volver (igual que /politicas). */}
+        <Link href="/cliente" className="btn" style={{ textDecoration: "none", display: "inline-block" }}>
+          Ir a Mi Cuenta
+        </Link>
       </div>
 
       <SiteFooter />

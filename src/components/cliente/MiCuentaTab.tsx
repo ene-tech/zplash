@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { VehiculoSesion } from "@/lib/sesionCliente";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { enAppNativa } from "@/lib/appNativa";
 import { fmtCLP, fmtDate, fmtFecha, patentesQueRecibenTarjeta } from "@/lib/helpers";
@@ -465,6 +466,12 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
               </button>
               <EliminarCuenta onEliminada={refrescar} />
             </div>
+            {/* Google Play exige que la política se pueda abrir desde la app. */}
+            <p style={{ textAlign: "center", margin: "16px 0 0", fontSize: 13 }}>
+              <Link href="/privacidad" style={{ color: "var(--gray)" }}>
+                Política de privacidad
+              </Link>
+            </p>
           </>
         )}
         <BarraPestanas actual={pestana} onCambiar={cambiarPestana} />
