@@ -36,11 +36,11 @@ workflows:
         script: pod install
       - name: Firma
         script: xcode-project use-profiles
+      # BUILD_NUMBER lo pone Codemagic y sube en cada corrida: App Store
+      # Connect rechaza un número de build repetido.
       - name: Número de build
         working_directory: app-movil/ios/App
-        script: |
-          ULTIMO=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
-          agvtool new-version -all $((ULTIMO + 1))
+        script: agvtool new-version -all $BUILD_NUMBER
       - name: Compilar .ipa
         script: |
           xcode-project build-ipa \

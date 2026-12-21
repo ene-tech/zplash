@@ -1,4 +1,5 @@
 import { analiticaDisponible } from "@/lib/analitica";
+import { enAppIphone } from "@/lib/appNativa";
 import { PIXEL_ID } from "@/lib/metaPixelId";
 
 // Pixel de Meta ("Píxel de Meta de Zplash", el mismo que ya tenía el WordPress
@@ -13,6 +14,10 @@ import { PIXEL_ID } from "@/lib/metaPixelId";
 // clave de PostHog, que solo existe en Production de Vercel.
 //
 // Solo se manda el PageView de la página de entrada (ver disablePushState).
+//
+// En la app de iPhone no corre (ni el pixel ni la copia al servidor): para
+// Apple mandarle a Meta visitas y compras es "rastreo" y exigiría el aviso de
+// App Tracking Transparency (guía 5.1.2). Decisión del 21-dic-2026.
 
 type Fbq = ((...args: unknown[]) => void) & {
   callMethod?: (...args: unknown[]) => void;
@@ -52,7 +57,7 @@ function urlLimpia(): string {
 
 /** Carga el pixel y manda el PageView de esta página. Llamar solo con consentimiento. */
 export function iniciarPixelMeta(): void {
-  if (!analiticaDisponible()) return;
+  if (!analiticaDisponible() || enAppIphone()) return;
   consentido = true;
   // Entró por un link con patente o código: esta visita no carga el pixel
   // (las compras igual salen por el servidor, ver copiaServidor).

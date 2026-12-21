@@ -29,6 +29,7 @@ type GeocercaPlugin = {
 
 type CapacitorGlobal = {
   isNativePlatform(): boolean;
+  getPlatform?(): string;
   Plugins: { PushNotifications?: PushNotificationsPlugin; Geocerca?: GeocercaPlugin };
 };
 
@@ -40,6 +41,11 @@ function capacitor(): CapacitorGlobal | null {
 
 export function enAppNativa(): boolean {
   return !!capacitor();
+}
+
+/** Dentro de la app de iPhone (no Android ni navegador). */
+export function enAppIphone(): boolean {
+  return capacitor()?.getPlatform?.() === "ios";
 }
 
 /** Pide (si `pedirPermiso`) el permiso de notificaciones y devuelve el token
