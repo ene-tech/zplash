@@ -1,4 +1,5 @@
 import { normPlate } from "@/lib/helpers";
+import type { NivelId } from "@/lib/helpers/niveles";
 import type { Cliente } from "@/types";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { ClienteRow } from "./ClienteRow";
@@ -6,6 +7,7 @@ import { ClienteRow } from "./ClienteRow";
 export function ClientesTable({
   clientes,
   suscripciones,
+  niveles,
   onSortHeader,
   flecha,
   onInfo,
@@ -15,6 +17,8 @@ export function ClientesTable({
   clientes: Cliente[];
   /** patente normalizada → estado de su suscripción Oneclick; null mientras carga. */
   suscripciones: Map<string, string> | null;
+  /** id de ficha → categoría de rewards; null mientras carga el historial. */
+  niveles: Map<string, NivelId> | null;
   onSortHeader: (campo: "vencimiento" | "visitas") => void;
   flecha: (campo: "vencimiento" | "visitas") => string;
   onInfo: (c: Cliente) => void;
@@ -37,6 +41,7 @@ export function ClientesTable({
               Válido hasta (incluido){flecha("vencimiento")}
             </TableHead>
             <TableHead>Estado</TableHead>
+            <TableHead>Categoría</TableHead>
             <TableHead className="cursor-pointer select-none" onClick={() => onSortHeader("visitas")}>
               Visitas{flecha("visitas")}
             </TableHead>
@@ -46,7 +51,7 @@ export function ClientesTable({
         <TableBody>
           {clientes.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={11}>
+              <TableCell colSpan={12}>
                 <div className="empty">No hay clientes que coincidan</div>
               </TableCell>
             </TableRow>
@@ -56,6 +61,7 @@ export function ClientesTable({
                 key={c.id}
                 cliente={c}
                 estadoOneclick={suscripciones?.get(normPlate(c.patente))}
+                nivel={niveles?.get(c.id)}
                 onInfo={onInfo}
                 onEditar={onEditar}
                 onEliminar={onEliminar}

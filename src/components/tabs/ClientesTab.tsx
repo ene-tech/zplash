@@ -97,12 +97,12 @@ export default function ClientesTab() {
   // el filtro corre después, interrumpible si llega otra tecla.
   const searchDiferido = useDeferredValue(search);
   // La categoría sale de las pasadas (data.ingresos, que llega en la oleada
-  // "historial"): se calcula solo con el filtro puesto y una vez para toda la
-  // base, no por fila. Mientras carga, el filtro no muestra a nadie.
+  // "historial"): se calcula una vez para toda la base, no por fila, y sirve a
+  // la columna y al filtro. Mientras carga, el filtro no muestra a nadie.
   const filtroCategoriaCargando = filtroCategoria !== "todas" && loadingHistorial;
   const niveles = useMemo(
-    () => (filtroCategoria === "todas" || loadingHistorial ? null : nivelesPorFicha(data.clientes, data.ingresos)),
-    [filtroCategoria, loadingHistorial, data.clientes, data.ingresos]
+    () => (loadingHistorial ? null : nivelesPorFicha(data.clientes, data.ingresos)),
+    [loadingHistorial, data.clientes, data.ingresos]
   );
   const filtradosSinCategoria = useMemo(
     () =>
@@ -121,7 +121,7 @@ export default function ClientesTab() {
   );
   const filtered = useMemo(() => {
     if (filtroCategoriaCargando) return [];
-    return niveles ? filtradosSinCategoria.filter((c) => niveles.get(c.id) === filtroCategoria) : filtradosSinCategoria;
+    return niveles && filtroCategoria !== "todas" ? filtradosSinCategoria.filter((c) => niveles.get(c.id) === filtroCategoria) : filtradosSinCategoria;
   }, [filtradosSinCategoria, niveles, filtroCategoria, filtroCategoriaCargando]);
   const esEscritorio = useEsEscritorio();
   const { visibles, restantes, mostrarMas } = useListaPorTramos(filtered);
@@ -288,9 +288,9 @@ export default function ClientesTab() {
       </div>
 
       {esEscritorio ? (
-        <ClientesTable clientes={visibles} suscripciones={suscripciones} onSortHeader={sortHeader} flecha={flecha} onInfo={abrirInfo} onEditar={abrirEditar} onEliminar={eliminar} />
+        <ClientesTable clientes={visibles} suscripciones={suscripciones} niveles={niveles} onSortHeader={sortHeader} flecha={flecha} onInfo={abrirInfo} onEditar={abrirEditar} onEliminar={eliminar} />
       ) : (
-        <ClientesMobileList clientes={visibles} suscripciones={suscripciones} onInfo={abrirInfo} onEditar={abrirEditar} onEliminar={eliminar} />
+        <ClientesMobileList clientes={visibles} suscripciones={suscripciones} niveles={niveles} onInfo={abrirInfo} onEditar={abrirEditar} onEliminar={eliminar} />
       )}
       {restantes > 0 && (
         <button className="btn ghost" style={{ marginTop: 12 }} onClick={mostrarMas}>

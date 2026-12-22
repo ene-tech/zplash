@@ -1,6 +1,8 @@
 import { memo } from "react";
 import { estadoRenovacion, fmtTelefono, fmtVencimiento, planProgreso, planStatus, plateEstadoCls } from "@/lib/helpers";
+import { NIVELES, type NivelId } from "@/lib/helpers/niveles";
 import { ETIQUETA_ORIGEN, type Cliente } from "@/types";
+import NivelBadge from "@/components/NivelBadge";
 import { TableRow, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -15,12 +17,15 @@ import { IconoCambioPatentePendiente } from "./IconoCambioPatentePendiente";
 export const ClienteRow = memo(function ClienteRow({
   cliente: c,
   estadoOneclick,
+  nivel,
   onInfo,
   onEditar,
   onEliminar,
 }: {
   cliente: Cliente;
   estadoOneclick?: string;
+  /** Categoría de rewards; undefined mientras carga el historial. */
+  nivel?: NivelId;
   onInfo: (c: Cliente) => void;
   onEditar: (c: Cliente) => void;
   onEliminar: (c: Cliente) => void;
@@ -55,6 +60,9 @@ export const ClienteRow = memo(function ClienteRow({
       </TableCell>
       <TableCell>
         <span className={`status-pill ${st.cls}`}>{st.label}</span>
+      </TableCell>
+      <TableCell>
+        {nivel ? <NivelBadge id={nivel} nombre={NIVELES.find((n) => n.id === nivel)?.nombre ?? nivel} chico /> : <span className="text-muted-foreground">…</span>}
       </TableCell>
       <TableCell className="tabular-nums">{c.visitas || 0}</TableCell>
       <TableCell className="sticky right-0 z-10 bg-background">

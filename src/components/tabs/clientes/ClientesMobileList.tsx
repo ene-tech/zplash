@@ -1,6 +1,8 @@
 import { memo } from "react";
 import { estadoRenovacion, fmtTelefono, normPlate, planProgreso, planStatus, plateEstadoCls } from "@/lib/helpers";
+import { NIVELES, type NivelId } from "@/lib/helpers/niveles";
 import type { Cliente } from "@/types";
+import NivelBadge from "@/components/NivelBadge";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import MobileRowMenu from "@/components/tabs/MobileRowMenu";
 import { MobileRecordCard, MobileRecordMeta } from "@/components/MobileRecordCard";
@@ -10,12 +12,15 @@ import { IconoCambioPatentePendiente } from "./IconoCambioPatentePendiente";
 const ClienteCard = memo(function ClienteCard({
   cliente: c,
   estadoOneclick,
+  nivel,
   onInfo,
   onEditar,
   onEliminar,
 }: {
   cliente: Cliente;
   estadoOneclick?: string;
+  /** Categoría de rewards; undefined mientras carga el historial. */
+  nivel?: NivelId;
   onInfo: (c: Cliente) => void;
   onEditar: (c: Cliente) => void;
   onEliminar: (c: Cliente) => void;
@@ -45,7 +50,12 @@ const ClienteCard = memo(function ClienteCard({
       }
       meta={
         <MobileRecordMeta
-          left={<span className={`status-pill ${st.cls}`}>{st.label}</span>}
+          left={
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <span className={`status-pill ${st.cls}`}>{st.label}</span>
+              {nivel && <NivelBadge id={nivel} nombre={NIVELES.find((n) => n.id === nivel)?.nombre ?? nivel} chico />}
+            </span>
+          }
           right={
             <>
               <div className="font-medium">{c.plan || "Sin plan"}</div>
@@ -75,6 +85,7 @@ const ClienteCard = memo(function ClienteCard({
 export function ClientesMobileList({
   clientes,
   suscripciones,
+  niveles,
   onInfo,
   onEditar,
   onEliminar,
@@ -82,6 +93,8 @@ export function ClientesMobileList({
   clientes: Cliente[];
   /** patente normalizada → estado de su suscripción Oneclick; null mientras carga. */
   suscripciones: Map<string, string> | null;
+  /** id de ficha → categoría de rewards; null mientras carga el historial. */
+  niveles: Map<string, NivelId> | null;
   onInfo: (c: Cliente) => void;
   onEditar: (c: Cliente) => void;
   onEliminar: (c: Cliente) => void;
@@ -96,6 +109,7 @@ export function ClientesMobileList({
             key={c.id}
             cliente={c}
             estadoOneclick={suscripciones?.get(normPlate(c.patente))}
+            nivel={niveles?.get(c.id)}
             onInfo={onInfo}
             onEditar={onEditar}
             onEliminar={onEliminar}
