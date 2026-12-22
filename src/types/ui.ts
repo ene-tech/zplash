@@ -103,5 +103,6 @@ export interface UIState {
   clientesFiltroPlan: string;
   clientesPasadasDesde: string;
   clientesPasadasHasta: string;
+  clientesFiltroCategoria: string;
   clientesOrden: string;
 }

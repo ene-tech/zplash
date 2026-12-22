@@ -143,8 +143,9 @@ export default function OperadorFoundResult({
       <div className="result-card found">
         <div className="result-head">
           {!esNombreVacio(c.nombre) && editando !== "nombre" ? (
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flex: 1, marginRight: 10 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", flex: 1, marginRight: 10 }}>
               <h3>{c.nombre}</h3>
+              <NivelBadge id={r.nivel.nivel.id} nombre={r.nivel.nivel.nombre} chico />
               {botonEditar("nombre")}
             </div>
           ) : (

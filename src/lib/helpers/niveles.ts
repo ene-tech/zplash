@@ -90,10 +90,44 @@ export interface EstadoNivel {
   avance: number;
 }
 
+/** El nivel que corresponde a las pasadas de la ventana, con el piso de Plata
+ * mientras dure la partida (ver PARTIDA_EN_PLATA). */
+function nivelVigente(pasadas: number, ahora: Date): Nivel {
+  const enPartida = inicioVentanaNivel(ahora) < PARTIDA_EN_PLATA;
+  return nivelPorPasadas(enPartida ? Math.max(pasadas, NIVELES[1].desde) : pasadas);
+}
+
+/** Nivel de cada ficha de la base de una sola pasada, para filtrar listas
+ * largas: llamar estadoNivel por ficha recorrería todos los ingresos miles de
+ * veces. Mismo criterio que estadoNivel + fichasDeLaCuenta: las fichas con el
+ * mismo correo de cuenta suman sus pasadas; sin correo propio, va sola. */
+export function nivelesPorFicha(
+  clientes: readonly { id: string; email?: string }[],
+  ingresos: readonly (Pasada & { clienteId: string })[],
+  ahora: Date = new Date(),
+): Map<string, NivelId> {
+  const desde = inicioVentanaNivel(ahora);
+  const pasadasFicha = new Map<string, number>();
+  for (const i of ingresos) {
+    if (cuentaComoPasada(i) && diaCaja(i.fecha) >= desde) pasadasFicha.set(i.clienteId, (pasadasFicha.get(i.clienteId) ?? 0) + 1);
+  }
+  const pasadasCorreo = new Map<string, number>();
+  for (const c of clientes) {
+    const correo = correoDeCuenta(c.email);
+    if (correo) pasadasCorreo.set(correo, (pasadasCorreo.get(correo) ?? 0) + (pasadasFicha.get(c.id) ?? 0));
+  }
+  const niveles = new Map<string, NivelId>();
+  for (const c of clientes) {
+    const correo = correoDeCuenta(c.email);
+    const pasadas = correo ? (pasadasCorreo.get(correo) ?? 0) : (pasadasFicha.get(c.id) ?? 0);
+    niveles.set(c.id, nivelVigente(pasadas, ahora).id);
+  }
+  return niveles;
+}
+
 export function estadoNivel(ingresos: readonly Pasada[], ahora: Date = new Date()): EstadoNivel {
   const pasadas = pasadasVentana(ingresos, ahora);
-  const enPartida = inicioVentanaNivel(ahora) < PARTIDA_EN_PLATA;
-  const nivel = nivelPorPasadas(enPartida ? Math.max(pasadas, NIVELES[1].desde) : pasadas);
+  const nivel = nivelVigente(pasadas, ahora);
   const siguiente = NIVELES[NIVELES.indexOf(nivel) + 1] ?? null;
   if (!siguiente) return { nivel, pasadas, siguiente: null, faltaParaSubir: 0, avance: 1 };
   return {

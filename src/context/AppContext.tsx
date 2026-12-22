@@ -143,6 +143,7 @@ const initialUI: UIState = {
   clientesFiltroPlan: "todos",
   clientesPasadasDesde: "",
   clientesPasadasHasta: "",
+  clientesFiltroCategoria: "todas",
   clientesOrden: "estado",
 };
 

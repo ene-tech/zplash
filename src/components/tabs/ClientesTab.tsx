@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { useEsEscritorio } from "@/hooks/useEsEscritorio";
 import { TRAMO_LISTA, useListaPorTramos } from "@/hooks/useListaPorTramos";
 import { normPlate } from "@/lib/helpers";
+import { NIVELES, nivelesPorFicha } from "@/lib/helpers/niveles";
 import { listarSuscripcionesOneclick, motivoNoBorrarCliente } from "@/lib/serverActions";
 import type { Cliente } from "@/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -42,19 +43,27 @@ const SUSCRIPCIONES: Record<string, string> = {
   "Sin RA": "Sin RA",
 };
 
+// Categoría del programa de rewards (ver @/lib/helpers/niveles). Los values son
+// los ids internos: "platino" es VIP.
+const CATEGORIAS: Record<string, string> = {
+  todas: "Todas las categorías",
+  ...Object.fromEntries(NIVELES.map((n) => [n.id, n.nombre])),
+};
+
 // .toolbar input es flex:1 con min-width 180px (globals.css) — los dos campos
 // del rango de pasadas tienen que salirse de esa regla para no comerse la
 // fila entera, y un className de Tailwind no le gana en especificidad.
 const CAMPO_PASADAS: CSSProperties = { flex: "0 0 auto", minWidth: 0, width: 92, textAlign: "center" };
 
 export default function ClientesTab() {
-  const { data, ui, patchUi, commit } = useApp();
+  const { data, ui, patchUi, commit, loadingHistorial } = useApp();
   const filtroEstado = ui.clientesFiltroEstado || "todos";
   const filtroOrigen = ui.clientesFiltroOrigen || "todos";
   const filtroSuscripcion = ui.clientesFiltroSuscripcion || "todas";
   const filtroPlan = ui.clientesFiltroPlan || "todos";
   const pasadasDesde = ui.clientesPasadasDesde || "";
   const pasadasHasta = ui.clientesPasadasHasta || "";
+  const filtroCategoria = ui.clientesFiltroCategoria || "todas";
   const orden = ui.clientesOrden || "estado";
   const search = ui.search || "";
 
@@ -87,7 +96,15 @@ export default function ClientesTab() {
   // tecla tipeada. Con el valor diferido, el input muestra la tecla al tiro y
   // el filtro corre después, interrumpible si llega otra tecla.
   const searchDiferido = useDeferredValue(search);
-  const filtered = useMemo(
+  // La categoría sale de las pasadas (data.ingresos, que llega en la oleada
+  // "historial"): se calcula solo con el filtro puesto y una vez para toda la
+  // base, no por fila. Mientras carga, el filtro no muestra a nadie.
+  const filtroCategoriaCargando = filtroCategoria !== "todas" && loadingHistorial;
+  const niveles = useMemo(
+    () => (filtroCategoria === "todas" || loadingHistorial ? null : nivelesPorFicha(data.clientes, data.ingresos)),
+    [filtroCategoria, loadingHistorial, data.clientes, data.ingresos]
+  );
+  const filtradosSinCategoria = useMemo(
     () =>
       filtrarYOrdenarClientes(data.clientes, {
         search: searchDiferido,
@@ -102,6 +119,10 @@ export default function ClientesTab() {
       }),
     [data.clientes, searchDiferido, filtroEstado, filtroOrigen, filtroSuscripcion, filtroPlan, suscripciones, pasadasDesde, pasadasHasta, orden]
   );
+  const filtered = useMemo(() => {
+    if (filtroCategoriaCargando) return [];
+    return niveles ? filtradosSinCategoria.filter((c) => niveles.get(c.id) === filtroCategoria) : filtradosSinCategoria;
+  }, [filtradosSinCategoria, niveles, filtroCategoria, filtroCategoriaCargando]);
   const esEscritorio = useEsEscritorio();
   const { visibles, restantes, mostrarMas } = useListaPorTramos(filtered);
 
@@ -122,6 +143,7 @@ export default function ClientesTab() {
     filtroOrigen !== "todos" ||
     filtroSuscripcion !== "todas" ||
     filtroPlan !== "todos" ||
+    filtroCategoria !== "todas" ||
     Boolean(pasadasDesde) ||
     Boolean(pasadasHasta);
 
@@ -221,6 +243,18 @@ export default function ClientesTab() {
             ))}
           </SelectContent>
         </Select>
+        <Select items={CATEGORIAS} value={filtroCategoria} onValueChange={(v) => v && patchUi({ clientesFiltroCategoria: v })}>
+          <SelectTrigger className="w-full max-w-[180px]">
+            <SelectValue className="justify-center text-center" />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(CATEGORIAS).map(([valor, etiqueta]) => (
+              <SelectItem key={valor} value={valor}>
+                {etiqueta}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground">Pasadas</span>
           <input
@@ -246,7 +280,9 @@ export default function ClientesTab() {
       </div>
 
       <div className="mb-3 text-xs text-muted-foreground">
-        {hayFiltro
+        {filtroCategoriaCargando
+          ? "Cargando los lavados para calcular la categoría…"
+          : hayFiltro
           ? `${filtered.length.toLocaleString("es-CL")} de ${total.toLocaleString("es-CL")} ${total === 1 ? "cliente" : "clientes"}`
           : `${total.toLocaleString("es-CL")} ${total === 1 ? "cliente" : "clientes"}`}
       </div>

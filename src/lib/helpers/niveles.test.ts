@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { correoDeCuenta, estadoNivel, fichasDeLaCuenta, inicioVentanaNivel, nivelPorPasadas, pasadasVentana } from "./niveles";
+import { correoDeCuenta, estadoNivel, fichasDeLaCuenta, inicioVentanaNivel, nivelesPorFicha, nivelPorPasadas, pasadasVentana } from "./niveles";
 
 // Mediodía en Chile para que el día de caja no dependa de la zona del proceso.
 const AHORA = new Date("2026-11-26T15:00:00Z");
@@ -80,5 +80,40 @@ describe("niveles", () => {
     expect(partida.siguiente?.id).toBe("oro");
     expect(estadoNivel([], dia("2026-12-20")).nivel.id).toBe("plata");
     expect(estadoNivel(una, dia("2027-03-19"))).toMatchObject({ nivel: { id: "bronce" }, faltaParaSubir: 4 });
+  });
+});
+
+describe("nivelesPorFicha", () => {
+  // Después de la partida en Plata, para que se vean los cuatro niveles.
+  const DIA = new Date("2027-04-15T15:00:00Z");
+  const lavados = (clienteId: string, n: number) =>
+    Array.from({ length: n }, () => ({ clienteId, fecha: "2027-04-10T12:00:00-03:00" }));
+
+  it("da lo mismo que estadoNivel sobre las fichas de la cuenta", () => {
+    const clientes = [
+      { id: "a", email: "ana@correo.cl" },
+      { id: "b", email: "ANA@correo.cl " },
+      { id: "c", email: "notiene@gmail.com" },
+      { id: "d", email: "notiene@gmail.com" },
+      { id: "e" },
+    ];
+    const ingresos = [
+      ...lavados("a", 6),
+      ...lavados("b", 5),
+      ...lavados("c", 3),
+      ...lavados("d", 9),
+      { clienteId: "e", fecha: "2027-04-10T12:00:00-03:00", esGarantia: true },
+      { clienteId: "e", fecha: "2026-12-01T12:00:00-03:00" },
+    ];
+    const niveles = nivelesPorFicha(clientes, ingresos, DIA);
+    for (const c of clientes) {
+      const ids = new Set(fichasDeLaCuenta(c, clientes).map((f) => f.id));
+      expect(niveles.get(c.id)).toBe(estadoNivel(ingresos.filter((i) => ids.has(i.clienteId)), DIA).nivel.id);
+    }
+    expect(Object.fromEntries(niveles)).toEqual({ a: "oro", b: "oro", c: "bronce", d: "plata", e: "bronce" });
+  });
+
+  it("respeta el piso de Plata de la partida", () => {
+    expect(nivelesPorFicha([{ id: "a" }], [], new Date("2026-12-22T15:00:00Z")).get("a")).toBe("plata");
   });
 });

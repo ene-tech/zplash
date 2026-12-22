@@ -581,7 +581,12 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
             {inicial}
           </div>
           <div className="min-w-0 flex-1">
-            <DialogTitle className="break-words text-xl font-semibold tracking-tight text-white">{cliente.nombre}</DialogTitle>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <DialogTitle className="break-words text-xl font-semibold tracking-tight text-white">{cliente.nombre}</DialogTitle>
+              {/* Mismo cálculo que el dato "Categoría" de más abajo; mientras
+                  carga el historial no se muestra para no enseñar una mala. */}
+              {!loadingHistorial && <NivelBadge id={nivel.nivel.id} nombre={nivel.nivel.nombre} chico />}
+            </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-400">
               {c.patente ? (
                 <span className="rounded-md border border-neutral-700 bg-neutral-900 px-2 py-0.5 font-mono font-semibold tracking-widest text-neutral-100">
