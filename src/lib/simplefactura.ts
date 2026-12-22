@@ -42,7 +42,7 @@ async function token(): Promise<string> {
 // SimpleFactura no completa el emisor desde la cuenta: el SII exige estos
 // campos en el XML y en este orden (RUTEmisor, RznSoc, GiroEmis, Acteco...).
 const EMISOR = {
-  RznSoc: "Servicio e Inversiones Las Aguilas Spa",
+  RznSoc: "SERVICIOS E INVERSIONES LAS AGUILAS SPA",
   GiroEmis: "Lavado de vehículos",
   Acteco: [452001],
   DirOrigen: "Prieto Norte 71",
