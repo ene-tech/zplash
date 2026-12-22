@@ -98,8 +98,8 @@ export function useOperadorFoundResult(
   const fichasCuenta = useMemo(() => fichasDeLaCuenta(c, data.clientes), [c, data.clientes]);
   const nivel = useMemo(() => {
     const ids = new Set(fichasCuenta.map((f) => f.id));
-    return estadoNivel(data.ingresos.filter((i) => ids.has(i.clienteId)));
-  }, [data.ingresos, fichasCuenta]);
+    return estadoNivel(data.ventas.filter((v) => ids.has(v.clienteId)));
+  }, [data.ventas, fichasCuenta]);
   const exentoValidacion = esExentoValidacionRegistroOperador(ui.perfilActual?.modulos || [], ui.perfilActual?.nombre);
   const registroIncompleto =
     esNombreVacio(c.nombre) || (!exentoValidacion && (!c.telefono || !isValidTelefono(c.telefono) || !c.email));

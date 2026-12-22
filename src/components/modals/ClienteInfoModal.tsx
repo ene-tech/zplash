@@ -115,8 +115,8 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
   const fichasCuenta = useMemo(() => fichasDeLaCuenta(cliente, appData.clientes), [cliente, appData.clientes]);
   const nivel = useMemo(() => {
     const ids = new Set(fichasCuenta.map((f) => f.id));
-    return estadoNivel(appData.ingresos.filter((i) => ids.has(i.clienteId)));
-  }, [appData.ingresos, fichasCuenta]);
+    return estadoNivel(appData.ventas.filter((v) => ids.has(v.clienteId)));
+  }, [appData.ventas, fichasCuenta]);
   const patentesCuenta = fichasCuenta.filter((f) => f.patente).length;
 
   // Programa de referidos: su código es la patente (zplash.cl/?ref=PATENTE).
@@ -672,7 +672,7 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                     WooCommerce, de ahí el guion. */}
                 <Dato label="Contrató el plan">{c.fechaContratacion ? fmtDate(c.fechaContratacion) : "-"}</Dato>
                 <Dato label="Válido hasta (incluido)">{cliente.vencimiento ? fmtVencimiento(cliente.vencimiento) : "Sin plan"}</Dato>
-                {/* Las pasadas salen de appData.ingresos, que llega en la oleada
+                {/* El gasto sale de appData.ventas, que llega en la oleada
                     "historial": antes de eso la categoría saldría mal. */}
                 <Dato label="Categoría">
                   {loadingHistorial ? (
@@ -681,11 +681,9 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
                     <>
                       <NivelBadge id={nivel.nivel.id} nombre={nivel.nivel.nombre} chico />
                       <div className="mt-1 text-[11px] font-normal text-neutral-500">
-                        {nivel.pasadas === 1 ? "1 lavado" : `${nivel.pasadas} lavados`} en {DIAS_VENTANA_NIVEL} días
+                        {fmtCLP(nivel.gasto)} gastados en {DIAS_VENTANA_NIVEL} días
                         {patentesCuenta > 1 ? ` entre sus ${patentesCuenta} patentes` : ""}
-                        {nivel.siguiente
-                          ? ` · ${nivel.faltaParaSubir === 1 ? "falta" : "faltan"} ${nivel.faltaParaSubir} para ${nivel.siguiente.nombre}`
-                          : ""}
+                        {nivel.siguiente ? ` · faltan ${fmtCLP(nivel.faltaParaSubir)} para ${nivel.siguiente.nombre}` : ""}
                       </div>
                     </>
                   )}

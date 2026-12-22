@@ -96,13 +96,13 @@ export default function ClientesTab() {
   // tecla tipeada. Con el valor diferido, el input muestra la tecla al tiro y
   // el filtro corre después, interrumpible si llega otra tecla.
   const searchDiferido = useDeferredValue(search);
-  // La categoría sale de las pasadas (data.ingresos, que llega en la oleada
+  // La categoría sale del gasto (data.ventas, que llega en la oleada
   // "historial"): se calcula una vez para toda la base, no por fila, y sirve a
   // la columna y al filtro. Mientras carga, el filtro no muestra a nadie.
   const filtroCategoriaCargando = filtroCategoria !== "todas" && loadingHistorial;
   const niveles = useMemo(
-    () => (loadingHistorial ? null : nivelesPorFicha(data.clientes, data.ingresos)),
-    [loadingHistorial, data.clientes, data.ingresos]
+    () => (loadingHistorial ? null : nivelesPorFicha(data.clientes, data.ventas)),
+    [loadingHistorial, data.clientes, data.ventas]
   );
   const filtradosSinCategoria = useMemo(
     () =>
@@ -281,7 +281,7 @@ export default function ClientesTab() {
 
       <div className="mb-3 text-xs text-muted-foreground">
         {filtroCategoriaCargando
-          ? "Cargando los lavados para calcular la categoría…"
+          ? "Cargando las ventas para calcular la categoría…"
           : hayFiltro
           ? `${filtered.length.toLocaleString("es-CL")} de ${total.toLocaleString("es-CL")} ${total === 1 ? "cliente" : "clientes"}`
           : `${total.toLocaleString("es-CL")} ${total === 1 ? "cliente" : "clientes"}`}

@@ -8,7 +8,7 @@ import { SELLOS_POR_TARJETA, type TarjetaFidelidad } from "@/lib/helpers/fidelid
 // @/lib/helpers/fidelidad). La categoría (ver @/lib/helpers/niveles) va aparte,
 // con su barra bajo el nombre, en SaludoApp (pedido del dueño, 20-dic-2026).
 // Las dos van por cuenta (correo) y suman todas sus patentes, pero son programas
-// distintos: la categoría mira los lavados de los últimos 90 días y la tarjeta
+// distintos: la categoría mira lo gastado en los últimos 90 días y la tarjeta
 // los junta sin plazo hasta el lavado gratis.
 
 function TarjetaSellos({ tarjeta, regaloDisponible }: { tarjeta: TarjetaFidelidad; regaloDisponible: boolean }) {

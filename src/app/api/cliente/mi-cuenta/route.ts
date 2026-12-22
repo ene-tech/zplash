@@ -306,7 +306,7 @@ export async function GET() {
     lavados,
     // Rewards de la app: por cuenta (correo), sumando todas sus patentes.
     rewards: {
-      nivel: estadoNivel(ingresosPorCliente),
+      nivel: estadoNivel(ventasPorCliente),
       fidelidad,
       regaloDisponible: cuponesAlDia.some((c) => c.regaloFidelidad && c.estado === "Disponible"),
     },
