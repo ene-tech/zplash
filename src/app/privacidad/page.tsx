@@ -22,7 +22,7 @@ const SECCIONES: { id?: string; titulo: string; puntos: React.ReactNode[] }[] = 
     titulo: "Quién es responsable de tus datos",
     puntos: [
       <>
-        Servicio e Inversiones Las Águilas SpA, RUT 76.969.928-7, que opera ZPlash Car Wash en Prieto Norte 71, Temuco, Chile.
+        SERVICIOS E INVERSIONES LAS AGUILAS SPA, RUT 76.969.928-7, que opera ZPlash Car Wash en Prieto Norte 71, Temuco, Chile.
       </>,
       <>
         Para cualquier consulta sobre tus datos personales escríbenos a <a href={`mailto:${CORREO}`}>{CORREO}</a>.

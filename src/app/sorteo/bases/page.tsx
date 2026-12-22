@@ -30,7 +30,7 @@ export default function BasesSorteoPage() {
     {
       titulo: "1. Organizador",
       puntos: [
-        "Servicio e Inversiones Las Águilas SpA, RUT 76.969.928-7, que opera ZPlash Car Wash en Prieto Norte 71, Temuco, Chile (\"ZPlash\").",
+        "SERVICIOS E INVERSIONES LAS AGUILAS SPA, RUT 76.969.928-7, que opera ZPlash Car Wash en Prieto Norte 71, Temuco, Chile (\"ZPlash\").",
       ],
     },
     {
