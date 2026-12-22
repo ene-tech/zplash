@@ -15,8 +15,14 @@
 //         anuncio por reel/video/imagen, TODO EN PAUSA. Se lanza con `reanudar <campaña>`.
 //         Los reels son ids de Instagram y usan su propio texto; videos e imágenes
 //         subidos necesitan --texto.
+//         Con --web URL la campaña es de Ventas a la web en vez de WhatsApp:
+//         optimiza por Purchase del pixel y el botón lleva a esa URL (con utm).
+//         [--boton SHOP_NOW] [--titulo "..."] cambian el botón y el título.
+//         [--evento SCHEDULE] optimiza por otro evento del pixel (ej. Schedule = agendó).
+//         [--incluir id,id] [--excluir id,id] públicos personalizados (remarketing).
 //   agregar <conjunto> [--reels ...] [--videos ...] [--imagenes ...] [--texto "..."] [--confirmar]
-//         Suma anuncios a un conjunto que ya existe.
+//         Suma anuncios a un conjunto que ya existe. Si el conjunto es de
+//         ventas a la web, cada anuncio necesita su --web URL (puede ser otra página).
 //   medir [--desde 2026-10-23]     conversaciones y ventas a ≤30 días por anuncio
 //                                  (cruza conversaciones_whatsapp.anuncio_origen; solo lectura)
 //
@@ -33,6 +39,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import postgres from "postgres";
+import { PIXEL_ID } from "../src/lib/metaPixelId";
 
 const API = "https://graph.facebook.com/v25.0";
 // Prieto Norte 71, Temuco (dirección de la landing).
@@ -176,6 +183,16 @@ const describir = (f: Fuente) => ("reel" in f ? `reel de Instagram ${f.reel}` : 
 
 // Botón "Enviar mensaje de WhatsApp". Meta exige el link aunque abra la app.
 const BOTON_WSP = { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP", link: "https://api.whatsapp.com/send" } };
+// Ventas a la web: el botón abre --web; sin --web, el anuncio va a WhatsApp.
+const web = arg("--web");
+const boton = () => (web ? { type: arg("--boton") ?? "SHOP_NOW", value: { link: web } } : BOTON_WSP);
+const linkAnuncio = () => web ?? "https://api.whatsapp.com/send";
+const evento = (arg("--evento") ?? "PURCHASE").toUpperCase();
+const ids = (n: string) => (arg(n) ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((id) => ({ id }));
+// utm para separar en PostHog lo que llega de cada anuncio.
+const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const utm = (campana: string, f: Fuente) =>
+  web ? { url_tags: `utm_source=meta&utm_medium=paid&utm_campaign=${slug(campana)}&utm_content=${slug("reel" in f ? f.reel : basename("video" in f ? f.video : f.imagen))}` } : {};
 
 async function instagram(pageId: string): Promise<string> {
   const p = await graph(pageId, { fields: "instagram_business_account" });
@@ -220,12 +237,16 @@ async function crearAnuncio(adsetId: string, f: Fuente, pageId: string, nombre: 
       object_id: pageId,
       instagram_user_id: await instagram(pageId),
       source_instagram_media_id: f.reel,
-      call_to_action: JSON.stringify(BOTON_WSP),
+      call_to_action: JSON.stringify(boton()),
     };
   } else if ("video" in f) {
     const v = await subirVideo(f.video);
+    const titulo = arg("--titulo");
     creativo = {
-      object_story_spec: JSON.stringify({ page_id: pageId, video_data: { video_id: v.id, image_url: v.miniatura, message: texto, call_to_action: BOTON_WSP } }),
+      object_story_spec: JSON.stringify({
+        page_id: pageId,
+        video_data: { video_id: v.id, image_url: v.miniatura, message: texto, ...(titulo ? { title: titulo } : {}), call_to_action: boton() },
+      }),
     };
   } else {
     const img = await graph(`${cuenta}/adimages`, { bytes: readFileSync(f.imagen).toString("base64") }, "POST");
@@ -233,11 +254,11 @@ async function crearAnuncio(adsetId: string, f: Fuente, pageId: string, nombre: 
     creativo = {
       object_story_spec: JSON.stringify({
         page_id: pageId,
-        link_data: { message: texto, image_hash: hash, link: "https://api.whatsapp.com/send", call_to_action: BOTON_WSP },
+        link_data: { message: texto, image_hash: hash, link: linkAnuncio(), ...(arg("--titulo") ? { name: arg("--titulo") } : {}), call_to_action: boton() },
       }),
     };
   }
-  const cr = await graph(`${cuenta}/adcreatives`, { name: `${nombre} - ${describir(f)}`, ...creativo }, "POST");
+  const cr = await graph(`${cuenta}/adcreatives`, { name: `${nombre} - ${describir(f)}`, ...creativo, ...utm(nombre, f) }, "POST");
   const a = await graph(`${cuenta}/ads`, { name: `${nombre} - ${describir(f)}`, adset_id: adsetId, creative: JSON.stringify({ creative_id: cr.id }), status: "ACTIVE" }, "POST");
   return String(a.id);
 }
@@ -280,9 +301,13 @@ async function crear() {
     device_platforms: ["mobile"],
     targeting_relaxation_types: { lookalike: 0, custom_audience: 0 },
     targeting_automation: { advantage_audience: 0 },
+    ...(ids("--incluir").length ? { custom_audiences: ids("--incluir") } : {}),
+    ...(ids("--excluir").length ? { excluded_custom_audiences: ids("--excluir") } : {}),
   };
 
-  console.log(`Página ${p.name}, WhatsApp ${wsp ?? "(el de la página)"}`);
+  console.log(web ? `Página ${p.name}, VENTAS a ${web} (optimiza por ${evento} del pixel ${PIXEL_ID})` : `Página ${p.name}, WhatsApp ${wsp ?? "(el de la página)"}`);
+  if (targeting.custom_audiences || targeting.excluded_custom_audiences)
+    console.log(`Públicos: incluye ${arg("--incluir") ?? "-"}, excluye ${arg("--excluir") ?? "-"}`);
   console.log(`Campaña: ${nombre}, ${pesos(presupuesto)}/día (~${pesos(presupuesto * 30)}/mes), radio ${radio} km de Prieto Norte 71, edad ${targeting.age_min}-${targeting.age_max}`);
   for (const f of lista) console.log(`  Anuncio: ${describir(f)}`);
   if (texto) console.log(`Texto: ${texto}`);
@@ -292,7 +317,8 @@ async function crear() {
   }
   const c = await graph(`${cuenta}/campaigns`, {
     name: nombre,
-    objective: "OUTCOME_ENGAGEMENT",
+    // Meta solo deja optimizar por Purchase en Ventas; Schedule, Lead y el resto van en Clientes potenciales.
+    objective: !web ? "OUTCOME_ENGAGEMENT" : evento === "PURCHASE" ? "OUTCOME_SALES" : "OUTCOME_LEADS",
     status: "PAUSED",
     special_ad_categories: "[]",
     is_adset_budget_sharing_enabled: "false",
@@ -304,10 +330,18 @@ async function crear() {
     name: `${nombre} - Temuco ${radio} km`,
     daily_budget: String(presupuesto),
     billing_event: "IMPRESSIONS",
-    optimization_goal: "CONVERSATIONS",
-    destination_type: "WHATSAPP",
     bid_strategy: "LOWEST_COST_WITHOUT_CAP",
-    promoted_object: JSON.stringify({ page_id: p.id, ...(wsp ? { whatsapp_phone_number: wsp } : {}) }),
+    ...(web
+      ? {
+          optimization_goal: "OFFSITE_CONVERSIONS",
+          destination_type: "WEBSITE",
+          promoted_object: JSON.stringify({ pixel_id: PIXEL_ID, custom_event_type: evento }),
+        }
+      : {
+          optimization_goal: "CONVERSATIONS",
+          destination_type: "WHATSAPP",
+          promoted_object: JSON.stringify({ page_id: p.id, ...(wsp ? { whatsapp_phone_number: wsp } : {}) }),
+        }),
     targeting: JSON.stringify(targeting),
     status: "ACTIVE",
   }, "POST");
@@ -327,8 +361,12 @@ async function agregar() {
     throw new Salir();
   }
   validarFuentes(lista, texto);
-  const s = await graph(adsetId, { fields: "name,campaign{name}" });
-  console.log(`Conjunto ${s.name} (${adsetId})`);
+  const s = await graph(adsetId, { fields: "name,campaign{name},destination_type" });
+  if ((s.destination_type === "WEBSITE") !== Boolean(web)) {
+    console.error(web ? "Ese conjunto no es de ventas a la web: sácale --web." : "Ese conjunto es de ventas a la web: cada anuncio necesita --web URL.");
+    throw new Salir();
+  }
+  console.log(`Conjunto ${s.name} (${adsetId})${web ? `, botón a ${web}` : ""}`);
   for (const f of lista) console.log(`  Anuncio nuevo: ${describir(f)}`);
   if (!confirmar) {
     console.log("\nNo se creó nada. Agrega --confirmar para sumarlos (entran a rotar cuando Meta los aprueba, si la campaña está activa).");
