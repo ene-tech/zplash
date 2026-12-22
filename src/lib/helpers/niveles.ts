@@ -5,9 +5,8 @@
 // Historia: hasta el 19-dic-2026 era por gasto (Plata $10.000, Oro $20.000,
 // VIP $40.000); ese día el dueño la pasó a pasadas (Bronce hasta 4, Plata 5-9,
 // Oro 10-15, VIP 16+) y el 22-dic-2026 la volvió a gasto con los mismos cortes,
-// cada lavado a $10.000: Plata desde $50.000, Oro desde $100.000 y VIP desde
-// $160.000. Con las ventas de ese día quedaban ~4.160 cuentas en Bronce, 319 en
-// Plata, 9 en Oro y 8 en VIP (antes del piso de Plata).
+// cada lavado a $9.990 (primero a $10.000, corregido el mismo día): Plata desde
+// $49.950, Oro desde $99.900 y VIP desde $159.840.
 //
 // Qué suma (ver cuentaParaNivel): todo lo de lavado — lavado único del mesón y
 // de la web, packs, promos, VIP, upgrades, chasis y cuotas de plan — con
@@ -35,9 +34,9 @@ export interface Nivel {
 
 export const NIVELES: readonly Nivel[] = [
   { id: "bronce", nombre: "Bronce", desde: 0 },
-  { id: "plata", nombre: "Plata", desde: 50_000 },
-  { id: "oro", nombre: "Oro", desde: 100_000 },
-  { id: "platino", nombre: "VIP", desde: 160_000 },
+  { id: "plata", nombre: "Plata", desde: 5 * 9_990 },
+  { id: "oro", nombre: "Oro", desde: 10 * 9_990 },
+  { id: "platino", nombre: "VIP", desde: 16 * 9_990 },
 ];
 
 export const DIAS_VENTANA_NIVEL = 90;

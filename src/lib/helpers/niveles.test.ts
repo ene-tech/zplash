@@ -49,8 +49,8 @@ describe("fichasDeLaCuenta", () => {
 });
 
 describe("niveles", () => {
-  it("cortes por gasto: cada lavado de los cortes viejos vale $10.000", () => {
-    const esperado = { bronce: [0, 49_999], plata: [50_000, 99_999], oro: [100_000, 159_999], platino: [160_000, 500_000] };
+  it("cortes por gasto: cada lavado de los cortes viejos vale $9.990", () => {
+    const esperado = { bronce: [0, 49_949], plata: [49_950, 99_899], oro: [99_900, 159_839], platino: [159_840, 500_000] };
     for (const [id, montos] of Object.entries(esperado)) for (const m of montos) expect(nivelPorGasto(m).id, `$${m}`).toBe(id);
   });
 
@@ -89,8 +89,8 @@ describe("niveles", () => {
   });
 
   it("estado: lo que falta para subir y el avance", () => {
-    const e = estadoNivel([venta(130_000)], DESPUES);
-    expect(e).toMatchObject({ gasto: 130_000, faltaParaSubir: 30_000, avance: 0.5 });
+    const e = estadoNivel([venta(129_870)], DESPUES);
+    expect(e).toMatchObject({ gasto: 129_870, faltaParaSubir: 29_970, avance: 0.5 });
     expect(e.nivel.id).toBe("oro");
     expect(e.siguiente?.id).toBe("platino");
 
@@ -103,11 +103,11 @@ describe("niveles", () => {
     const dia = (d: string) => new Date(`${d}T15:00:00Z`);
     const una = [venta(10_000, { fecha: "2027-03-10T12:00:00-03:00" })];
     const partida = estadoNivel(una, dia("2027-03-18"));
-    expect(partida).toMatchObject({ gasto: 10_000, faltaParaSubir: 90_000, avance: 0 });
+    expect(partida).toMatchObject({ gasto: 10_000, faltaParaSubir: 89_900, avance: 0 });
     expect(partida.nivel.id).toBe("plata");
     expect(partida.siguiente?.id).toBe("oro");
     expect(estadoNivel([], dia("2026-12-22")).nivel.id).toBe("plata");
-    expect(estadoNivel(una, dia("2027-03-19"))).toMatchObject({ nivel: { id: "bronce" }, faltaParaSubir: 40_000 });
+    expect(estadoNivel(una, dia("2027-03-19"))).toMatchObject({ nivel: { id: "bronce" }, faltaParaSubir: 39_950 });
   });
 });
 
