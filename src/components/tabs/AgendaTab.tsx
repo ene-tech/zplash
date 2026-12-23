@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarCheck, Wrench, Clock } from "lucide-react";
+import { CalendarCheck, Wrench, Clock, ListChecks } from "lucide-react";
 import { CitasDelDia } from "@/components/tabs/agenda/CitasDelDia";
+import { ResumenCitas } from "@/components/tabs/agenda/ResumenCitas";
 import { ServiciosCatalogo } from "@/components/tabs/agenda/ServiciosCatalogo";
 import { HorarioSemanal } from "@/components/tabs/agenda/HorarioSemanal";
 import { BloqueosPuntuales } from "@/components/tabs/agenda/BloqueosPuntuales";
 
 export default function AgendaTab() {
-  const [seccion, setSeccion] = useState<"citas" | "servicios" | "horario">("citas");
+  const [seccion, setSeccion] = useState<"citas" | "resumen" | "servicios" | "horario">("citas");
 
   return (
     <div>
@@ -16,6 +17,10 @@ export default function AgendaTab() {
         <div className={`tab ${seccion === "citas" ? "active" : ""}`} onClick={() => setSeccion("citas")} title="Citas">
           <CalendarCheck />
           <span className="tab-label">Citas</span>
+        </div>
+        <div className={`tab ${seccion === "resumen" ? "active" : ""}`} onClick={() => setSeccion("resumen")} title="Resumen">
+          <ListChecks />
+          <span className="tab-label">Resumen</span>
         </div>
         <div className={`tab ${seccion === "servicios" ? "active" : ""}`} onClick={() => setSeccion("servicios")} title="Servicios">
           <Wrench />
@@ -28,6 +33,7 @@ export default function AgendaTab() {
       </div>
 
       {seccion === "citas" && <CitasDelDia />}
+      {seccion === "resumen" && <ResumenCitas />}
       {seccion === "servicios" && <ServiciosCatalogo />}
       {seccion === "horario" && (
         <>
