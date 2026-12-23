@@ -43,10 +43,13 @@ export async function buscarCuponesDescuentoPlan(
     .where(descuentosDePatenteWhere(patente));
   const lista = filas.map(cuponFromRow);
   const ahora = new Date();
+  const general = cuponDescuentoDePlan(lista, patente, ahora);
   return {
-    general: cuponDescuentoDePlan(lista, patente, ahora),
+    general,
     planX3: cuponDescuentoDePlan(lista, patente, ahora, true),
-    lavado: cuponDescuentoDePatente(lista, patente, "web", ahora),
+    // Primero el mismo de los planes: así Mi Cuenta anuncia un solo código y
+    // el lavado quema ese. El solo-lavado entra cuando no hay otro.
+    lavado: general ?? cuponDescuentoDePatente(lista, patente, "web", ahora),
   };
 }
 

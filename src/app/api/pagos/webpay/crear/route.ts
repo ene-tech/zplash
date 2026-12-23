@@ -244,9 +244,17 @@ export async function POST(request: NextRequest) {
       if (indiceLavado >= 0 && (patenteDelLink || (await esPatenteDeLaSesion(patente)))) indiceCupon = indiceLavado;
     }
     if (indiceCupon >= 0) {
-      // El del rellamado es solo para el lavado (ver esCuponSoloLavado): con
-      // un plan en el carro no se resta.
-      const cupon = indiceCupon === indicePlan ? await buscarCuponDescuentoPlan(patente, db) : await buscarCuponDescuentoLavado(patente, db);
+      // El del rellamado es solo para el lavado (ver esCuponSoloLavado): no
+      // rebaja el plan, pero si el carro trae también un lavado único, rebaja
+      // ese (Mi Cuenta lo anuncia ahí).
+      let cupon = indiceCupon === indicePlan ? await buscarCuponDescuentoPlan(patente, db) : await buscarCuponDescuentoLavado(patente, db);
+      if (!cupon && indiceCupon === indicePlan) {
+        const indiceLavado = items.findIndex((i) => i.tipo === "lavado_unico");
+        if (indiceLavado >= 0 && (patenteDelLink || (await esPatenteDeLaSesion(patente)))) {
+          cupon = await buscarCuponDescuentoLavado(patente, db);
+          if (cupon) indiceCupon = indiceLavado;
+        }
+      }
       if (cupon) {
         items[indiceCupon].monto = precioConCupon(items[indiceCupon].monto, cupon);
         items[indiceCupon].cuponCodigo = cupon.codigo;
