@@ -9,6 +9,8 @@ type Props = Pick<
   | "desde"
   | "hasta"
   | "promedioLavadosDiariosPeriodo"
+  | "lavadosTotalesPeriodo"
+  | "garantiasPeriodo"
   | "montoTotalPeriodo"
   | "conPlan"
   | "por9990"
@@ -61,6 +63,14 @@ export function StatsResumenPeriodo(p: Props) {
         <div className="stat-card">
           <div className="num">{p.promedioLavadosDiariosPeriodo.toFixed(1)}</div>
           <div className="lbl">Lavados promedios día del Período</div>
+        </div>
+        <div className="stat-card">
+          <div className="num">{p.lavadosTotalesPeriodo}</div>
+          <div className="lbl">Lavados totales del período (incluye garantías)</div>
+        </div>
+        <div className="stat-card warn">
+          <div className="num">{p.garantiasPeriodo}</div>
+          <div className="lbl">Garantías totales del período</div>
         </div>
         <div className="stat-card ok">
           <div className="num">{fmtCLP(p.montoTotalPeriodo)}</div>

@@ -198,6 +198,10 @@ function calcularStats(data: AppData, desde: string, hasta: string, patentesOnec
   const diasPeriodo =
     Math.round((new Date(finPeriodoTranscurrido + "T00:00:00").getTime() - new Date(desde + "T00:00:00").getTime()) / 86400000) + 1;
   const promedioLavadosDiariosPeriodo = diasPeriodo > 0 ? ingresosVisitasPeriodo.length / diasPeriodo : 0;
+  // Totales del período: toda pasada por el túnel (garantías incluidas, igual
+  // que el promedio diario) y, aparte, cuántas de esas fueron garantías.
+  const lavadosTotalesPeriodo = ingresosVisitasPeriodo.length;
+  const garantiasPeriodo = ingresosVisitasPeriodo.filter((i) => i.esGarantia).length;
 
   const visitasPorCliente = new Map<string, number>();
   ingresosVisitasPeriodo.forEach((i) => {
@@ -308,6 +312,8 @@ function calcularStats(data: AppData, desde: string, hasta: string, patentesOnec
     pasadasTunel,
     valorPromedioPasadaTunel,
     promedioLavadosDiariosPeriodo,
+    lavadosTotalesPeriodo,
+    garantiasPeriodo,
     ventasQrCantidad: ventasQr.length,
     montoQr,
     pctMontoQrDePlanes,

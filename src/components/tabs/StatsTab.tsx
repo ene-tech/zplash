@@ -91,6 +91,8 @@ export default function StatsTab() {
         desde={r.desde}
         hasta={r.hasta}
         promedioLavadosDiariosPeriodo={r.promedioLavadosDiariosPeriodo}
+        lavadosTotalesPeriodo={r.lavadosTotalesPeriodo}
+        garantiasPeriodo={r.garantiasPeriodo}
         montoTotalPeriodo={r.montoTotalPeriodo}
         conPlan={r.conPlan}
         por9990={r.por9990}
