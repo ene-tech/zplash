@@ -200,3 +200,40 @@ export function tipoIngreso(i: Ingreso, opts?: { sinPrecio?: boolean }): { label
   }
   return { label: "Ingreso por plan", cls: "ok" };
 }
+
+/** Pasada tal como la ve el cliente en el historial de Mi Cuenta. */
+export interface PasadaCliente {
+  fecha: string;
+  patente: string;
+  como: string;
+  /** Código del ticket con que entró, si fue con ticket. */
+  ticket: string | null;
+}
+
+// Glosas que el sistema escribe solo y se le pueden mostrar al cliente. Las
+// demás son notas del mesón (ej. "cargada a mano") y no salen de la casa.
+const GLOSAS_CLIENTE: Record<string, string> = {
+  "Servicio de Detailing": "Detailing",
+  "Limpieza Completa": "Limpieza completa",
+  "Lavado pagado online": "Lavado pagado online",
+};
+
+/** Cómo entró cada vez, en palabras para el cliente (no las del mesón: ver tipoIngreso). */
+export function pasadaParaCliente(i: Ingreso): PasadaCliente {
+  const base = { fecha: i.fecha, patente: i.patente, ticket: null };
+  if (i.esGarantia) return { ...base, como: "Garantía" };
+  const glosa = i.glosa ? GLOSAS_CLIENTE[i.glosa] : undefined;
+  if (glosa) return { ...base, como: glosa };
+  if (i.citaId) return { ...base, como: "Detailing" };
+  if (i.viaCupon) return { ...base, como: "Con ticket", ticket: i.cuponCodigo || null };
+  if (i.planEstadoAlIngreso === "bad") return { ...base, como: "Lavado único" };
+  return { ...base, como: "Incluido en tu plan" };
+}
+
+/** Las últimas `limite` pasadas de la cuenta, de la más nueva a la más vieja. */
+export function pasadasDeLaCuenta(ingresos: Ingreso[], limite: number): PasadaCliente[] {
+  return [...ingresos]
+    .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
+    .slice(0, limite)
+    .map(pasadaParaCliente);
+}

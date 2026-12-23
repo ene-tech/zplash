@@ -37,6 +37,8 @@ import { ChasisApp } from "@/components/cliente/miCuenta/ChasisApp";
 import { ComprarAbierto } from "@/components/cliente/miCuenta/ComprarAbierto";
 import { ElegirPatenteCompra } from "@/components/cliente/miCuenta/ElegirPatenteCompra";
 import Patente from "@/components/cliente/Patente";
+import { HistorialCuenta, type Compra } from "@/components/cliente/miCuenta/HistorialCuenta";
+import type { PasadaCliente } from "@/lib/helpers/ingresos";
 
 interface Tarjeta {
   patente: string;
@@ -60,12 +62,6 @@ interface LavadosPeriodo {
   usados: number;
   incluidos: number;
   reponeEl: string;
-}
-interface Compra {
-  fecha: string;
-  tipo: string;
-  monto: number;
-  patente: string;
 }
 
 const sinCambios = () => () => {};
@@ -113,6 +109,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>([]);
   const [detailing, setDetailing] = useState<Detailing[]>([]);
   const [compras, setCompras] = useState<Compra[]>([]);
+  const [pasadas, setPasadas] = useState<PasadaCliente[]>([]);
   const [cupones, setCupones] = useState<CuponCuenta[]>([]);
   const [descuentos, setDescuentos] = useState<Record<string, { codigo: string; beneficio: string; fechaCaducidad?: string; soloWeb?: boolean; soloPlanX3?: boolean; soloLavado?: boolean }>>({});
   const [renovacionesLegacy, setRenovacionesLegacy] = useState<RenovacionLegacy[]>([]);
@@ -141,6 +138,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             tarjetas: Tarjeta[];
             detailing: Detailing[];
             compras: Compra[];
+            pasadas?: PasadaCliente[];
             renovacionesLegacy: RenovacionLegacy[];
             ofertas: Record<string, OfertaPlan>;
             ticketsReactivacion: Record<string, boolean>;
@@ -157,6 +155,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
           setTarjetas(data.tarjetas);
           setDetailing(data.detailing);
           setCompras(data.compras);
+          setPasadas(data.pasadas || []);
           setRenovacionesLegacy(data.renovacionesLegacy || []);
           setOfertas(data.ofertas || {});
           setTicketsReactivacion(data.ticketsReactivacion || {});
@@ -323,29 +322,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
 
       <LibroComentarios />
 
-      <h3 style={{ marginBottom: 12 }}>Historial de compras</h3>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Detalle</th>
-              <th>Patente</th>
-              <th>Monto</th>
-            </tr>
-          </thead>
-          <tbody>
-            {compras.map((c, i) => (
-              <tr key={i}>
-                <td>{fmtFecha(c.fecha)}</td>
-                <td>{c.tipo}</td>
-                <td>{c.patente || "—"}</td>
-                <td>{fmtCLP(c.monto)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <HistorialCuenta compras={compras} pasadas={pasadas} />
 
       {/* El aviso de arriba desaparece al aceptar, pero el texto tiene que
           seguir a mano: este enlace queda siempre. */}

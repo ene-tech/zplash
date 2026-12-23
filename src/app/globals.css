@@ -4363,6 +4363,49 @@ button.app-beneficio {
   outline: 3px solid var(--gold-relleno);
   outline-offset: 2px;
 }
+/* Historial de Mi Cuenta: Compras / Pasadas (miCuenta/HistorialCuenta.tsx). */
+.historial-cuenta h3 {
+  margin-bottom: 12px;
+}
+.historial-pestanas {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+}
+.historial-pestanas > button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--gray);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.historial-pestanas > button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.historial-fecha {
+  white-space: nowrap;
+}
+.historial-fecha > span,
+.historial-ticket {
+  display: block;
+  color: var(--gray);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.historial-vacio {
+  color: var(--gray);
+  font-size: 14px;
+}
 /* La ventana que pregunta la patente al entrar a Comprar: las mismas placas,
    una por fila y más grandes (miCuenta/ElegirPatenteCompra.tsx). */
 .app-ventana-patente {

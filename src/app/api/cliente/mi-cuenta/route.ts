@@ -28,6 +28,7 @@ import {
 } from "@/lib/helpers";
 import { esRegaloFidelidad, tarjetaFidelidad } from "@/lib/helpers/fidelidad";
 import { ingresoFromRow } from "@/lib/dataAccess/ingresos";
+import { pasadasDeLaCuenta } from "@/lib/helpers/ingresos";
 import { buscarCuponesDescuentoPlan, yaTieneTicketReactivacion } from "@/lib/pagos";
 import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import { loteReferido, premioAcumulado, referidosDePatente } from "@/lib/referidos";
@@ -38,6 +39,7 @@ import type { Cupon } from "@/types";
 export const runtime = "nodejs";
 
 const LIMITE_COMPRAS = 20;
+const LIMITE_PASADAS = 30;
 
 // Tickets ("vale") y cupones de descuento atados a la cuenta por correo: los de
 // un Pack Empresa comprado por web y los que el cliente sumó a mano en "Mis
@@ -125,6 +127,7 @@ export async function GET() {
       tarjetas: [],
       detailing: [],
       compras: [],
+      pasadas: [],
       renovacionesLegacy: [],
       ofertas: {},
       lavados: {},
@@ -277,6 +280,9 @@ export async function GET() {
 
   return NextResponse.json({
     compras: comprasRows.map((v) => ({ fecha: v.fecha, tipo: v.plan || v.tipo, monto: v.monto, patente: v.patente })),
+    // Cuándo pasó por el túnel y cómo (plan, ticket, lavado único): las mismas
+    // pasadas de todas las fichas de la cuenta que ya se leen para los rewards.
+    pasadas: pasadasDeLaCuenta(ingresosPorCliente, LIMITE_PASADAS),
     detailing: citasRows.map((c) => ({
       id: c.id,
       patente: c.patente,
