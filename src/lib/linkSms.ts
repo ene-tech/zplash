@@ -6,7 +6,7 @@ import { clientes, cupones, cuponesInstagram, mensajesSms, precios } from "@/db/
 import { cuponFromRow, descuentosDePatenteWhere } from "@/lib/dataAccess/cupones";
 import { obtenerSuscripcionOneclickCobrablePorPatente } from "@/lib/dataAccess/oneclick";
 import { linkYaPagado } from "@/lib/pagos/cobrarLavadoOneclick";
-import { cuponDescuentoDePatente, precioConCupon, precioLavadoUnico, precioLavadoUnicoWeb } from "@/lib/helpers";
+import { cuponDescuentoDePatente, cuponDescuentoDePlan, precioConCupon, precioLavadoUnico, precioLavadoUnicoWeb } from "@/lib/helpers";
 import type { Precios } from "@/types";
 
 // Link personal de un SMS de campaña: zplash.cl/v/CODIGO. El código es el
@@ -135,7 +135,9 @@ export async function ofertaLinkSms(link: LinkSms): Promise<OfertaLinkSms> {
   const precioLista = precioLavadoUnicoWeb(preciosMap);
   const lista = filasCupones.map(cuponFromRow);
   const ahora = new Date();
-  const web = cuponDescuentoDePatente(lista, link.patente, "web", ahora);
+  // El mismo que cobra el lavado (ver buscarCuponDescuentoLavado): primero el
+  // de los planes, si no el solo-lavado (rellamado).
+  const web = cuponDescuentoDePlan(lista, link.patente, ahora) ?? cuponDescuentoDePatente(lista, link.patente, "web", ahora);
   const local = web ? undefined : cuponDescuentoDePatente(lista, link.patente, "local", ahora);
 
   return {
