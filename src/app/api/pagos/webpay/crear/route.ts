@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { pagosWebpay, pagosWebpayItems, precios, servicios } from "@/db/schema";
+import { cupones, ingresos, pagosWebpay, pagosWebpayItems, precios, servicios } from "@/db/schema";
 import {
   PLANES,
   IDS_PROMOS_LAVADOS,
@@ -11,6 +11,7 @@ import {
   esIdPromoLavados,
   isValidPatente,
   isValidTelefono,
+  LAVADO_EXTRA_PLAN_TIPO,
   MENSAJE_PAGO_NON_GRATO,
   normPlate,
   precioLavadoUnicoWeb,
@@ -22,6 +23,9 @@ import {
   type IdPromoLavados,
 } from "@/lib/helpers";
 import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
+import { ingresoFromRow } from "@/lib/dataAccess/ingresos";
+import { LOTE_LAVADO_ADICIONAL, ofertaLavadoAdicional } from "@/lib/helpers/lavadoAdicional";
+import { leerSesionCliente } from "@/lib/auth/clienteSession";
 import { calcularOfertasPlanDeCliente } from "@/lib/dataAccess/ofertasPlan";
 import { getConfig } from "@/lib/dataAccess/config";
 import { resolverLinkSms } from "@/lib/linkSms";
@@ -49,7 +53,9 @@ const MAX_ITEMS = 20;
 // OfertaPlan.upgradePack) y "upgrade_descuento" el del lavado pagado con cupón
 // (ver OfertaPlan.upgradeDescuento): tickets, no plan, así que van por acá
 // como los packs.
-type TipoPago = "renovacion" | "servicio" | "lavado_unico" | "aspirado" | "upgrade_pack" | "upgrade_descuento" | IdPromoLavados;
+// "lavado_adicional" es el lavado aparte del que ya usó los de su plan (ver
+// ofertaLavadoAdicional): solo con sesión de Mi Cuenta y para una patente suya.
+type TipoPago = "renovacion" | "servicio" | "lavado_unico" | "aspirado" | "upgrade_pack" | "upgrade_descuento" | "lavado_adicional" | IdPromoLavados;
 const TIPOS_VALIDOS = new Set<TipoPago>([
   "renovacion",
   "servicio",
@@ -57,6 +63,7 @@ const TIPOS_VALIDOS = new Set<TipoPago>([
   "aspirado",
   "upgrade_pack",
   "upgrade_descuento",
+  "lavado_adicional",
   ...IDS_PROMOS_LAVADOS,
 ]);
 const TIPOS_PLAN = new Set<TipoPago>(["renovacion"]);
@@ -137,7 +144,7 @@ export async function POST(request: NextRequest) {
     }
     // El upgrade va una vez por lavado: cada ítem se valida abajo contra las
     // ventas ya guardadas, así que repetido en el carrito pasaría todas las veces.
-    if (body.items.filter((i) => i.tipo === "upgrade_pack" || i.tipo === "upgrade_descuento").length > 1) {
+    if (body.items.filter((i) => i.tipo === "upgrade_pack" || i.tipo === "upgrade_descuento" || i.tipo === "lavado_adicional").length > 1) {
       return NextResponse.json({ error: "Esta promoción se puede comprar una sola vez" }, { status: 400 });
     }
     // Cliente non grato (ver nonGrato en @/db/schema/clientes): no compra nada.
@@ -197,6 +204,40 @@ export async function POST(request: NextRequest) {
         }
         const nombre = tipo === "upgrade_pack" ? UPGRADE_PACK_KEY : UPGRADE_DESCUENTO_KEY;
         items.push({ tipo, servicioId: null, nombre, monto: upgrade.precio, ...doc });
+      } else if (tipo === "lavado_adicional") {
+        // Solo el dueño de la patente (sesión de Mi Cuenta) y solo si de verdad
+        // ya usó los lavados del plan en este período: se recalcula acá contra
+        // la base, nunca con lo que vio la pantalla. Sin cupón, como los packs.
+        const cliente = (await esPatenteDeLaSesion(patente)) ? await buscarClientePorPatente(patente) : undefined;
+        if (!cliente) {
+          return NextResponse.json({ error: "Inicia sesión en Mi Cuenta para comprar un lavado adicional" }, { status: 401 });
+        }
+        const desde = new Date(Date.now() - 70 * 86400000).toISOString();
+        const filasIngresos = await db.select().from(ingresos).where(and(eq(ingresos.clienteId, cliente.id), gte(ingresos.fecha, desde)));
+        const adicional = ofertaLavadoAdicional(cliente, filasIngresos.map(ingresoFromRow), preciosMap);
+        if (!adicional) {
+          return NextResponse.json({ error: "El lavado adicional es para cuando ya usaste los lavados de tu plan en este período." }, { status: 400 });
+        }
+        // Ya compró uno y no lo ha usado: no se le cobra otro por error.
+        const [pendiente] = await db
+          .select({ codigo: cupones.codigo })
+          .from(cupones)
+          .where(
+            and(
+              eq(cupones.nombreLote, LOTE_LAVADO_ADICIONAL),
+              eq(cupones.usado, false),
+              sql`${cupones.fechaCaducidad} > now()`,
+              sql`${cupones.patentesAutorizadas} @> ${JSON.stringify([patente])}::jsonb`
+            )
+          )
+          .limit(1);
+        if (pendiente) {
+          return NextResponse.json({ error: "Ya tienes un lavado adicional sin usar para esta patente." }, { status: 400 });
+        }
+        // Con Boleta el checkout no trae correo: va el de la sesión, para que
+        // el ticket salga en Mis tickets (la ficha puede no tener correo).
+        const sesion = await leerSesionCliente();
+        items.push({ tipo, servicioId: null, nombre: LAVADO_EXTRA_PLAN_TIPO, monto: adicional.precio, ...doc, email: doc.email || sesion?.email || null });
       } else if (tipo === "aspirado") {
         items.push({
           tipo,

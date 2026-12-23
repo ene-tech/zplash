@@ -19,6 +19,8 @@ import type { DbOrTx } from "@/db";
 import { enlazarAtribucionWebpay } from "@/lib/atribucion/guardar";
 import { aplicarPagoAprobado } from "./aplicarPagoAprobado";
 import { aplicarPagoPackEmpresa } from "./aplicarPagoPackEmpresa";
+import { diasProductoAbierto } from "@/lib/helpers/productosAbiertos";
+import { LOTE_LAVADO_ADICIONAL, venceLavadoAdicional } from "@/lib/helpers/lavadoAdicional";
 import { ligarPagoACita, TIPO_PAGO_CITA } from "./pagoCitaAgendada";
 import { otorgarTicketReactivacion } from "./ticketReactivacion";
 
@@ -32,7 +34,7 @@ const TIPO_VENTA_PROMO_CUENTA: Record<string, string> = {
 // /pagar (ver redirectResultado). "upgrade_pack" (Promo 4 Lavados) y
 // "upgrade_descuento" (Promo 2 Lavados del lavado con cupón) son los upgrades
 // del lavado único, que solo se ofrecen ahí.
-export const TIPOS_PROMO_CUENTA = new Set(["renovacion_temprana", "reactivacion", "upgrade_pack", "upgrade_descuento"]);
+export const TIPOS_PROMO_CUENTA = new Set(["renovacion_temprana", "reactivacion", "upgrade_pack", "upgrade_descuento", "pack_abierto", "lavado_adicional"]);
 
 // Lo que costó el lavado que completa el upgrade a Promo 4 Lavados: entra en el
 // valor por ticket (ver cuponesUpgradePack). Se busca ANTES de aplicar la venta
@@ -198,7 +200,9 @@ export async function aplicarRetornoWebpay(
     for (const item of itemsPago) {
       let ventaId: string | null = `wp-${item.id}`;
 
-      if (item.tipo === "pack_empresa") {
+      // "pack_abierto": 1 lavado o pack de 2/4 sin patente comprado en Mi Cuenta
+      // con "Abierto" (ver PRODUCTOS_ABIERTOS): mismos tickets que el pack 10/+.
+      if (item.tipo === "pack_empresa" || item.tipo === "pack_abierto") {
         // Pack de Tickets (cantidad libre desde CANTIDAD_MINIMA_TICKETS): no toca `clientes` ni
         // patente (no hay un auto único asociado, y clientes.patente es
         // UNIQUE) — genera el lote de cupones + la Venta con los datos de
@@ -206,7 +210,15 @@ export async function aplicarRetornoWebpay(
         // @/lib/pagos.
         try {
           await tx.transaction(async (tx2) => {
-            await aplicarPagoPackEmpresa({ item, ventaId: ventaId as string, creadoPor: "Automático (Webpay)" }, tx2);
+            await aplicarPagoPackEmpresa(
+              {
+                item,
+                ventaId: ventaId as string,
+                creadoPor: "Automático (Webpay)",
+                vigenciaDias: item.tipo === "pack_abierto" ? diasProductoAbierto(item.nombreLote) : null,
+              },
+              tx2
+            );
           });
         } catch (errorAplicar) {
           console.error(
@@ -231,6 +243,7 @@ export async function aplicarRetornoWebpay(
         item.tipo === "aspirado" ||
         item.tipo === "upgrade_pack" ||
         item.tipo === "upgrade_descuento" ||
+        item.tipo === "lavado_adicional" ||
         esIdPromoLavados(item.tipo);
       const tipoVenta = esServicioAdicional ? `${item.nombre} (Web)` : TIPO_VENTA_PROMO_CUENTA[item.tipo];
       // Pagar el plan vencido por la pasarela (OfertaPlan.pagoVencido, el
@@ -290,12 +303,16 @@ export async function aplicarRetornoWebpay(
           // lavado único para ser la Promo 4 (upgrade_pack) o la Promo 2
           // completa del lavado con cupón (upgrade_descuento). Van en el mismo
           // savepoint que la venta: o quedan todos o no queda ninguno.
-          if (upgrade || item.tipo === "upgrade_descuento" || esIdPromoLavados(item.tipo)) {
+          if (upgrade || item.tipo === "upgrade_descuento" || item.tipo === "lavado_adicional" || esIdPromoLavados(item.tipo)) {
             // El correo del checkout solo viene con Factura; con Boleta se
             // toma el de la ficha (si tiene) para que igual los vea en "Mis
             // tickets" de Mi Cuenta — en el túnel se canjean por patente, sin
             // código (ver ticketsVigentesDePatente).
-            const [ficha] = await tx2.select({ email: clientes.email }).from(clientes).where(eq(clientes.patente, pago.patente)).limit(1);
+            const [ficha] = await tx2
+              .select({ email: clientes.email, fechaContratacion: clientes.fechaContratacion, vencimiento: clientes.vencimiento })
+              .from(clientes)
+              .where(eq(clientes.patente, pago.patente))
+              .limit(1);
             const base = {
               patente: pago.patente,
               email: item.email || ficha?.email,
@@ -309,7 +326,14 @@ export async function aplicarRetornoWebpay(
                 ? cuponesUpgradePack({ ...base, lavado: upgrade })
                 : esIdPromoLavados(item.tipo)
                   ? cuponesPromoLavados({ ...base, promo: item.tipo })
-                  : cuponesUpgradeDescuento(base)
+                  : item.tipo === "lavado_adicional"
+                    ? // Lavado aparte del plan: 1 ticket para la patente hasta el
+                      // último día del período (ver ofertaLavadoAdicional).
+                      cuponesPromoLavados({ ...base, promo: { key: LOTE_LAVADO_ADICIONAL, lavados: 1, dias: 0 } }).map((c) => ({
+                        ...c,
+                        fechaCaducidad: venceLavadoAdicional(ficha ?? { fechaContratacion: null, vencimiento: null }),
+                      }))
+                    : cuponesUpgradeDescuento(base)
             );
           }
         });

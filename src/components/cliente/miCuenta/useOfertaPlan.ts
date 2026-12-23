@@ -18,7 +18,8 @@ export type TipoOfertaPlan = "renovacion_temprana" | "reactivacion" | "contratac
 // "upgrade_pack" (OfertaPlan.upgradePack), "upgrade_descuento"
 // (OfertaPlan.upgradeDescuento) y los packs de 2 y 4 lavados
 // (OfertaPlan.contratacion.packs) son tickets, no plan: Webpay también.
-type TipoWebpay = "renovacion" | "lavado_unico" | "upgrade_pack" | "upgrade_descuento" | IdPromoLavados;
+// "lavado_adicional": el lavado aparte del que ya usó los de su plan.
+type TipoWebpay = "renovacion" | "lavado_unico" | "upgrade_pack" | "upgrade_descuento" | "lavado_adicional" | IdPromoLavados;
 type TipoCobro = TipoOfertaPlan | TipoWebpay;
 
 export interface TarjetaGuardada {
@@ -139,5 +140,6 @@ export function useOfertaPlan(
     comprarUpgradePack: () => pagarWebpay("upgrade_pack"),
     comprarUpgradeDescuento: () => pagarWebpay("upgrade_descuento"),
     comprarPackLavados: (id: IdPromoLavados) => pagarWebpay(id),
+    comprarLavadoAdicional: () => pagarWebpay("lavado_adicional"),
   };
 }

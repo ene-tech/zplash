@@ -4635,8 +4635,71 @@ button.app-beneficio {
 .app-pack li.apagado {
   opacity: 0.65;
 }
-.app-pack small.enviado {
-  color: var(--gold);
+/* Regalar / asignar tickets (Mis tickets) y /regalo/[token]. */
+.app-envio {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.app-envio .field {
+  margin-top: 10px;
+}
+.app-envio-cantidad {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app-envio-cantidad input {
+  width: 72px;
+  text-align: center;
+}
+.app-envio-cantidad .btn {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  margin-top: 0;
+  padding: 0;
+  font-size: 20px;
+}
+.app-envio-regalo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.app-envio-regalo input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--gold);
+}
+.app-envio-botones {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.app-envio-botones .btn {
+  flex: 1;
+  margin-top: 0;
+}
+.recibir-form,
+.recibir-asignacion {
+  width: 100%;
+}
+.recibir-asignacion {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.recibir-asignacion strong {
+  font-size: 20px;
+}
+.recibir-asignacion .hint .block {
+  display: block;
 }
 .app-pack-mas {
   display: flex;

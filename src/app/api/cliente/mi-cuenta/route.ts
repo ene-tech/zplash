@@ -33,6 +33,8 @@ import { buscarCuponesDescuentoPlan, yaTieneTicketReactivacion } from "@/lib/pag
 import { ventaFromRow } from "@/lib/dataAccess/ventas";
 import { loteReferido, premioAcumulado, referidosDePatente } from "@/lib/referidos";
 import { emitirRegalosFidelidad } from "@/lib/regaloFidelidad";
+import { enviosDeLaCuenta } from "@/lib/enviosTickets";
+import { LOTE_LAVADO_ADICIONAL, ofertaLavadoAdicional } from "@/lib/helpers/lavadoAdicional";
 import { esTicketGestionable, loteIdDeTicket } from "@/lib/ticketsGestion";
 import type { Cupon } from "@/types";
 
@@ -115,11 +117,17 @@ export async function GET() {
   // devolverlo en el early return de abajo: una cuenta sin vehículos igual
   // tiene que poder aceptar las políticas.
   const correo = correoDeCuenta(sesion.email);
-  const [clientesEncontrados, politicasOk, cuponesCuenta, fichasCorreo] = await Promise.all([
+  const [clientesEncontrados, politicasOk, cuponesCuenta, fichasCorreo, envios] = await Promise.all([
     getClientesByIds(sesion.clienteIds),
     aceptoPoliticas(sesion.email),
     cuponesDeLaCuenta(sesion.email, sesion.clienteIds),
     correo ? getDb().select({ id: clientes.id }).from(clientes).where(sql`lower(trim(${clientes.email})) = ${correo}`) : [],
+    // Lo que la cuenta mandó con "Regalar / asignar". Si falla (la tabla aún no
+    // existe, por ejemplo) Mi Cuenta sigue andando sin la lista.
+    enviosDeLaCuenta(sesion.email).catch((error) => {
+      console.error("Error leyendo envíos de tickets", error);
+      return [];
+    }),
   ]);
   const patentes = clientesEncontrados.map((c) => c.patente);
   if (!patentes.length) {
@@ -134,6 +142,7 @@ export async function GET() {
       // Una cuenta sin vehículos igual puede tener tickets: el comprador de un
       // Pack Empresa no necesita tener patentes propias en ZPlash.
       cupones: cuponesCuenta,
+      envios,
       descuentos: {},
       politicasAceptadas: politicasOk,
     });
@@ -237,7 +246,7 @@ export async function GET() {
   // pasesIncluidos devuelve null para el ilimitado viejo y para sin plan, y
   // planVigente cubre al que renovó anticipado y todavía le corre el mes sin
   // tope que ya tenía comprado).
-  const lavados: Record<string, { usados: number; incluidos: number; reponeEl: string }> = {};
+  const lavados: Record<string, { usados: number; incluidos: number; reponeEl: string; adicional?: { precio: number; vence: string } }> = {};
   for (const c of clientesEncontrados) {
     const incluidos = pasesIncluidos(planVigente(c));
     if (incluidos !== null) {
@@ -245,6 +254,13 @@ export async function GET() {
         usados: visitasPeriodoPlan(ingresosPorCliente, c),
         incluidos,
         reponeEl: inicioProximoPeriodoPlan(c).toISOString(),
+        // Ya usó todos: puede comprar un lavado aparte (ver ofertaLavadoAdicional).
+        // Si ya tiene uno sin usar, no se le ofrece otro.
+        adicional: cuponesCuenta.some(
+          (t) => t.nombreLote === LOTE_LAVADO_ADICIONAL && t.estado === "Disponible" && t.patentesAutorizadas.includes(c.patente)
+        )
+          ? undefined
+          : (ofertaLavadoAdicional(c, ingresosPorCliente, preciosMap) ?? undefined),
       };
     }
     const oferta = calcularOfertasPlan(
@@ -283,6 +299,7 @@ export async function GET() {
     // Cuándo pasó por el túnel y cómo (plan, ticket, lavado único): las mismas
     // pasadas de todas las fichas de la cuenta que ya se leen para los rewards.
     pasadas: pasadasDeLaCuenta(ingresosPorCliente, LIMITE_PASADAS),
+    envios,
     detailing: citasRows.map((c) => ({
       id: c.id,
       patente: c.patente,

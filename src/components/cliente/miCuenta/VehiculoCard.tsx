@@ -71,7 +71,7 @@ export function VehiculoCard({
   // Le queda el lavado full túnel gratis de la promo de reactivación (una
   // sola vez por cliente, ver otorgarTicketReactivacion).
   ticketReactivacion?: boolean;
-  lavados?: { usados: number; incluidos: number; reponeEl: string };
+  lavados?: { usados: number; incluidos: number; reponeEl: string; adicional?: { precio: number; vence: string } };
   tarjeta?: TarjetaGuardada;
   // Cupón que el server ya restó de los precios de `oferta` (ver
   // ofertaConCupon): acá solo se anuncia, para que el precio más bajo no se
@@ -107,6 +107,7 @@ export function VehiculoCard({
     comprarUpgradePack,
     comprarUpgradeDescuento,
     comprarPackLavados,
+    comprarLavadoAdicional,
     // Sin tarjeta inscrita el plan no se puede cobrar: se manda a inscribir
     // una y ese retorno hace el primer cobro con el precio de la promoción
     // (ver promoPrimerCobroOneclick).
@@ -149,7 +150,8 @@ export function VehiculoCard({
     !!oferta?.pagoVencido ||
     !!oferta?.upgradePack ||
     !!oferta?.upgradeDescuento ||
-    !!co;
+    !!co ||
+    !!(lavados?.adicional && v.estado.cls !== "bad");
 
   const [inscribiendo, setInscribiendo] = useState(false);
   const [errInscripcion, setErrInscripcion] = useState("");
@@ -268,6 +270,21 @@ export function VehiculoCard({
           {lavados.usados >= lavados.incluidos ? ` — vuelves a tener ${lavados.incluidos} el ${fmtFecha(lavados.reponeEl)}` : ` (se reponen el ${fmtFecha(lavados.reponeEl)})`}
         </div>
       )}
+      {/* Ya usó los lavados del período: uno aparte, como en el mesón (ver
+          ofertaLavadoAdicional). Queda como ticket para esta patente. En
+          Cuenta va bajo el contador; en Comprar y en la web, con las ofertas. */}
+      {lavados?.adicional && v.estado.cls !== "bad" && vista === "estado" && (
+        <div style={{ marginTop: 12 }}>
+          <OpcionCompra
+            numero={1}
+            titulo={pagando === "lavado_adicional" ? "Redirigiendo..." : "1 lavado adicional"}
+            sub={`Full Túnel · válido hasta el ${fmtCaducidad(lavados.adicional.vence)} (incluido)`}
+            precio={fmtCLP(lavados.adicional.precio)}
+            onClick={comprarLavadoAdicional}
+            disabled={pagando !== null}
+          />
+        </div>
+      )}
 
       {/* En la app (Cuenta) el descuento se muestra como cupón disponible —
           ej. el que manda la regla "cerca del local" por push— y no como nota
@@ -307,6 +324,19 @@ export function VehiculoCard({
         </div>
       )}
       {oferta && <AvisoPasaAX5 plan={v.plan} vencimiento={v.estado.cls !== "bad" ? v.vencimiento : null} />}
+      {lavados?.adicional && v.estado.cls !== "bad" && (
+        // En Comprar el número grande sobresale por arriba (ver OpcionCompra).
+        <div style={{ marginTop: enApp ? 34 : 12 }}>
+          <OpcionCompra
+            numero={1}
+            titulo={pagando === "lavado_adicional" ? "Redirigiendo..." : "1 lavado adicional"}
+            sub={`Full Túnel · válido hasta el ${fmtCaducidad(lavados.adicional.vence)} (incluido)`}
+            precio={fmtCLP(lavados.adicional.precio)}
+            onClick={comprarLavadoAdicional}
+            disabled={pagando !== null}
+          />
+        </div>
+      )}
 
       {ra && !(sinOfertaReal && tarjeta) && (
         <div className={caja}>

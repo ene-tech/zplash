@@ -28,7 +28,7 @@ import { EliminarCuenta } from "@/components/cliente/miCuenta/EliminarCuenta";
 import { Aparece, BarraPestanas, SaludoApp, type Pestana } from "@/components/cliente/miCuenta/PiezasApp";
 import { FilaEnVivo } from "@/components/cliente/miCuenta/FilaEnVivo";
 import { RewardsApp, type Rewards } from "@/components/cliente/miCuenta/RewardsApp";
-import { GestionTicketsApp } from "@/components/cliente/miCuenta/GestionTicketsApp";
+import { GestionTicketsApp, type EnvioCuenta } from "@/components/cliente/miCuenta/GestionTicketsApp";
 import { CitasApp } from "@/components/cliente/miCuenta/CitasApp";
 import { BeneficiosApp } from "@/components/cliente/miCuenta/BeneficiosApp";
 import { beneficiosDeLaCuenta } from "@/lib/helpers/beneficiosCuenta";
@@ -62,6 +62,7 @@ interface LavadosPeriodo {
   usados: number;
   incluidos: number;
   reponeEl: string;
+  adicional?: { precio: number; vence: string };
 }
 
 const sinCambios = () => () => {};
@@ -111,6 +112,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   const [compras, setCompras] = useState<Compra[]>([]);
   const [pasadas, setPasadas] = useState<PasadaCliente[]>([]);
   const [cupones, setCupones] = useState<CuponCuenta[]>([]);
+  const [envios, setEnvios] = useState<EnvioCuenta[]>([]);
   const [descuentos, setDescuentos] = useState<Record<string, { codigo: string; beneficio: string; fechaCaducidad?: string; soloWeb?: boolean; soloPlanX3?: boolean; soloLavado?: boolean }>>({});
   const [renovacionesLegacy, setRenovacionesLegacy] = useState<RenovacionLegacy[]>([]);
   const [ofertas, setOfertas] = useState<Record<string, OfertaPlan>>({});
@@ -145,6 +147,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             lavados: Record<string, LavadosPeriodo>;
             rewards?: Rewards;
             cupones: CuponCuenta[];
+            envios?: EnvioCuenta[];
             descuentos: Record<string, { codigo: string; beneficio: string; fechaCaducidad?: string; soloWeb?: boolean; soloPlanX3?: boolean; soloLavado?: boolean }>;
             politicasAceptadas: boolean;
             descuentoReferido: number;
@@ -162,6 +165,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
           setLavados(data.lavados || {});
           setRewards(data.rewards || null);
           setCupones(data.cupones || []);
+          setEnvios(data.envios || []);
           setDescuentos(data.descuentos || {});
           setPoliticasAceptadas(data.politicasAceptadas);
           setDescuentoReferido(data.descuentoReferido || 0);
@@ -412,7 +416,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
             <ChasisApp patente={vCompra?.patente} />
           </>
         )}
-        {pestana === "tickets" && <GestionTicketsApp cupones={cupones} vehiculos={sesion.vehiculos} onCambio={cargarMiCuenta} />}
+        {pestana === "tickets" && <GestionTicketsApp cupones={cupones} envios={envios} vehiculos={sesion.vehiculos} onCambio={cargarMiCuenta} />}
         {pestana === "invita" &&
           (descuentoReferido > 0 && sesion.vehiculos.length > 0 ? (
             invitar(true)

@@ -23,7 +23,7 @@ type PagoWebpayItemRow = typeof pagosWebpayItems.$inferSelect;
  * nuevo) para que la compra aparezca en Mi Cuenta.
  */
 export async function aplicarPagoPackEmpresa(
-  p: { item: PagoWebpayItemRow; ventaId: string; creadoPor: string },
+  p: { item: PagoWebpayItemRow; ventaId: string; creadoPor: string; vigenciaDias?: number | null },
   db: DbOrTx = getDb()
 ): Promise<void> {
   const { item } = p;
@@ -37,7 +37,8 @@ export async function aplicarPagoPackEmpresa(
   // preciosPublicos.ts — este fallback solo aplica si la fila singleton de
   // `config` faltara por completo, pero antes de este ajuste quedó
   // desalineado con el nuevo default de vigencia del Pack de Tickets.
-  const vigenciaDias = configRow?.vigenciaDiasPackEmpresa || 45;
+  // Un lavado o una promo comprados en "Abierto" traen su propia vigencia.
+  const vigenciaDias = p.vigenciaDias || configRow?.vigenciaDiasPackEmpresa || 45;
   const fechaCaducidad = finDelDiaSantiago(new Date(Date.now() + vigenciaDias * 86400000));
 
   const existentesRows = await db.select({ codigo: cupones.codigo }).from(cupones);

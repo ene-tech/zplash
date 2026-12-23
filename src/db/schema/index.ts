@@ -56,3 +56,5 @@ export * from "./instagram";
 export * from "./sorteo";
 // Timbre por QR (llamados de clientes desde el local).
 export * from "./timbre";
+// Tickets regalados o asignados a un tercero desde Mis tickets.
+export * from "./enviosTickets";

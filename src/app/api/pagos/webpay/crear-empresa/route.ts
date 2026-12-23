@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pagosWebpay, pagosWebpayItems, precios } from "@/db/schema";
 import { CANTIDAD_MAXIMA_TICKETS, CANTIDAD_MINIMA_TICKETS, formatRut, isValidEmail, isValidPatente, isValidRut, normPlate, precioTickets } from "@/lib/helpers";
+import { PRODUCTOS_ABIERTOS, esIdProductoAbierto, precioProductoAbierto } from "@/lib/helpers/productosAbiertos";
+import { leerSesionCliente } from "@/lib/auth/clienteSession";
 import { guardarAtribucionPendiente } from "@/lib/atribucion/guardar";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { webpayTransaction } from "@/lib/transbank";
@@ -26,6 +28,9 @@ interface BodyCrearEmpresa {
   email?: string;
   nombreLote?: string;
   patentes?: string[];
+  // 1 lavado o un pack de 2/4 comprado en Mi Cuenta con "Abierto" (ver
+  // PRODUCTOS_ABIERTOS). Sin esto es el Pack de Tickets 10/+ de siempre.
+  producto?: string;
 }
 
 function generarBuyOrder(): string {
@@ -48,6 +53,8 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
     }
+
+    if (body.producto !== undefined) return await crearProductoAbierto(request, body);
 
     const cantidad = Math.round(Number(body.cantidad));
     if (!Number.isInteger(cantidad) || cantidad < CANTIDAD_MINIMA_TICKETS || cantidad > CANTIDAD_MAXIMA_TICKETS) {
@@ -158,4 +165,42 @@ export async function POST(request: NextRequest) {
     console.error("Error en /api/pagos/webpay/crear-empresa", error);
     return NextResponse.json({ error: "Error de servidor" }, { status: 500 });
   }
+}
+
+/** 1 lavado o un pack de 2/4 sin patente, desde Mi Cuenta. Solo con sesión: los
+ * tickets quedan al correo de la cuenta (no a uno tipeado), que es donde se
+ * regalan o asignan después. Precio de la base, nunca del body; con Boleta. */
+async function crearProductoAbierto(request: NextRequest, body: BodyCrearEmpresa) {
+  const sesion = await leerSesionCliente();
+  if (!sesion) return NextResponse.json({ error: "Inicia sesión para comprar" }, { status: 401 });
+  if (!esIdProductoAbierto(body.producto)) return NextResponse.json({ error: "Producto inválido" }, { status: 400 });
+  const producto = PRODUCTOS_ABIERTOS[body.producto];
+  const email = sesion.email.trim().toLowerCase();
+  if (!isValidEmail(email)) return NextResponse.json({ error: "Tu cuenta no tiene un correo válido" }, { status: 400 });
+
+  const db = getDb();
+  const filasPrecios = await db.select().from(precios);
+  const preciosMap = Object.fromEntries(filasPrecios.map((p) => [p.plan, { normal: p.normal, promo: p.promo }]));
+  const monto = precioProductoAbierto(preciosMap, body.producto);
+  if (!Number.isFinite(monto) || monto <= 0) return NextResponse.json({ error: "Este producto no está disponible" }, { status: 400 });
+
+  const buyOrder = generarBuyOrder();
+  const sessionId = "s" + Date.now();
+  const returnUrl = new URL("/api/pagos/webpay/retorno", request.nextUrl.origin).toString();
+  await db.insert(pagosWebpay).values({ buyOrder, sessionId, patente: "", tipo: "pack_abierto", monto, estado: "iniciada" });
+  await db.insert(pagosWebpayItems).values({
+    id: `${buyOrder}-0`,
+    buyOrder,
+    tipo: "pack_abierto",
+    nombre: producto.nombreLote,
+    monto,
+    tipoDocumento: "Boleta",
+    email,
+    nombreLote: producto.nombreLote,
+    cantidadCupones: producto.tickets,
+  });
+  const respuesta = await webpayTransaction().create(buyOrder, sessionId, monto, returnUrl);
+  await db.update(pagosWebpay).set({ token: respuesta.token }).where(eq(pagosWebpay.buyOrder, buyOrder));
+  await guardarAtribucionPendiente(request, { buyOrder });
+  return NextResponse.json({ url: respuesta.url, token: respuesta.token });
 }

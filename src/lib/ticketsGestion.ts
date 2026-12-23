@@ -1,6 +1,7 @@
 import type { Cupon } from "@/types";
 import { isValidPatente, normPlate } from "@/lib/helpers/validadores";
 import { KEYS_PROMOS_LAVADOS } from "@/lib/helpers/precios";
+import { LOTE_LAVADO_ABIERTO } from "@/lib/helpers/productosAbiertos";
 
 // Gestión del Pack de Tickets 10/+ desde Mi Cuenta (reglas de patente e
 // informe de uso). Las reglas viven en cupones.patentesAutorizadas, el mismo
@@ -18,12 +19,13 @@ export const MAX_PATENTES_REGLA = 200;
  * Pack de Tickets comprado por la web (aplicarPagoPackEmpresa): los packs de 2
  * y 5 lavados quedan atados a la patente con que se compraron (son de ese
  * auto), el ticket de reactivación es 1/1 y los lotes del admin no los creó
- * el cliente. */
+ * el cliente. El único 1/1 que sí es del dueño es el lavado comprado con
+ * "Abierto" (ver PRODUCTOS_ABIERTOS): se puede regalar o asignar. */
 export function esTicketGestionable(c: Pick<Cupon, "tipo" | "creadoPor" | "nombreLote" | "totalLote">): boolean {
   return (
     c.tipo === "vale" &&
     c.creadoPor === CREADO_POR_WEBPAY &&
-    c.totalLote > 1 &&
+    (c.totalLote > 1 || c.nombreLote === LOTE_LAVADO_ABIERTO) &&
     !KEYS_PROMOS_LAVADOS.includes(c.nombreLote)
   );
 }
