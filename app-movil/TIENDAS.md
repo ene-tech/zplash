@@ -72,16 +72,19 @@ Para el formulario "Acceso a la app" (Play) y "Información de inicio de sesión
 | Tipo de dato | ¿Recopilado? | ¿Compartido? | Obligatorio | Para qué |
 |---|---|---|---|---|
 | Información personal → Correo | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta, comunicaciones del desarrollador, Publicidad o marketing (campañas por correo) |
-| Información personal → Nombre | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta |
+| Información personal → Nombre | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta, Publicidad o marketing |
 | Información personal → Teléfono | Sí | No | Obligatorio (se pide al crear la cuenta) | Funcionalidad, comunicaciones del desarrollador, Publicidad o marketing (SMS) |
 | Información personal → Dirección (de factura) | Sí | No | Opcional | Funcionalidad |
-| Información personal → Otra (patente del vehículo, RUT y datos de factura si la pide) | Sí | No | Patente obligatoria, factura opcional | Funcionalidad |
-| Información financiera → Historial de compras | Sí | Sí, con Meta (si acepta las cookies) | Obligatorio | Funcionalidad, gestión de la cuenta; compartido: Publicidad o marketing |
+| Información personal → Otra (patente del vehículo, RUT y datos de factura si la pide) | Sí | No | Patente obligatoria, factura opcional | Funcionalidad, gestión de la cuenta |
+| Información personal → IDs de usuario (ID interno de la cuenta) | Sí | No | Obligatorio | Funcionalidad, gestión de la cuenta |
+| Información financiera → Historial de compras | Sí | Sí, con Meta (si acepta las cookies) | Obligatorio | Funcionalidad, gestión de la cuenta, Publicidad o marketing; compartido: Publicidad o marketing |
 | Información financiera → Información de pago (tipo y últimos 4 dígitos de la tarjeta) | Sí | No | Opcional | Funcionalidad |
-| Ubicación → Ubicación precisa | Sí | No | Opcional | Funcionalidad (aviso de descuento al pasar cerca del local; cámara de la fila a menos de 20 km). Precisa porque la app pide ACCESS_FINE_LOCATION y la zona es de 400 m |
+| Ubicación → Ubicación precisa | Sí | No | Opcional | Funcionalidad (cámara de la fila a menos de 20 km), Publicidad o marketing (aviso de descuento al pasar cerca del local). Precisa porque la app pide ACCESS_FINE_LOCATION y la zona es de 400 m |
 | Actividad en la app → Otro contenido generado por el usuario (Libro de reclamos) | Sí | No | Opcional | Funcionalidad |
 | Actividad en la app → Interacciones con la app | Sí | Sí, con Meta (si acepta las cookies) | Opcional (solo si acepta las cookies) | Estadísticas; compartido: Publicidad o marketing |
-| ID de dispositivo u otros ID (token de notificaciones; cookie del píxel de Meta) | Sí | Sí, con Meta: solo la cookie del píxel | Opcional | Funcionalidad (notificaciones); compartido: Publicidad o marketing |
+| ID de dispositivo u otros ID (token de notificaciones; cookie del píxel de Meta) | Sí | Sí, con Meta: solo la cookie del píxel | Opcional | Funcionalidad (notificaciones), Publicidad o marketing; compartido: Publicidad o marketing |
+
+Así quedó declarado en Play Console el 21-dic-2026. En cada tipo, "temporal" va en **No** (se guarda).
 
 Revisar esta tabla si cambia el píxel o se agrega otra herramienta de terceros a la web: la app carga zplash.cl, así que todo lo que corra en el portal cliente cuenta como de la app.
 
@@ -89,9 +92,17 @@ Revisar esta tabla si cambia el píxel o se agrega otra herramienta de terceros 
 
 Play pide una declaración y un **video** (subido a YouTube como "no listado", menos de 30 s) que muestre la función.
 
-**Declaración** (pegar):
+**Declaración** (guardada en Play Console el 21-dic-2026; cada cuadro admite 500 caracteres como máximo):
 
-> La app avisa al cliente cuando pasa cerca del local de ZPlash (radio de 400 metros) si tiene un descuento disponible. Para eso registra una geocerca del sistema alrededor del local, que debe funcionar con la app cerrada: el aviso solo sirve si llega mientras el cliente maneja cerca, no cuando abre la app. La app no guarda la ubicación ni los recorridos; el sistema solo le avisa que entró a la zona del local. Con la app abierta, el teléfono además revisa si está a menos de 20 km del local para mostrar las fotos de la fila; esa revisión se hace en el teléfono y la ubicación no se envía a ningún servidor. El permiso es opcional: el cliente lo activa desde "Activar avisos" y puede quitarlo en los ajustes del teléfono.
+Objetivo de la app:
+
+> ZPlash Car Wash es la app para los clientes de nuestro lavado de autos en Temuco, Chile. Con ella compran lavados y planes mensuales, ven el estado del plan de cada patente, usan sus tickets y descuentos, agendan servicios y reciben avisos de promociones.
+
+Para qué usa la ubicación en segundo plano:
+
+> Aviso al pasar cerca del local: la app registra una geocerca del sistema de 400 m alrededor del local y, cuando el cliente entra a esa zona, le avisa si tiene un descuento disponible. El aviso solo sirve si llega mientras pasa cerca con la app cerrada, por eso necesita la ubicación en segundo plano. No guardamos la ubicación ni los recorridos: solo se informa que el teléfono entró a la zona. Es opcional y se activa desde "Activar avisos".
+
+Video (YouTube, no listado): https://youtube.com/shorts/5pHRD9-1rpE
 
 **Qué grabar en el video:** abrir la app → Inicio → "Activar avisos" → aceptar notificaciones → aceptar ubicación "Permitir todo el tiempo" → mostrar la notificación "Estás cerca de ZPlash" (se puede mostrar una que ya llegó en la bandeja).
 
@@ -101,6 +112,8 @@ Play pide una declaración y un **video** (subido a YouTube como "no listado", m
 - Antes de cada subida nueva, subir `versionCode` en `android/app/build.gradle` (1 → 2 → 3…). Play rechaza un número repetido.
 - Activar "Firma de apps de Google Play" (la llave de `android/keystore/` queda como llave de subida).
 - Cuenta de organización nueva: no exige la prueba cerrada de 12 personas por 14 días (eso es para cuentas personales).
+- 21-dic-2026: la versión 1 (1.0) se envió a revisión de Producción, solo Chile, tomada desde "Añadir de la biblioteca" (ya estaba subida en la prueba interna). Publicación gestionada desactivada: sale sola cuando Google la aprueba.
+- Advertencias que Play muestra y se pueden ignorar: sin archivo de desofuscación y sin símbolos de depuración nativos.
 
 ---
 
