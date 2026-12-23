@@ -99,6 +99,36 @@ try {
       from sorteo_participantes p join ventas v on v.cliente_id = p.cliente_id and v.fecha >= p.creado_en
       where p.sorteo = ${SORTEO_ID} and p.ficha = 'nueva'`;
     console.log("Fichas nuevas que ya compraron (ventas desde la inscripción):", ventas);
+    // De dónde vino cada inscrito (columnas utm_* desde el 23-dic-2026; los
+    // anteriores salen "sin marca"). Compras y monto solo de las fichas nuevas:
+    // a un cliente que ya venía no se le puede atribuir la compra al sorteo.
+    try {
+      const porOrigen = await sql`
+        select origen, campana, count(*)::int inscritos,
+          count(*) filter (where ficha = 'nueva')::int nuevas,
+          count(*) filter (where ficha = 'nueva' and v.n > 0)::int nuevas_compraron,
+          coalesce(sum(v.monto) filter (where ficha = 'nueva'), 0)::int monto_nuevas
+        from (
+          select p.*,
+            case when utm_source = 'meta' then 'Anuncio Meta'
+                 when utm_source = 'instagram' then 'Instagram (Comenta LAVADO)'
+                 when utm_source is not null then utm_source
+                 when fbclid is not null then 'Meta/Instagram sin utm'
+                 else 'Sin marca' end origen,
+            coalesce(utm_campaign, '') campana
+          from sorteo_participantes p
+          where p.sorteo = ${SORTEO_ID} and p.ficha in ('nueva', 'cliente')
+        ) p
+        left join lateral (
+          select count(*)::int n, coalesce(sum(coalesce(v.monto_cobrado, v.precio)), 0) monto
+          from ventas v where v.cliente_id = p.cliente_id and v.fecha >= p.creado_en
+        ) v on true
+        group by 1, 2 order by 3 desc`;
+      console.log("Por origen de la visita:");
+      console.table(porOrigen);
+    } catch (error) {
+      console.log("Por origen: todavía no está el SQL supabase/sorteo-origen-2026-12-23.sql", (error as Error).message);
+    }
     process.exit(0);
   }
 

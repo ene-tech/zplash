@@ -30,6 +30,17 @@ export const sorteoParticipantes = pgTable(
     cuponCodigo: text("cupon_codigo"),
     creadoEn: timestamptz("creado_en").notNull().defaultNow(),
     ganadorEn: timestamptz("ganador_en"),
+    // De dónde vino quien se inscribió (desde el 23-dic-2026): la última marca
+    // de campaña de su visita (cookie zp_atrib, ver @/lib/atribucion/visita),
+    // la misma con la que se cuentan las ventas web. Todo null = entró sin
+    // marca (directo, o antes de que esto existiera). Los anuncios de Meta
+    // traen utm_source=meta y el DM del sorteo por Instagram
+    // utm_source=instagram (ver @/lib/instagram/linkSorteo).
+    utmSource: text("utm_source"),
+    utmMedium: text("utm_medium"),
+    utmCampaign: text("utm_campaign"),
+    utmContent: text("utm_content"),
+    fbclid: text("fbclid"),
   },
   (t) => [
     uniqueIndex("sorteo_participantes_patente_unique").on(t.sorteo, t.patente),

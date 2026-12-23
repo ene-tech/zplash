@@ -74,6 +74,16 @@ export interface EntradaSorteo {
   patente: string;
 }
 
+/** Última marca de campaña de la visita (ver /api/sorteo): se guarda con la
+ * inscripción para separar después las ventas por origen. */
+export interface OrigenSorteo {
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+  utmContent: string | null;
+  fbclid: string | null;
+}
+
 type Cupon = { codigo: string; valor: number; fechaCaducidad: string };
 
 export type ResultadoSorteo =
@@ -179,7 +189,7 @@ async function avisarDatosFaltantes(ficha: Cliente, faltan: Dato[]): Promise<"co
   return "sms";
 }
 
-export async function inscribirEnSorteo(entrada: EntradaSorteo): Promise<ResultadoSorteo> {
+export async function inscribirEnSorteo(entrada: EntradaSorteo, origen: OrigenSorteo | null = null): Promise<ResultadoSorteo> {
   if (!sorteoAbierto()) return { estado: "error", error: "Las inscripciones para este sorteo ya cerraron." };
 
   const nombre = limpiarNombre(entrada.nombre || "");
@@ -198,7 +208,7 @@ export async function inscribirEnSorteo(entrada: EntradaSorteo): Promise<Resulta
     const repetido = await yaParticipa(getDb(), patente, email);
     if (repetido === "patente") return { estado: "error", error: "Esta patente ya está participando en el sorteo. ¡Mucha suerte!" };
     if (repetido === "correo") return { estado: "error", error: "Este correo ya está participando con otra patente. Es una participación por persona." };
-    return inscribir({ nombre, email, telefono, patente }, null);
+    return inscribir({ nombre, email, telefono, patente }, null, origen);
   }
 
   // Solo quien escribe el correo o el celular de la ficha la inscribe (y
@@ -223,13 +233,14 @@ export async function inscribirEnSorteo(entrada: EntradaSorteo): Promise<Resulta
   }
   const r = await inscribir(
     { nombre: limpiarNombre(ficha.nombre), email: (ficha.email || "").trim().toLowerCase(), telefono: formatTelefono(ficha.telefono), patente: ficha.patente },
-    ficha
+    ficha,
+    origen
   );
   if (r.estado === "listo") return { estado: "cliente", participando: true, participanteId: r.participanteId };
   return r;
 }
 
-async function inscribir(d: EntradaSorteo, ficha: Cliente | null): Promise<ResultadoSorteo> {
+async function inscribir(d: EntradaSorteo, ficha: Cliente | null, origen: OrigenSorteo | null): Promise<ResultadoSorteo> {
   const ahora = new Date().toISOString();
   const participanteId = uid();
   const modo: Modo = ficha ? "cliente" : "nueva";
@@ -299,6 +310,7 @@ async function inscribir(d: EntradaSorteo, ficha: Cliente | null): Promise<Resul
       telefono: d.telefono,
       ficha: modo,
       creadoEn: ahora,
+      ...(origen ?? {}),
     });
     return { resultado: null, numero, primeraVez, auditoria };
   });

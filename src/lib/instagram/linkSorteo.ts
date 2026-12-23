@@ -20,8 +20,10 @@ const CONTESTADO_MS = 8 * DIA_MS;
 const REINTENTO_MS = 30 * 60 * 1000;
 const MAX_FALLOS = 24;
 
+// Con utm para separar las inscripciones que llegan por este DM de las del
+// anuncio (ver sorteo_participantes.utm_source).
 export const TEXTO_LINK_SORTEO =
-  `¡Hola! Inscríbete gratis en el sorteo de ${SORTEO_PREMIO} aquí: https://zplash.cl/sorteo\n\n` +
+  `¡Hola! Inscríbete gratis en el sorteo de ${SORTEO_PREMIO} aquí: https://zplash.cl/sorteo?utm_source=instagram&utm_medium=dm&utm_campaign=sorteo-comenta-lavado\n\n` +
   `Tienes hasta el ${SORTEO_CIERRE_TEXTO}. Sorteamos el ${SORTEO_FECHA_CORTA}.`;
 
 /** La palabra LAVADO sola, con letras repetidas ("LAVADOOO"), signos, emojis o

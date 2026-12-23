@@ -1,9 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { origenValido } from "@/lib/csrf";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
-import { inscribirEnSorteo } from "@/lib/sorteo/registro";
+import { COOKIE_ATRIBUCION, parsearAtribucion, toqueVigente } from "@/lib/atribucion/visita";
+import { inscribirEnSorteo, type OrigenSorteo } from "@/lib/sorteo/registro";
 
 export const runtime = "nodejs";
+
+/** Última marca de campaña de la visita (la que dejó CapturaAtribucion), la
+ * misma con la que se cuentan las ventas web. Sin marca, null. */
+function origenDeLaVisita(request: NextRequest): OrigenSorteo | null {
+  const ahora = Date.now();
+  const guardada = parsearAtribucion(request.cookies.get(COOKIE_ATRIBUCION)?.value, ahora);
+  const t = toqueVigente(guardada?.ultima, ahora);
+  if (!t) return null;
+  return {
+    utmSource: t.utm_source ?? null,
+    utmMedium: t.utm_medium ?? null,
+    utmCampaign: t.utm_campaign ?? null,
+    utmContent: t.utm_content ?? null,
+    fbclid: t.fbclid ?? null,
+  };
+}
 
 // Inscripción al sorteo desde /sorteo (ver inscribirEnSorteo). Pública a
 // propósito y sin código: el sorteo nunca modifica una ficha que ya existe.
@@ -30,7 +47,7 @@ export async function POST(request: NextRequest) {
       email: texto(body.email),
       telefono: texto(body.telefono),
       patente: texto(body.patente),
-    });
+    }, origenDeLaVisita(request));
     return NextResponse.json(resultado);
   } catch (error) {
     console.error("Error inscribiendo en el sorteo", error);
