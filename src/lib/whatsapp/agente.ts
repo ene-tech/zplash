@@ -13,6 +13,7 @@ import {
   PLANES,
   PLAN_X3,
   cuponDescuentoDePatente,
+  cuponDescuentoDePlan,
   cuponValeEnSoloTunel,
   descuentoNoUsableHoy,
   diaCaja,
@@ -174,8 +175,9 @@ export function descuentoVigente(lista: Cupon[], patente: string, precios: Preci
   const vigencia = (c: Cupon) => `código ${c.codigo}, válido hasta el ${fmtCaducidad(c.fechaCaducidad)} (incluido)`;
   const monto = (c: Cupon) => (c.esPorcentaje ? `${c.valor}%` : fmtCLP(c.valor));
   const local = cuponDescuentoDePatente(lista, patente, "local", ahora);
-  const web = cuponDescuentoDePatente(lista, patente, "web", ahora);
-  const planX3 = cuponDescuentoDePatente(lista, patente, "web", ahora, true);
+  // El del plan: sin los que son solo para el lavado (ver esCuponSoloLavado).
+  const web = cuponDescuentoDePlan(lista, patente, ahora);
+  const planX3 = cuponDescuentoDePlan(lista, patente, ahora, true);
   const noHoy = descuentoNoUsableHoy(lista, patente, ahora);
   const precio = precioLavadoUnico(precios);
   const exterior = precioSoloTunel(precios);

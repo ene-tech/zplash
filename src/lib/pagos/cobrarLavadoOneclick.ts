@@ -7,7 +7,7 @@ import { LAVADO_UNICO_WEB_TIPO, MENSAJE_PAGO_NON_GRATO, precioConCupon, precioLa
 import type { LinkSms } from "@/lib/linkSms";
 import type { Precios } from "@/types";
 import { aplicarPagoAprobado } from "./aplicarPagoAprobado";
-import { buscarCuponDescuentoPlan } from "./cuponPlan";
+import { buscarCuponDescuentoLavado } from "./cuponPlan";
 import { autorizarCobro, consultarCobro, MSG_COBRO_SIN_CONFIRMAR } from "./oneclickCobro";
 
 /** Pasado este plazo sin respuesta de Transbank, una compra en_curso se da por
@@ -189,10 +189,10 @@ export async function cobrarLavadoOneclick(link: LinkSms): Promise<{ estado: "ap
 
     // Precio con datos frescos y el descuento web de la patente, resuelto
     // dentro de la transacción: lo que se cobra y el cupón que se quema son el
-    // mismo dato (ver buscarCuponDescuentoPlan).
+    // mismo dato (ver buscarCuponDescuentoLavado).
     const filasPrecios = await tx.select().from(precios);
     const preciosMap: Precios = Object.fromEntries(filasPrecios.map((p) => [p.plan, { normal: p.normal, promo: p.promo }]));
-    const cupon = await buscarCuponDescuentoPlan(link.patente, tx);
+    const cupon = await buscarCuponDescuentoLavado(link.patente, tx);
     const monto = precioConCupon(precioLavadoUnicoWeb(preciosMap), cupon);
     if (monto <= 0) throw new ErrorCompraOneclick("Tu descuento cubre el total: úsalo en el local, se aplica solo al pasar por el túnel");
 

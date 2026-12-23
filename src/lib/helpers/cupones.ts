@@ -389,6 +389,30 @@ export function esCuponSoloX3(cupon: Pick<Cupon, "nombreLote">): boolean {
   return cupon.nombreLote === LOTE_CUPON_PRIMER_MES_X3;
 }
 
+/** Lote del descuento por días sin venir (rellamado, tipoEvento "sin_visita"). */
+export const LOTE_CUPON_SIN_VISITA = "Vuelve - sin visitas";
+
+/** true si el descuento es solo para el Lavado Full Túnel (en el mesón o el
+ * lavado único comprado por la web) y no rebaja ningún plan. Es el rellamado,
+ * que el dueño dejó solo para el lavado el 22-dic-2026. */
+export function esCuponSoloLavado(cupon: Pick<Cupon, "nombreLote">): boolean {
+  return cupon.nombreLote === LOTE_CUPON_SIN_VISITA;
+}
+
+/** El descuento web de esta patente que puede rebajar un PLAN (Webpay,
+ * Oneclick, renovación automática): el de cuponDescuentoDePatente sin los que
+ * son solo para el lavado (ver esCuponSoloLavado). Se filtra antes de elegir,
+ * para que uno solo-lavado que vence primero no tape a otro que sí vale. */
+export function cuponDescuentoDePlan(lista: Cupon[], patente: string, ahora: Date = new Date(), paraPlanX3 = false): Cupon | undefined {
+  return cuponDescuentoDePatente(
+    lista.filter((c) => !esCuponSoloLavado(c)),
+    patente,
+    "web",
+    ahora,
+    paraPlanX3
+  );
+}
+
 const LOTES_SOLO_TUNEL = [LOTE_PRIMERA_VEZ_WHATSAPP, LOTE_ANUNCIO_META, LOTE_CUPON_PROXIMA_VISITA];
 
 /** true si el cupón también rebaja el "Solo túnel (sin aspirado)". El resto

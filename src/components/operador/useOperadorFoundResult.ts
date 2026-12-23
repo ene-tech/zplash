@@ -15,7 +15,7 @@ import {
   type EstadoReingresoPlan,
   isValidTelefono,
   MAX_INGRESOS_TUNEL_DETAILING_POR_CITA,
-  cuponDescuentoDePatente,
+  cuponDescuentoDePlan,
   cuponDescuentoMeson,
   cuponValeEnSoloTunel,
   precioConCupon,
@@ -150,7 +150,7 @@ export function useOperadorFoundResult(
   // como el motivo para contratar por la web. Se compara por id y no con un
   // simple `else`: si además tiene uno cobrable acá, el de la web sigue
   // valiendo la pena mencionarlo cuando es otro cupón.
-  const cuponWeb = cuponDescuentoDePatente(data.cupones, c.patente, "web");
+  const cuponWeb = cuponDescuentoDePlan(data.cupones, c.patente);
   const cuponDescuentoSoloWeb = cuponWeb && cuponWeb.id !== cuponDescuentoVigente?.id ? cuponWeb : undefined;
   // Cuánto termina pagando el cliente si contrata por la web con ese cupón:
   // el operador tiene que poder decirle el monto final, no solo cuánto se
@@ -191,7 +191,7 @@ export function useOperadorFoundResult(
   // general o el del primer mes del X3, ver esCuponSoloX3) — mismo cálculo
   // que el primer cobro del X3 en /pagar.
   const qrX3Mensual = precioPlanX3Oneclick(data.precios);
-  const qrX3Primer = precioConCupon(qrX3Mensual, cuponDescuentoDePatente(data.cupones, c.patente, "web", new Date(), true));
+  const qrX3Primer = precioConCupon(qrX3Mensual, cuponDescuentoDePlan(data.cupones, c.patente, new Date(), true));
   const precioX3 = qrX3Mensual > 0 ? { primerCobro: qrX3Primer > 0 ? qrX3Primer : qrX3Mensual, mensual: qrX3Mensual } : undefined;
   const precioQrX3 = !c.vencimiento ? precioX3 : undefined;
   // Al cliente con plan vigente que ya gastó las pasadas de su ciclo (ver

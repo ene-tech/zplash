@@ -76,7 +76,7 @@ export function VehiculoCard({
   // Cupón que el server ya restó de los precios de `oferta` (ver
   // ofertaConCupon): acá solo se anuncia, para que el precio más bajo no se
   // lea como un error.
-  descuento?: { codigo: string; beneficio: string; fechaCaducidad?: string; soloWeb?: boolean; soloPlanX3?: boolean };
+  descuento?: { codigo: string; beneficio: string; fechaCaducidad?: string; soloWeb?: boolean; soloPlanX3?: boolean; soloLavado?: boolean };
   // Su renovación automática todavía la cobra WooCommerce (ver
   // renovacionesLegacy en /api/cliente/mi-cuenta): eliminar el plan acá no la
   // daría de baja, así que la salida es escribirnos.
@@ -286,7 +286,7 @@ export function VehiculoCard({
       {/* En Comprar de la app va como ticket, bajo las patentes (MiCuentaTab). */}
       {descuento && vista === "completa" && (
         <div style={{ color: "var(--green)", fontSize: 12.5, marginTop: 6 }}>
-          Cupón {descuento.codigo} ({descuento.beneficio}) — ya aplicado en {descuento.soloPlanX3 ? `el primer mes del ${PLAN_X3}` : "los precios de abajo"}.
+          Cupón {descuento.codigo} ({descuento.beneficio}) — ya aplicado en {descuento.soloPlanX3 ? `el primer mes del ${PLAN_X3}` : descuento.soloLavado ? "el lavado único de abajo" : "los precios de abajo"}.
         </div>
       )}
       {vista === "estado" && hayOfertas && onVerOpciones && (

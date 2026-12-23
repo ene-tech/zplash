@@ -25,7 +25,7 @@ import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
 import { calcularOfertasPlanDeCliente } from "@/lib/dataAccess/ofertasPlan";
 import { getConfig } from "@/lib/dataAccess/config";
 import { resolverLinkSms } from "@/lib/linkSms";
-import { buscarCuponDescuentoPlan } from "@/lib/pagos";
+import { buscarCuponDescuentoLavado, buscarCuponDescuentoPlan } from "@/lib/pagos";
 import { resolverDocumento, type DatosDocumento } from "@/lib/pagos/documentoCompra";
 import { esPatenteDeLaSesion, telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
@@ -244,7 +244,9 @@ export async function POST(request: NextRequest) {
       if (indiceLavado >= 0 && (patenteDelLink || (await esPatenteDeLaSesion(patente)))) indiceCupon = indiceLavado;
     }
     if (indiceCupon >= 0) {
-      const cupon = await buscarCuponDescuentoPlan(patente, db);
+      // El del rellamado es solo para el lavado (ver esCuponSoloLavado): con
+      // un plan en el carro no se resta.
+      const cupon = indiceCupon === indicePlan ? await buscarCuponDescuentoPlan(patente, db) : await buscarCuponDescuentoLavado(patente, db);
       if (cupon) {
         items[indiceCupon].monto = precioConCupon(items[indiceCupon].monto, cupon);
         items[indiceCupon].cuponCodigo = cupon.codigo;

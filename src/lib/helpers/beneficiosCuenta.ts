@@ -13,6 +13,8 @@ export interface DescuentoPatente {
   fechaCaducidad?: string;
   soloWeb?: boolean;
   soloPlanX3?: boolean;
+  /** Solo rebaja el lavado único, no los planes (ver esCuponSoloLavado). */
+  soloLavado?: boolean;
 }
 
 export interface Beneficio {
@@ -65,7 +67,8 @@ export function beneficiosDeLaCuenta({
     const d = descuentos[patente];
     const o = ofertas[patente];
     // Lo que se compra online con el descuento ya restado (ver ofertaConCupon).
-    const online = !!(o?.contratacion || o?.reactivacion || o?.pagoVencido || o?.renovacionAnticipada);
+    // Uno solo para el lavado (rellamado) solo viene restado en el lavado único.
+    const online = d?.soloLavado ? !!o?.contratacion : !!(o?.contratacion || o?.reactivacion || o?.pagoVencido || o?.renovacionAnticipada);
     // Con el plan al día, uno que solo sirve online no tiene dónde usarse hoy.
     // Uno para varias patentes es un solo descuento: se anuncia una vez.
     if (d && !lista.some((b) => b.clave === d.codigo) && (d.soloPlanX3 ? !!o?.contratacion : online || !d.soloWeb)) {
@@ -82,7 +85,11 @@ export function beneficiosDeLaCuenta({
           uso,
           enCompra: d.soloPlanX3
             ? `Ya restado en el ${PLAN_X3} de abajo`
-            : o?.contratacion
+            : d.soloLavado
+              ? o?.contratacion
+                ? "Ya restado en el lavado único"
+                : undefined
+              : o?.contratacion
               ? "Ya restado en los planes y el lavado único"
               : online
                 ? "Ya restado en el precio de abajo"
@@ -93,7 +100,7 @@ export function beneficiosDeLaCuenta({
       });
     }
     // Esos precios ya traen restado el descuento de arriba: que no espere otra rebaja.
-    const incluido = d && !d.soloPlanX3 ? ", con tu descuento incluido" : "";
+    const incluido = d && !d.soloPlanX3 && !d.soloLavado ? ", con tu descuento incluido" : "";
     const promo = (clave: string, valor: string, titulo: string, pie: string) =>
       lista.push({ clave: `${clave}-${patente}`, valor, titulo, pie, patente, destino: "comprar" });
 

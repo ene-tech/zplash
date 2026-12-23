@@ -50,7 +50,7 @@ vi.mock("@/db", () => ({
 let suscripcion: Record<string, unknown> | null = null;
 vi.mock("@/lib/dataAccess/oneclick", () => ({ obtenerSuscripcionOneclickCobrablePorPatente: () => Promise.resolve(suscripcion) }));
 let cupon: Record<string, unknown> | null = null;
-vi.mock("./cuponPlan", () => ({ buscarCuponDescuentoPlan: () => Promise.resolve(cupon) }));
+vi.mock("./cuponPlan", () => ({ buscarCuponDescuentoLavado: () => Promise.resolve(cupon) }));
 const pagosAplicados: Record<string, unknown>[] = [];
 vi.mock("./aplicarPagoAprobado", () => ({
   aplicarPagoAprobado: (p: Record<string, unknown>) => {

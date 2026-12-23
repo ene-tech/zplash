@@ -101,6 +101,7 @@ import {
   soloCambiosSinPlata,
   beneficioCupon,
   cuponDescuentoDePatente,
+  cuponDescuentoDePlan,
   cuponDescuentoMeson,
   cuponesPromo2Lavados,
   cuponesPromoLavados,
@@ -1394,6 +1395,18 @@ describe("cuponDescuentoDePatente", () => {
     expect(cuponDescuentoMeson(undefined, "AB1234", [vale], [])).toBeUndefined();
     expect(cuponDescuentoMeson("AAA111", "AB1234", [vale], [])?.codigo).toBe("AAA111");
   });
+
+  it("el del rellamado es solo para el lavado: no rebaja planes, pero no tapa a otro que sí", () => {
+    // Pedido del dueño, 22-dic-2026 (ver esCuponSoloLavado).
+    const rellamado: Cupon = { ...base, id: "r", codigo: "RELL01", nombreLote: "Vuelve - sin visitas" };
+    const otro: Cupon = { ...base, id: "o", codigo: "OTRO01", fechaCaducidad: new Date(Date.now() + 60 * 86400000).toISOString() };
+    expect(cuponDescuentoDePatente([rellamado], "AB1234", "web")?.codigo).toBe("RELL01");
+    expect(cuponDescuentoDePatente([rellamado], "AB1234", "local")?.codigo).toBe("RELL01");
+    expect(cuponDescuentoDePlan([rellamado], "AB1234")).toBeUndefined();
+    expect(cuponDescuentoDePlan([rellamado], "AB1234", new Date(), true)).toBeUndefined();
+    // El rellamado vence primero, pero el plan toma el otro.
+    expect(cuponDescuentoDePlan([rellamado, otro], "AB1234")?.codigo).toBe("OTRO01");
+  });
 });
 
 describe("cuponDescuentoMeson", () => {
@@ -1590,6 +1603,21 @@ describe("ofertaConCupon", () => {
       { valor: 5000, esPorcentaje: false }
     );
     expect(o.contratacion).toEqual({ primerCobro: 19990, mensual: 19990, primerCobroX3: 9990, mensualX3: 14990, lavadoUnico: 9990, packs });
+  });
+
+  it("uno solo para el lavado (rellamado) rebaja solo el lavado suelto", () => {
+    const packs = [{ id: "promo_2_lavados" as const, lavados: 2, precio: 17990 }];
+    const o = ofertaConCupon(
+      {
+        contratacion: { primerCobro: 19990, mensual: 19990, primerCobroX3: 14990, mensualX3: 14990, lavadoUnico: 9990, packs },
+        pagoVencido: { precio: 21990, diasVencido: 40, visitas: 1 },
+      },
+      undefined,
+      undefined,
+      { valor: 2000, esPorcentaje: false }
+    );
+    expect(o.contratacion).toEqual({ primerCobro: 19990, mensual: 19990, primerCobroX3: 14990, mensualX3: 14990, lavadoUnico: 7990, packs });
+    expect(o.pagoVencido?.precio).toBe(21990);
   });
 });
 

@@ -106,13 +106,16 @@ export interface OfertaPlan {
  */
 // `cuponX3` es el que rebaja el primer cobro del Plan X3: el mismo `cupon`,
 // salvo que la patente tenga el descuento del primer mes del X3, que no rebaja
-// nada más (ver esCuponSoloX3 y buscarCuponesDescuentoPlan).
+// nada más (ver esCuponSoloX3 y buscarCuponesDescuentoPlan). `cuponLavado`
+// es el que rebaja el lavado único: el mismo `cupon`, salvo que la patente
+// tenga uno que es solo para el lavado (ver esCuponSoloLavado).
 export function ofertaConCupon(
   oferta: OfertaPlan,
   cupon: Pick<Cupon, "valor" | "esPorcentaje"> | undefined,
-  cuponX3: Pick<Cupon, "valor" | "esPorcentaje"> | undefined = cupon
+  cuponX3: Pick<Cupon, "valor" | "esPorcentaje"> | undefined = cupon,
+  cuponLavado: Pick<Cupon, "valor" | "esPorcentaje"> | undefined = cupon
 ): OfertaPlan {
-  if (!cupon && !cuponX3) return oferta;
+  if (!cupon && !cuponX3 && !cuponLavado) return oferta;
   const o: OfertaPlan = { ...oferta };
   if (o.renovacionAnticipada) {
     const pPromo = precioConCupon(o.renovacionAnticipada.pPromo, cupon);
@@ -133,7 +136,7 @@ export function ofertaConCupon(
       ...o.contratacion,
       primerCobro: precioConCupon(o.contratacion.primerCobro, cupon),
       primerCobroX3: precioConCupon(o.contratacion.primerCobroX3, cuponX3),
-      lavadoUnico: precioConCupon(o.contratacion.lavadoUnico, cupon),
+      lavadoUnico: precioConCupon(o.contratacion.lavadoUnico, cuponLavado),
     };
   return o;
 }

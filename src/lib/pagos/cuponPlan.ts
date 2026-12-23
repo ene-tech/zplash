@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import { cupones } from "@/db/schema";
 import { cuponFromRow, descuentosDePatenteWhere } from "@/lib/dataAccess/cupones";
-import { cuponDescuentoDePatente } from "@/lib/helpers";
+import { cuponDescuentoDePatente, cuponDescuentoDePlan } from "@/lib/helpers";
 import type { Cupon } from "@/types";
 
 /**
@@ -12,22 +12,31 @@ import type { Cupon } from "@/types";
  * lo que el mesón resuelve en memoria sobre `data.cupones` — el criterio de
  * "cuál corresponde" vive una sola vez, en cuponDescuentoDePatente
  * (@/lib/helpers/cupones), para que los cuatro caminos de cobro no puedan
- * discrepar.
+ * discrepar. Nunca devuelve uno solo-lavado (ver esCuponSoloLavado): para el
+ * lavado suelto es buscarCuponDescuentoLavado.
  */
 export async function buscarCuponDescuentoPlan(patente: string, db: DbOrTx = getDb(), paraPlanX3 = false): Promise<Cupon | undefined> {
   return (await buscarCuponesDescuentoPlan(patente, db))[paraPlanX3 ? "planX3" : "general"];
 }
 
+/** Cupón de descuento web de esta patente para el lavado único comprado por la
+ * web: el de los planes más los que son solo para el lavado (rellamado). */
+export async function buscarCuponDescuentoLavado(patente: string, db: DbOrTx = getDb()): Promise<Cupon | undefined> {
+  return (await buscarCuponesDescuentoPlan(patente, db)).lavado;
+}
+
 /**
- * Los dos cupones que puede usar esta patente en un cobro web, con una sola
- * consulta: `general` (todo menos el Plan X3) y `planX3` (el primer cobro del
- * X3, que además acepta el descuento del primer mes del X3, ver
- * esCuponSoloX3). Para las pantallas que anuncian los dos precios a la vez.
+ * Los cupones que puede usar esta patente en un cobro web, con una sola
+ * consulta: `general` (planes, todo menos el Plan X3), `planX3` (el primer
+ * cobro del X3, que además acepta el descuento del primer mes del X3, ver
+ * esCuponSoloX3) y `lavado` (el lavado único, que además acepta los que son
+ * solo para el lavado, ver esCuponSoloLavado). Para las pantallas que
+ * anuncian varios precios a la vez.
  */
 export async function buscarCuponesDescuentoPlan(
   patente: string,
   db: DbOrTx = getDb()
-): Promise<{ general: Cupon | undefined; planX3: Cupon | undefined }> {
+): Promise<{ general: Cupon | undefined; planX3: Cupon | undefined; lavado: Cupon | undefined }> {
   const filas = await db
     .select()
     .from(cupones)
@@ -35,8 +44,9 @@ export async function buscarCuponesDescuentoPlan(
   const lista = filas.map(cuponFromRow);
   const ahora = new Date();
   return {
-    general: cuponDescuentoDePatente(lista, patente, "web", ahora),
-    planX3: cuponDescuentoDePatente(lista, patente, "web", ahora, true),
+    general: cuponDescuentoDePlan(lista, patente, ahora),
+    planX3: cuponDescuentoDePlan(lista, patente, ahora, true),
+    lavado: cuponDescuentoDePatente(lista, patente, "web", ahora),
   };
 }
 

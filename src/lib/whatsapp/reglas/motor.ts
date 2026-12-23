@@ -54,13 +54,11 @@ import type { Cliente, Cupon, Ingreso, PlantillaWhatsapp, ReglaWhatsapp, Venta }
 export const MS_POR_DIA = 86_400_000;
 
 // Vive en @/lib/helpers/cupones porque el mesón la usa (cuponValeEnSoloTunel).
-import { LOTE_CUPON_PRIMER_MES_X3, LOTE_CUPON_PROXIMA_VISITA } from "@/lib/helpers/cupones";
+// LOTE_CUPON_SIN_VISITA (tipoEvento "sin_visita") también: lo usa el
+// recordatorio "cupon_por_vencer" y los cobros web, que no lo aplican a planes.
+import { LOTE_CUPON_PRIMER_MES_X3, LOTE_CUPON_PROXIMA_VISITA, LOTE_CUPON_SIN_VISITA } from "@/lib/helpers/cupones";
 import { lavadosUpgradeVigente } from "./upgradeVigente";
-export { LOTE_CUPON_PROXIMA_VISITA };
-
-/** Lote del descuento por días sin venir (tipoEvento "sin_visita"); lo usa
- * también el recordatorio "cupon_por_vencer" para encontrar esos cupones. */
-export const LOTE_CUPON_SIN_VISITA = "Vuelve - sin visitas";
+export { LOTE_CUPON_PROXIMA_VISITA, LOTE_CUPON_SIN_VISITA };
 
 /** Lote del descuento por pasar cerca del local con la app (tipoEvento
  * "cerca_local"), separado para medir esa campaña sola. */

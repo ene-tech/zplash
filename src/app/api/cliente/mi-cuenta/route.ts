@@ -13,6 +13,7 @@ import {
   beneficioCupon,
   calcularOfertasPlan,
   correoDeCuenta,
+  esCuponSoloLavado,
   esCuponSoloX3,
   estadoCupon,
   estadoNivel,
@@ -196,12 +197,15 @@ export async function GET() {
   // número, así que tienen que mostrarlo ya rebajado.
   // `cuponesX3PorPatente`: el que rebaja el primer cobro del Plan X3, que
   // puede ser el descuento del primer mes del X3, que no rebaja nada más (ver
-  // esCuponSoloX3).
+  // esCuponSoloX3). `cuponesLavadoPorPatente`: el que rebaja el lavado único,
+  // que puede ser uno solo para el lavado (rellamado, ver esCuponSoloLavado).
   const cuponesPorPatente = new Map<string, Cupon>();
   const cuponesX3PorPatente = new Map<string, Cupon>();
-  for (const [patente, { general, planX3 }] of await Promise.all(patentes.map(async (p) => [p, await buscarCuponesDescuentoPlan(p)] as const))) {
+  const cuponesLavadoPorPatente = new Map<string, Cupon>();
+  for (const [patente, { general, planX3, lavado }] of await Promise.all(patentes.map(async (p) => [p, await buscarCuponesDescuentoPlan(p)] as const))) {
     if (general) cuponesPorPatente.set(patente, general);
     if (planX3) cuponesX3PorPatente.set(patente, planX3);
+    if (lavado) cuponesLavadoPorPatente.set(patente, lavado);
   }
 
   const preciosMap = preciosFromRows(preciosRows);
@@ -247,7 +251,7 @@ export async function GET() {
       config,
       preciosMap
     );
-    if (Object.keys(oferta).length) ofertas[c.patente] = ofertaConCupon(oferta, cuponesPorPatente.get(c.patente), cuponesX3PorPatente.get(c.patente));
+    if (Object.keys(oferta).length) ofertas[c.patente] = ofertaConCupon(oferta, cuponesPorPatente.get(c.patente), cuponesX3PorPatente.get(c.patente), cuponesLavadoPorPatente.get(c.patente));
     // Solo se pregunta por el ticket de la promo si hay algo que ofrecerle al
     // vencido: son las únicas dos tarjetas que lo anuncian, y es una consulta
     // más por patente (ver yaTieneTicketReactivacion).
@@ -314,12 +318,14 @@ export async function GET() {
     // Cupón que se está aplicando a las tarjetas de plan de cada patente, para
     // que el cliente vea de dónde sale el precio más bajo y no parezca un error.
     // Si la patente solo tiene el descuento del primer mes del X3, se anuncia
-    // ese (soloPlanX3), para que no se lea como un descuento del lavado.
+    // ese (soloPlanX3), para que no se lea como un descuento del lavado. Si
+    // solo tiene uno que es solo para el lavado (soloLavado), se anuncia ese,
+    // para que no se lea como un descuento del plan.
     descuentos: Object.fromEntries(
       patentes.flatMap((p) => {
-        const c = cuponesPorPatente.get(p) ?? cuponesX3PorPatente.get(p);
+        const c = cuponesPorPatente.get(p) ?? cuponesX3PorPatente.get(p) ?? cuponesLavadoPorPatente.get(p);
         return c
-          ? [[p, { codigo: c.codigo, beneficio: beneficioCupon(c), fechaCaducidad: c.fechaCaducidad, soloWeb: c.canal === "web", soloPlanX3: esCuponSoloX3(c) }]]
+          ? [[p, { codigo: c.codigo, beneficio: beneficioCupon(c), fechaCaducidad: c.fechaCaducidad, soloWeb: c.canal === "web", soloPlanX3: esCuponSoloX3(c), soloLavado: esCuponSoloLavado(c) }]]
           : [];
       })
     ),

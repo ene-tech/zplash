@@ -29,11 +29,18 @@ describe("descuentoVigente", () => {
   const usos = (c: Cupon) => [descuentoVigente([c], "ABCD12", {}, "Plan X5", ahora)].flat().join("\n");
 
   it("el de una campaña sirve para el lavado en el local, con el precio ya rebajado", () => {
-    const texto = usos(cupon({}));
+    const texto = usos(cupon({ nombreLote: "Campaña" }));
     expect(texto).toContain("Lavado Full Túnel: queda en $6.990 (normal $9.990)");
     expect(texto).toContain("válido hasta el 04-01-2027 (incluido)");
     expect(texto).toContain("Plan X5");
     expect(texto).not.toContain("sin aspirado");
+  });
+
+  it("el del rellamado es solo para el Lavado Full Túnel, no para el plan", () => {
+    // Pedido del dueño, 22-dic-2026 (ver esCuponSoloLavado).
+    const texto = usos(cupon({}));
+    expect(texto).toContain("Lavado Full Túnel: queda en $6.990 (normal $9.990)");
+    expect(texto).not.toContain("Plan X5");
   });
 
   it("el de primera vez sirve también para el exterior sin aspirado", () => {
