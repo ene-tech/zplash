@@ -8,9 +8,10 @@ import { SORTEO_LISTO_EVENTO, type SorteoListoDetalle } from "@/components/clien
 import { BOTON_PLAN } from "@/components/cliente/planEstilo";
 
 const BOTON_SORTEO = `${BOTON_PLAN} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`;
-// Formulario de /sorteo: datos → listo, sin código. Si la patente o el correo
-// ya son de un cliente lo decide el servidor (ver inscribirEnSorteo en
-// @/lib/sorteo/registro); acá solo se muestra.
+// Formulario de /sorteo: datos → códigos → listo. Desde el 23-dic-2026 llega
+// un código al correo y otro por SMS al celular, y se necesitan los dos (ver
+// /api/sorteo). Si la patente o el correo ya son de un cliente lo decide el
+// servidor (ver inscribirEnSorteo en @/lib/sorteo/registro); acá solo se muestra.
 
 type Respuesta =
   | {
@@ -22,6 +23,7 @@ type Respuesta =
     }
   | { estado: "cliente"; participando: true; participanteId: string | null }
   | { estado: "cliente"; participando: false; faltan: string[]; aviso: "correo" | "sms" | null }
+  | { estado: "codigos"; comprobante: string }
   | { estado: "error"; error: string };
 
 type Listo = Extract<Respuesta, { estado: "listo" }>;
@@ -35,20 +37,28 @@ export default function RegistroSorteo() {
   const [acepto, setAcepto] = useState(false);
   const [listo, setListo] = useState<Listo | null>(null);
   const [cliente, setCliente] = useState<ClienteExistente | null>(null);
+  const [comprobante, setComprobante] = useState("");
+  const [codigoCorreo, setCodigoCorreo] = useState("");
+  const [codigoSms, setCodigoSms] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [err, setErr] = useState("");
 
-  async function enviar() {
+  // Sin códigos pide que los manden; con ellos, inscribe.
+  async function enviar(codigos?: { comprobante: string; codigoCorreo: string; codigoSms: string }) {
     setErr("");
     setEnviando(true);
     try {
       const res = await fetch("/api/sorteo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre, email, telefono, patente, acepto }),
+        body: JSON.stringify({ nombre, email, telefono, patente, acepto, ...codigos }),
       });
       const data: Respuesta = await res.json();
-      if (data.estado === "listo") {
+      if (data.estado === "codigos") {
+        setComprobante(data.comprobante);
+        setCodigoCorreo("");
+        setCodigoSms("");
+      } else if (data.estado === "listo") {
         setListo(data);
         trackRegistroMeta(data.participanteId);
         const detalle: SorteoListoDetalle = { descuento: data.cupon?.valor ?? null };
@@ -123,6 +133,69 @@ export default function RegistroSorteo() {
           </>
         )}
       </div>
+    );
+  }
+
+  if (comprobante) {
+    const codigosListos = codigoCorreo.length === 6 && codigoSms.length === 6;
+    return (
+      <form
+        className="sorteo-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (codigosListos && !enviando) enviar({ comprobante, codigoCorreo, codigoSms });
+        }}
+      >
+        <h3 style={{ marginTop: 0 }}>Confirma tu correo y tu celular</h3>
+        <p className="hint">
+          Te mandamos un código de 6 dígitos a <strong>{email.trim()}</strong> y otro por SMS al <strong>{telefono.trim()}</strong>.
+          Necesitas los dos. Si el correo no aparece, revisa spam o promociones.
+        </p>
+        <div className="field">
+          <label htmlFor="sorteo-codigo-correo">Código del correo</label>
+          <input
+            id="sorteo-codigo-correo"
+            value={codigoCorreo}
+            onChange={(e) => setCodigoCorreo(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="123456"
+            disabled={enviando}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="sorteo-codigo-sms">Código del SMS</label>
+          <input
+            id="sorteo-codigo-sms"
+            value={codigoSms}
+            onChange={(e) => setCodigoSms(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="123456"
+            disabled={enviando}
+          />
+        </div>
+        <button type="submit" className={BOTON_SORTEO} disabled={enviando || !codigosListos}>
+          {enviando ? "Inscribiendo..." : "Confirmar y participar"}
+        </button>
+        <button type="button" className="link-sms-alt" disabled={enviando} onClick={() => enviar()}>
+          Mandarme códigos nuevos
+        </button>
+        <button
+          type="button"
+          className="link-sms-alt"
+          disabled={enviando}
+          onClick={() => {
+            setComprobante("");
+            setErr("");
+          }}
+        >
+          Corregir mis datos
+        </button>
+        <div className="err" role="alert">
+          {err}
+        </div>
+      </form>
     );
   }
 

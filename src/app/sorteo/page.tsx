@@ -46,7 +46,7 @@ export default function SorteoPage() {
     {
       q: "¿Cómo participo?",
       a: [
-        "Deja tu nombre, correo, celular y patente en el formulario de esta página.",
+        "Deja tu nombre, correo, celular y patente en el formulario de esta página, y confírmalos con los dos códigos que te mandamos: uno a tu correo y otro por SMS a tu celular.",
         "Listo: con eso ya estás participando y te llega tu número de participación al correo.",
         "Si ya eres cliente de ZPlash y tu ficha tiene nombre, correo y celular, ya estás participando automáticamente. Si te falta alguno, complétalo en Mi Cuenta y quedas participando.",
       ],

@@ -37,12 +37,15 @@ import {
 } from "./config";
 
 // Inscripción al sorteo desde zplash.cl/sorteo (dic-2026, campaña de Meta).
-// Pide nombre, correo, celular y patente, sin código (decisión del usuario,
-// 18-dic-2026: llenar el formulario basta para participar).
+// Pide nombre, correo, celular y patente. Desde el 23-dic-2026 (decisión del
+// usuario) el correo y el celular se confirman cada uno con un código de 6
+// dígitos antes de inscribir (ver ./codigos y /api/sorteo); entre el 18 y el
+// 23-dic bastaba con llenar el formulario.
 //
-// Sin código no hay cómo saber quién escribe, así que el sorteo NUNCA toca una
-// ficha que ya existe: Mi Cuenta abre todas las fichas con el mismo correo, y
-// escribir un correo en una ficha sería entregársela a cualquiera.
+// Los códigos prueban que el correo y el celular escritos son de quien
+// escribe, no que la patente sea suya, así que el sorteo sigue sin tocar NUNCA
+// una ficha que ya existe: Mi Cuenta abre todas las fichas con el mismo
+// correo, y escribir un correo en una ficha sería entregársela a cualquiera.
 //
 //  - Patente y correo que no son de ningún cliente → se crea la ficha con los
 //    datos escritos y participa ("nueva").
@@ -189,17 +192,52 @@ async function avisarDatosFaltantes(ficha: Cliente, faltan: Dato[]): Promise<"co
   return "sms";
 }
 
-export async function inscribirEnSorteo(entrada: EntradaSorteo, origen: OrigenSorteo | null = null): Promise<ResultadoSorteo> {
-  if (!sorteoAbierto()) return { estado: "error", error: "Las inscripciones para este sorteo ya cerraron." };
-
+/** Los datos del formulario normalizados y revisados, o el error para mostrar. */
+export function normalizarEntradaSorteo(entrada: EntradaSorteo): EntradaSorteo | { error: string } {
+  if (!sorteoAbierto()) return { error: "Las inscripciones para este sorteo ya cerraron." };
   const nombre = limpiarNombre(entrada.nombre || "");
   const email = (entrada.email || "").trim().toLowerCase();
   const telefono = formatTelefono(entrada.telefono);
   const patente = normPlate(entrada.patente || "");
-  if (nombre.length < 2) return { estado: "error", error: "Escribe tu nombre." };
-  if (!correoUsable(email)) return { estado: "error", error: "Revisa tu correo: tiene que ser uno donde recibas mensajes." };
-  if (!telefonoE164(telefono) || !isValidTelefono(telefono)) return { estado: "error", error: TELEFONO_FORMATO_MSG };
-  if (!isValidPatente(patente)) return { estado: "error", error: PATENTE_FORMATO_MSG };
+  if (nombre.length < 2) return { error: "Escribe tu nombre." };
+  if (!correoUsable(email)) return { error: "Revisa tu correo: tiene que ser uno donde recibas mensajes." };
+  if (!telefonoE164(telefono) || !isValidTelefono(telefono)) return { error: TELEFONO_FORMATO_MSG };
+  if (!isValidPatente(patente)) return { error: PATENTE_FORMATO_MSG };
+  return { nombre, email, telefono, patente };
+}
+
+const OTROS_DATOS_DE_CONTACTO =
+  "Esta patente ya está registrada en ZPlash con otros datos de contacto. Para participar, inscríbela con el correo o el celular que tiene registrados, o actualízalos en el local.";
+
+/** Antes de mandar los códigos (ver ./codigos): la respuesta para quien no
+ * necesita códigos porque igual va a rebotar o ya está participando, sin
+ * gastar un SMS. Las mismas decisiones que inscribirEnSorteo, sin escribir
+ * nada. Recibe la entrada ya normalizada. Null = hay que mandar los códigos. */
+export async function respuestaSinCodigos(d: EntradaSorteo): Promise<ResultadoSorteo | null> {
+  const db = getDb();
+  const ficha = await buscarFicha(db, d.patente, d.email);
+  if (ficha?.nonGrato) return { estado: "error", error: "Esta patente no puede participar. Comunícate con el local." };
+  if (!ficha) {
+    const repetido = await yaParticipa(db, d.patente, d.email);
+    if (repetido === "patente") return { estado: "error", error: "Esta patente ya está participando en el sorteo. ¡Mucha suerte!" };
+    if (repetido === "correo") return { estado: "error", error: "Este correo ya está participando con otra patente. Es una participación por persona." };
+    return null;
+  }
+  const faltan = datosFaltantesSorteo(ficha);
+  if (!coincideConFicha(ficha, d.email, d.telefono)) {
+    if (!faltan.length) return { estado: "cliente", participando: true, participanteId: null };
+    return { estado: "error", error: OTROS_DATOS_DE_CONTACTO };
+  }
+  if (await yaParticipa(db, ficha.patente, "")) return { estado: "cliente", participando: true, participanteId: null };
+  return null;
+}
+
+/** Inscribe con el correo y el celular ya confirmados con sus códigos (ver
+ * /api/sorteo). Recibe la entrada sin normalizar. */
+export async function inscribirEnSorteo(entrada: EntradaSorteo, origen: OrigenSorteo | null = null): Promise<ResultadoSorteo> {
+  const normalizada = normalizarEntradaSorteo(entrada);
+  if ("error" in normalizada) return { estado: "error", error: normalizada.error };
+  const { nombre, email, telefono, patente } = normalizada;
 
   const ficha = await buscarFicha(getDb(), patente, email);
   if (ficha?.nonGrato) return { estado: "error", error: "Esta patente no puede participar. Comunícate con el local." };
@@ -219,11 +257,7 @@ export async function inscribirEnSorteo(entrada: EntradaSorteo, origen: OrigenSo
     // Con los datos completos ya participa sola (ver ./datosCompletos): se le
     // dice, sin inscribirla desde acá ni mostrar sus datos.
     if (!faltan.length) return { estado: "cliente", participando: true, participanteId: null };
-    return {
-      estado: "error",
-      error:
-        "Esta patente ya está registrada en ZPlash con otros datos de contacto. Para participar, inscríbela con el correo o el celular que tiene registrados, o actualízalos en el local.",
-    };
+    return { estado: "error", error: OTROS_DATOS_DE_CONTACTO };
   }
 
   if (faltan.length) {
