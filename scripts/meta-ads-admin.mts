@@ -191,7 +191,7 @@ const evento = (arg("--evento") ?? "PURCHASE").toUpperCase();
 const ids = (n: string) => (arg(n) ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((id) => ({ id }));
 // utm para separar en PostHog lo que llega de cada anuncio.
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const utm = (campana: string, f: Fuente) =>
+const utm = (campana: string, f: Fuente): Record<string, string> =>
   web ? { url_tags: `utm_source=meta&utm_medium=paid&utm_campaign=${slug(campana)}&utm_content=${slug("reel" in f ? f.reel : basename("video" in f ? f.video : f.imagen))}` } : {};
 
 async function instagram(pageId: string): Promise<string> {
