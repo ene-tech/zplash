@@ -517,3 +517,10 @@ describe("inicioCicloCobrado", () => {
     expect(inicioCicloCobrado(null, ahora)).toBe(haceUnDia);
   });
 });
+
+describe("tarjeta guardada solo para compras", () => {
+  it("el cron nunca le cobra un plan, aunque llegue a llamarla", async () => {
+    const resultado = await cobrarSuscripcion({ ...suscripcion, soloCompras: true }, { sinCliente: true });
+    expect(resultado).toEqual({ estado: "en_espera" });
+  });
+});

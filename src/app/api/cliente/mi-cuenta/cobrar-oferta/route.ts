@@ -54,6 +54,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Esa patente no pertenece a tu cuenta" }, { status: 403 });
     }
 
+    // Una tarjeta guardada en /pagar "solo para compras" la gasta solo quien la
+    // guardó (ver cobrarCompraOneclick): /pagar es público, así que la sesión
+    // dueña de la ficha puede ser otra persona. Contratar un plan con ella,
+    // además, la dejaría renovando cada mes a la tarjeta de ese tercero.
+    const tarjeta = await obtenerSuscripcionOneclickCobrablePorPatente(patente);
+    if (tarjeta?.soloCompras && tarjeta.email.trim().toLowerCase() !== sesion.email.trim().toLowerCase()) {
+      return NextResponse.json(
+        { error: "La tarjeta de esta patente la guardó otra persona y solo ella puede usarla. Registra tu propia tarjeta." },
+        { status: 403 }
+      );
+    }
+
     // Igual que /api/pagos/webpay/crear: el monto se recalcula acá con datos
     // frescos, nunca se confía en la oferta que el cliente vio en pantalla.
     const oferta = await calcularOfertasPlanDeCliente(cliente);

@@ -13,7 +13,13 @@ import { EditarAlias } from "@/components/cliente/miCuenta/EditarAlias";
 import { EliminarPlan } from "@/components/cliente/miCuenta/EliminarPlan";
 import { WHATSAPP_SUSCRIPCIONES, WHATSAPP_SUSCRIPCIONES_URL } from "@/lib/whatsapp";
 import { AvisoPasaAX5 } from "@/components/cliente/AvisoPasaAX5";
-import { useOfertaPlan, type TarjetaGuardada, type TipoOfertaPlan } from "@/components/cliente/miCuenta/useOfertaPlan";
+import {
+  esCompraTicket,
+  useOfertaPlan,
+  type TarjetaGuardada,
+  type TipoConfirmable,
+  type TipoOfertaPlan,
+} from "@/components/cliente/miCuenta/useOfertaPlan";
 import { redirigirAInscripcionOneclick } from "@/lib/webpayClient";
 import { LavadosApp } from "@/components/cliente/miCuenta/PiezasApp";
 import { OpcionCompra } from "@/components/cliente/miCuenta/OpcionCompra";
@@ -108,10 +114,26 @@ export function VehiculoCard({
     comprarUpgradeDescuento,
     comprarPackLavados,
     comprarLavadoAdicional,
+    pagarTicketConWebpay,
     // Sin tarjeta inscrita el plan no se puede cobrar: se manda a inscribir
     // una y ese retorno hace el primer cobro con el precio de la promoción
     // (ver promoPrimerCobroOneclick).
   } = useOfertaPlan(v.patente, tarjeta ?? null, onActualizado, (tipo) => registrarTarjeta(false, planDeOferta(tipo)));
+
+  // Lo que dice el modal de confirmación: monto y nombre de lo que se cobra
+  // contra la tarjeta guardada (una promoción de plan, un lavado o un pack).
+  const montoConfirmable = (tipo: TipoConfirmable): number | undefined =>
+    !esCompraTicket(tipo)
+      ? montoOferta(tipo)
+      : tipo === "lavado_unico"
+        ? oferta?.contratacion?.lavadoUnico
+        : oferta?.contratacion?.packs.find((p) => p.id === tipo)?.precio;
+  const nombreConfirmable = (tipo: TipoConfirmable): string =>
+    !esCompraTicket(tipo)
+      ? NOMBRE_OFERTA[tipo]
+      : tipo === "lavado_unico"
+        ? "1 lavado Full Túnel"
+        : `${oferta?.contratacion?.packs.find((p) => p.id === tipo)?.lavados ?? ""} lavados Full Túnel`;
 
   const montoOferta = (tipo: TipoOfertaPlan): number | undefined =>
     tipo === "renovacion_temprana"
@@ -129,6 +151,10 @@ export function VehiculoCard({
   // — sin tarjeta, se reemplaza por un recordatorio simple invitando a
   // registrar una y renovar antes del vencimiento (ver render más abajo).
   const sinOfertaReal = !!ra && ra.ahorro <= 0;
+  // Tarjeta que renueva el plan sola. La guardada al comprar tickets
+  // (soloCompras) sirve para pagar de un toque pero no renueva nada: con ella
+  // el recordatorio de vencimiento se sigue mostrando.
+  const renuevaSola = !!tarjeta && !tarjeta.soloCompras;
   // El cupón de la patente ya viene restado del primer cobro (ver
   // ofertaConCupon): solo cuando queda por debajo del mensual hay algo que
   // tachar y que explicar.
@@ -145,7 +171,7 @@ export function VehiculoCard({
   const verOfertas = vista !== "estado";
   // Mismas condiciones que pintan cada tarjeta de compra más abajo.
   const hayOfertas =
-    !!(ra && !(sinOfertaReal && tarjeta)) ||
+    !!(ra && !(sinOfertaReal && renuevaSola)) ||
     !!oferta?.reactivacion ||
     !!oferta?.pagoVencido ||
     !!oferta?.upgradePack ||
@@ -159,9 +185,13 @@ export function VehiculoCard({
   // inscribir una (es la única forma de pagar el plan), así que hay que
   // decirlo antes de que el cliente apriete, no después.
   const ocupado = pagando !== null || inscribiendo;
-  const avisoInscripcion = !tarjeta && (
+  // Con la tarjeta de solo compras, pagar el plan la deja renovando sola: se
+  // dice antes de apretar (ver cobrarOfertaOneclick / cobrarSuscripcion).
+  const avisoInscripcion = (!tarjeta || tarjeta.soloCompras) && (
     <div className="hint" style={{ color: "var(--gray)", fontSize: 12, lineHeight: 1.5, marginBottom: 12 }}>
-      Se inscribe tu tarjeta para el pago automático mensual y el cobro se hace al instante.
+      {tarjeta
+        ? "Se cobra a tu tarjeta guardada y desde ahí tu plan se renueva solo cada mes (puedes pausarlo cuando quieras)."
+        : "Se inscribe tu tarjeta para el pago automático mensual y el cobro se hace al instante."}
     </div>
   );
 
@@ -338,9 +368,25 @@ export function VehiculoCard({
         </div>
       )}
 
-      {ra && !(sinOfertaReal && tarjeta) && (
+      {ra && !(sinOfertaReal && renuevaSola) && (
         <div className={caja}>
-          {sinOfertaReal ? (
+          {sinOfertaReal && tarjeta?.soloCompras ? (
+            // Ya tiene tarjeta (la de compras): no hay que registrar otra, se
+            // renueva con ella y desde ahí queda renovando sola.
+            <>
+              <div className="offer-head">
+                {!enApp && <span className="badge">Recordatorio</span>}
+                <h4>{ra.diasRestantes === undefined ? "Tu plan está por vencer" : fraseVenceEn(ra.diasRestantes)}</h4>
+              </div>
+              <div className="msg">
+                Renueva tu {PLANES[0]} antes del vencimiento con tu tarjeta guardada para mantener tu precio ({fmtCLP(ra.pPromo)}).
+              </div>
+              {avisoInscripcion}
+              <button className="btn secondary" onClick={() => pedir("renovacion_temprana")} disabled={ocupado}>
+                {pagando === "renovacion_temprana" ? "Procesando..." : "Renovar con mi tarjeta"}
+              </button>
+            </>
+          ) : sinOfertaReal ? (
             <>
               <div className="offer-head">
                 {!enApp && <span className="badge">Recordatorio</span>}
@@ -632,25 +678,26 @@ export function VehiculoCard({
             />
             {enApp && (conDescuento || avisoInscripcion) && <div className="app-notas">{notasPlanes}</div>}
             <div className="opciones-compra-sep">O sin suscripción (válido 30 días)</div>
-            {/* Alternativa sin compromiso, por Webpay: pagar un lavado suelto
-                para esta misma patente sin tener que ir a /pagar a tipearla de
-                nuevo. El precio ya viene con el cupón restado (ofertaConCupon),
-                igual que lo cobra /api/pagos/webpay/crear. */}
+            {/* Alternativa sin compromiso: pagar un lavado suelto para esta
+                misma patente sin tener que ir a /pagar a tipearla de nuevo.
+                Con tarjeta guardada se cobra de un toque contra ella; sin
+                tarjeta, por Webpay. El precio ya viene con el cupón restado
+                (ofertaConCupon), igual que lo cobran los dos caminos. */}
             <OpcionCompra
               numero={num(1)}
-              titulo={pagando === "lavado_unico" ? "Redirigiendo..." : "1 lavado Full Túnel"}
+              titulo={pagando === "lavado_unico" ? (confirmando ? "Cobrando..." : "Redirigiendo...") : "1 lavado Full Túnel"}
               sub="Pago único"
               precio={fmtCLP(oferta.contratacion.lavadoUnico)}
               onClick={comprarLavadoUnico}
               disabled={ocupado}
             />
-            {/* Los packs de tickets de /tickets, también por Webpay y sin
-                cupón (el precio que se ve es el que cobra webpay/crear). */}
+            {/* Los packs de tickets de /tickets, por el mismo camino que el
+                lavado y sin cupón (el precio que se ve es el que se cobra). */}
             {oferta.contratacion.packs.map((p) => (
               <OpcionCompra
                 key={p.id}
                 numero={num(p.lavados)}
-                titulo={pagando === p.id ? "Redirigiendo..." : `${p.lavados} lavados Full Túnel`}
+                titulo={pagando === p.id ? (confirmando ? "Cobrando..." : "Redirigiendo...") : `${p.lavados} lavados Full Túnel`}
                 sub={`Pack · ${fmtCLP(Math.round(p.precio / p.lavados))} c/u`}
                 precio={fmtCLP(p.precio)}
                 onClick={() => comprarPackLavados(p.id)}
@@ -667,10 +714,16 @@ export function VehiculoCard({
           <div className="modal" style={{ maxWidth: 400 }}>
             <h3>Confirmar cobro</h3>
             <div style={{ color: "var(--white)", fontSize: 14, lineHeight: 1.5, marginBottom: 10 }}>
-              Se cobrará <strong>{fmtCLP(montoOferta(confirmando) ?? 0)}</strong> ({NOMBRE_OFERTA[confirmando]}) a tu{" "}
+              Se cobrará <strong>{fmtCLP(montoConfirmable(confirmando) ?? 0)}</strong> ({nombreConfirmable(confirmando)}) a tu{" "}
               {tarjeta.cardTipo ? `${tarjeta.cardTipo} ` : "tarjeta "}
               terminada en <strong>{tarjeta.cardUltimosDigitos}</strong>.
             </div>
+            {/* La tarjeta de solo compras pasa a renovar el plan al pagarlo con ella. */}
+            {tarjeta.soloCompras && !esCompraTicket(confirmando) && (
+              <div style={{ color: "var(--gray)", fontSize: 12.5, lineHeight: 1.5, marginBottom: 10 }}>
+                Desde ahora tu plan se renovará solo cada mes con esta tarjeta. Puedes pausarlo cuando quieras desde Mi Cuenta.
+              </div>
+            )}
             {(errOferta || errInscripcion) && <div className="err">{errOferta || errInscripcion}</div>}
             <div className="modal-actions">
               <button type="button" className="btn ghost" onClick={cancelarConfirmacion} disabled={pagando !== null}>
@@ -678,12 +731,16 @@ export function VehiculoCard({
               </button>
               {/* Única salida cuando la tarjeta guardada no pasa: el plan no
                   se cobra por Webpay, así que se inscribe otra —la
-                  inscripción reemplaza a la anterior y cobra al volver. */}
+                  inscripción reemplaza a la anterior y cobra al volver. Un
+                  lavado o pack, en cambio, se paga con otra tarjeta por
+                  Webpay sin tocar la guardada. */}
               {rechazada && (
                 <button
                   type="button"
                   className="btn ghost"
-                  onClick={() => registrarTarjeta(false, confirmando ? planDeOferta(confirmando) : undefined)}
+                  onClick={() =>
+                    esCompraTicket(confirmando) ? pagarTicketConWebpay(confirmando) : registrarTarjeta(false, planDeOferta(confirmando))
+                  }
                   disabled={inscribiendo}
                 >
                   {inscribiendo ? "Redirigiendo..." : "Pagar con otra tarjeta"}

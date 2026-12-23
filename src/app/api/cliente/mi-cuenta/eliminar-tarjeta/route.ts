@@ -45,6 +45,10 @@ export async function POST(request: NextRequest) {
 
   await cancelarSuscripcionOneclick(suscripcion.id, `cliente:${sesion.email}`);
 
+  // La guardada solo para compras no renovaba nada: no hay renovación vieja
+  // que cortar ni "suscripción cancelada" que avisar.
+  if (suscripcion.soloCompras) return NextResponse.json({ ok: true });
+
   // El que arrastra la suscripción vieja de WooCommerce tiene DOS cobros
   // automáticos, y darle de baja solo el Oneclick lo dejaba pagando por allá
   // con un correo que le decía que había quedado cancelado. Va DESPUÉS de la

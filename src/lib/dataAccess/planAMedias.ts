@@ -14,6 +14,7 @@ export async function buscarPlanAMedias(patente: string): Promise<PlanAMedias | 
       id: suscripcionesOneclick.id,
       estado: suscripcionesOneclick.estado,
       plan: suscripcionesOneclick.plan,
+      soloCompras: suscripcionesOneclick.soloCompras,
       tbkUser: suscripcionesOneclick.tbkUser,
       tokenInscripcion: suscripcionesOneclick.tokenInscripcion,
       creadoEn: suscripcionesOneclick.creadoEn,
@@ -22,7 +23,8 @@ export async function buscarPlanAMedias(patente: string): Promise<PlanAMedias | 
     .from(suscripcionesOneclick)
     .where(eq(suscripcionesOneclick.patente, patente))
     .limit(1);
-  if (!s) return null;
+  // La guardada al comprar tickets no es un plan: no hay nada a medio cerrar.
+  if (!s || s.soloCompras) return null;
   const [ultimoCobro] =
     s.estado === "activa"
       ? await db

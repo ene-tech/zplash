@@ -50,7 +50,12 @@ const DIAS_VENTANA_PLAN_VENCIDO = 3;
 export async function patentesConAutopago(soloOneclick = false): Promise<Set<string>> {
   const db = getDb();
   const [conOneclick, conWoo] = await Promise.all([
-    db.select({ patente: suscripcionesOneclick.patente }).from(suscripcionesOneclick).where(eq(suscripcionesOneclick.estado, "activa")),
+    // Una tarjeta guardada solo para compras no renueva nada (ver soloCompras):
+    // a ese cliente sí hay que avisarle que su plan vence.
+    db
+      .select({ patente: suscripcionesOneclick.patente })
+      .from(suscripcionesOneclick)
+      .where(and(eq(suscripcionesOneclick.estado, "activa"), eq(suscripcionesOneclick.soloCompras, false))),
     soloOneclick ? [] : db.select({ patente: clientes.patente }).from(clientes).where(isNotNull(clientes.renovacionAutoWooDesde)),
   ]);
   return new Set([...conOneclick, ...conWoo].map((r) => r.patente).filter((p): p is string => !!p));

@@ -183,7 +183,8 @@ export async function listarPatentesConAutopago(): Promise<string[]> {
   const filas = await getDb()
     .select({ patente: suscripcionesOneclick.patente })
     .from(suscripcionesOneclick)
-    .where(eq(suscripcionesOneclick.estado, "activa"));
+    // Sin las tarjetas solo para compras: esas no renuevan (ver soloCompras).
+    .where(and(eq(suscripcionesOneclick.estado, "activa"), eq(suscripcionesOneclick.soloCompras, false)));
   return filas.map((f) => f.patente);
 }
 

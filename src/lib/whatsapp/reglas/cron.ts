@@ -1119,7 +1119,7 @@ export async function procesarCobrosRechazados(ahoraISO: string): Promise<{ proc
       .select({ suscripcion: suscripcionesOneclick, cobro: cobrosOneclick })
       .from(cobrosOneclick)
       .innerJoin(suscripcionesOneclick, eq(suscripcionesOneclick.id, cobrosOneclick.suscripcionId))
-      .where(and(eq(suscripcionesOneclick.estado, "activa"), gte(cobrosOneclick.creadoEn, desde)));
+      .where(and(eq(suscripcionesOneclick.estado, "activa"), eq(suscripcionesOneclick.soloCompras, false), gte(cobrosOneclick.creadoEn, desde)));
     const porSuscripcion = new Map<string, { suscripcion: typeof suscripcionesOneclick.$inferSelect; cobros: IntentoCobro[] }>();
     for (const { suscripcion, cobro } of filas) {
       const g = porSuscripcion.get(suscripcion.id) ?? { suscripcion, cobros: [] };
@@ -1211,7 +1211,14 @@ export async function procesarInscripcionesPendientes(): Promise<{ procesados: n
         await db
           .select({ patente: suscripcionesOneclick.patente })
           .from(suscripcionesOneclick)
-          .where(and(inArray(suscripcionesOneclick.patente, patentes), inArray(suscripcionesOneclick.estado, ["activa", "suspendida"])))
+          .where(
+            and(
+              inArray(suscripcionesOneclick.patente, patentes),
+              inArray(suscripcionesOneclick.estado, ["activa", "suspendida"]),
+              // Una tarjeta solo para compras no es el plan terminado por otro lado.
+              eq(suscripcionesOneclick.soloCompras, false)
+            )
+          )
       ).map((r) => r.patente)
     );
     const fichas = new Map((await db.select().from(clientes).where(inArray(clientes.patente, patentes))).map((r) => [r.patente, r]));

@@ -10,11 +10,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // contratación normal, le cobra el plan completo en vez de la diferencia.
 
 let suscripcionEnBase: Record<string, unknown> = {};
+const actualizaciones: Record<string, unknown>[] = [];
 const escrito = vi.fn();
 const condicion = vi.fn<(w: SQL) => void>();
 const fakeDb = {
   select: () => ({ from: () => ({ where: () => ({ limit: () => Promise.resolve([suscripcionEnBase]) }) }) }),
-  update: () => ({ set: (v: Record<string, unknown>) => (escrito(v), { where: (w: SQL) => (condicion(w), Promise.resolve()) }) }),
+  update: () => ({
+    set: (v: Record<string, unknown>) => {
+      actualizaciones.push(v);
+      escrito(v);
+      return {
+        where: (w: SQL) => {
+          condicion(w);
+          // Promesa (los update de siempre) que además sabe hacer returning()
+          // (la rama de compra, que solo cobra si activó la fila).
+          return Object.assign(Promise.resolve(), { returning: () => Promise.resolve([{ id: "s1" }]) });
+        },
+      };
+    },
+  }),
 };
 vi.mock("@/db", () => ({ getDb: () => fakeDb }));
 
@@ -35,12 +49,18 @@ vi.mock("@/lib/dataAccess/ofertasPlan", () => ({ calcularOfertasPlanDeCliente: (
 const cobrarOferta = vi.fn<(patente: string, tipo: string, monto: number) => Promise<{ estado: string }>>();
 const cobrarSuscripcion = vi.fn(() => Promise.resolve({ estado: "aprobada" }));
 cobrarOferta.mockResolvedValue({ estado: "aprobada" });
+const cobrarCompra = vi.fn((..._a: unknown[]) => Promise.resolve<{ estado: string; buyOrder?: string }>({ estado: "aprobada", buyOrder: "co1" }));
+const migrarWoo = vi.fn();
 vi.mock("@/lib/pagos", () => ({
+  ErrorCompraOneclick: class extends Error {},
+  MSG_LAVADO_SIN_CONFIRMAR: "sin confirmar",
+  cobrarCompraOneclick: (...a: unknown[]) => cobrarCompra(...a),
+  esConceptoCompraOneclick: (v: unknown) => v === "lavado_unico" || v === "promo_2_lavados" || v === "promo_5_lavados",
   cobrarOfertaOneclick: (patente: string, tipo: string, monto: number) => cobrarOferta(patente, tipo, monto),
   cobrarSuscripcion: () => cobrarSuscripcion(),
   otorgarTicketReactivacion: () => Promise.resolve(null),
   cancelarSuscripcionWooCommerceLegacy: () => Promise.resolve({ cancelada: false, ids: [] }),
-  migrarDeWooCommerceLegacy: () => {},
+  migrarDeWooCommerceLegacy: () => migrarWoo(),
 }));
 
 import { INSCRIPCION_FALLIDA } from "@/lib/helpers";
@@ -54,6 +74,7 @@ function retorno(token = "t1") {
 describe("GET /api/pagos/oneclick/inscripcion/retorno", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actualizaciones.length = 0;
     suscripcionEnBase = { id: "s1", patente: "AB1234", email: "ana@ejemplo.cl", estado: "pendiente", username: "AB1234" };
     mockOferta.mockResolvedValue({});
     finish.mockResolvedValue(inscripcionOk);
@@ -89,6 +110,44 @@ describe("GET /api/pagos/oneclick/inscripcion/retorno", () => {
     expect(cobrarSuscripcion).toHaveBeenCalled();
     expect(cobrarOferta).not.toHaveBeenCalled();
     expect(mockOferta).not.toHaveBeenCalled();
+    expect(actualizaciones).toContainEqual(expect.objectContaining({ estado: "activa", soloCompras: false }));
+  });
+
+  // Compra de tickets en /pagar con "guardar mi tarjeta": la tarjeta queda solo
+  // para compras (sin fecha de cobro, sin plan) y se cobra esa compra. Aunque
+  // la patente tenga plan vigente: esa tarjeta no le renueva nada.
+  describe("compra guardando la tarjeta", () => {
+    beforeEach(() => {
+      suscripcionEnBase = { ...suscripcionEnBase, estado: "pendiente_solo_tarjeta", compraPendiente: "promo_5_lavados", tokenInscripcion: "t1" };
+      const enUnMes = new Date(Date.now() + 30 * 86400000).toISOString();
+      mockCliente.mockResolvedValue({ id: "c1", patente: "AB1234", plan: "Plan X5", vencimiento: enUnMes });
+    });
+
+    it("guarda la tarjeta solo para compras, sin fecha de cobro, y cobra el pack", async () => {
+      const res = await retorno();
+
+      expect(actualizaciones).toContainEqual(
+        expect.objectContaining({ estado: "activa", soloCompras: true, proximoCobro: null, compraPendiente: null, tbkUser: "tbk1" })
+      );
+      expect(cobrarCompra).toHaveBeenCalledWith({ patente: "AB1234", concepto: "promo_5_lavados", trasInscribir: true });
+      expect(cobrarSuscripcion).not.toHaveBeenCalled();
+      expect(cobrarOferta).not.toHaveBeenCalled();
+      // No es una renovación: no se migra (ni cancela) la suscripción de Woo.
+      expect(migrarWoo).not.toHaveBeenCalled();
+      expect(res.headers.get("location")).toMatch(/estado=ok&buyOrder=co1/);
+    });
+
+    it("cobro rechazado: la tarjeta queda guardada y se avisa el rechazo", async () => {
+      cobrarCompra.mockResolvedValueOnce({ estado: "rechazada" });
+      const res = await retorno();
+      expect(res.headers.get("location")).toMatch(/estado=compra_rechazada/);
+    });
+
+    it("sin respuesta del banco: pide no reintentar", async () => {
+      cobrarCompra.mockRejectedValueOnce(new Error("sin confirmar"));
+      const res = await retorno();
+      expect(res.headers.get("location")).toMatch(/estado=compra_error/);
+    });
   });
 
   // Lo que lee el aviso del mesón (ver planAMedias).

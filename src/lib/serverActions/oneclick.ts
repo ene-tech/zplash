@@ -26,6 +26,10 @@ export async function cobrarSuscripcionManual(
   if (!(await tieneModulo("clientes"))) return null;
   const suscripcion = await dataAccess.obtenerSuscripcionOneclickPorId(suscripcionId);
   if (!suscripcion) return null;
+  // Una tarjeta de solo compras no renueva ningún plan, y el que tenga escrito
+  // pudo dejarlo un intento ajeno por /inscribir (público, pide solo la
+  // patente) que nunca volvió de Transbank. Cobrarla acá le contrataba ese plan.
+  if (suscripcion.soloCompras) throw new Error("Esta tarjeta es solo para compras de un toque: no cobra ningún plan.");
   return cobrarSuscripcion(suscripcion);
 }
 
@@ -43,6 +47,8 @@ export async function listarSuscripcionesOneclick(): Promise<SuscripcionOneclick
 export async function patentesConOneclickActiva(): Promise<string[]> {
   if (!(await tieneModulo("stats"))) return [];
   const filas = await dataAccess.listarSuscripcionesOneclick();
+  // Las tarjetas solo para compras llegan como "solo_compras" (ver
+  // estadoParaAdmin): no cuentan como cobro automático.
   return filas.filter((s) => s.estado === "activa").map((s) => s.patente);
 }
 

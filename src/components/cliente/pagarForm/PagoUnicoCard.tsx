@@ -26,6 +26,7 @@ export function PagoUnicoCard({
   err,
   pagando,
   onPagar,
+  onPagarGuardandoTarjeta,
 }: {
   icono: string;
   titulo: string;
@@ -38,10 +39,20 @@ export function PagoUnicoCard({
   err: string;
   pagando: string | null;
   onPagar: (tipo: TipoPago, datosDocumento: DatosDocumento) => void;
+  /** Lavado o pack: con la casilla marcada se paga guardando la tarjeta para
+   * próximas compras (Oneclick, sin plan ni cobros automáticos). Sin esta
+   * prop (aspirado) la casilla no aparece. */
+  onPagarGuardandoTarjeta?: (email: string) => void;
 }) {
   const [paso, setPaso] = useState<Paso>("patente");
   const [errPaso, setErrPaso] = useState("");
   const doc = useDatosDocumento();
+  // Marcada por defecto: es lo que deja la próxima compra en un toque. Solo
+  // con Boleta: la factura necesita los datos de la empresa, que viajan por
+  // Webpay.
+  const [guardarTarjeta, setGuardarTarjeta] = useState(true);
+  const [correo, setCorreo] = useState("");
+  const conCasilla = !!onPagarGuardandoTarjeta && doc.tipoDocumento === "Boleta";
 
   function continuar() {
     if (!isValidPatente(normPlate(patente))) {
@@ -55,6 +66,10 @@ export function PagoUnicoCard({
   function pagar() {
     const datosDocumento = doc.validar();
     if (!datosDocumento) return;
+    if (conCasilla && guardarTarjeta && onPagarGuardandoTarjeta) {
+      onPagarGuardandoTarjeta(correo);
+      return;
+    }
     onPagar(tipo, datosDocumento);
   }
 
@@ -104,9 +119,54 @@ export function PagoUnicoCard({
           <CampoCelular value={telefono} onChange={setTelefono} />
           <CamposDocumento d={doc} />
 
+          {conCasilla && (
+            <div style={{ marginBottom: 14 }}>
+              {/* Fuera de .field a propósito: ese estilo pone los label en
+                  mayúsculas chicas y los input a todo el ancho. */}
+              <label
+                style={{
+                  display: "flex",
+                  gap: 10,
+                  alignItems: "flex-start",
+                  cursor: "pointer",
+                  fontWeight: 500,
+                  fontSize: 14,
+                  lineHeight: 1.4,
+                  textTransform: "none",
+                  letterSpacing: "normal",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={guardarTarjeta}
+                  onChange={(e) => setGuardarTarjeta(e.target.checked)}
+                  style={{ width: 18, height: 18, flex: "0 0 auto", marginTop: 1, accentColor: "var(--gold, #FFC72C)" }}
+                />
+                <span>
+                  Guardar mi tarjeta para comprar en un toque la próxima vez.
+                  <span style={{ display: "block", color: "var(--gray)", fontSize: 12.5, fontWeight: 400, marginTop: 3 }}>
+                    No es un plan ni una suscripción: solo se cobra cuando tú compras. Puedes eliminarla cuando quieras en Mi Cuenta.
+                  </span>
+                </span>
+              </label>
+              {guardarTarjeta && (
+                <div className="field" style={{ marginTop: 10, marginBottom: 0 }}>
+                  <input
+                    type="email"
+                    value={correo}
+                    onChange={(e) => setCorreo(e.target.value)}
+                    placeholder="Tu correo (para entrar a Mi Cuenta)"
+                    autoComplete="email"
+                    aria-label="Tu correo"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="err">{doc.error || err}</div>
           <button className="btn" onClick={pagar} disabled={pagando !== null}>
-            {pagando === tipo ? "Redirigiendo..." : "Pagar ahora"}
+            {pagando === tipo ? "Redirigiendo..." : conCasilla && guardarTarjeta ? "Pagar y guardar tarjeta" : "Pagar ahora"}
           </button>
         </>
       )}

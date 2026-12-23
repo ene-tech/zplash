@@ -46,6 +46,10 @@ interface Tarjeta {
   cardUltimosDigitos: string | null;
   estado: string;
   proximoCobro: string | null;
+  /** Guardada al comprar tickets: compra de un toque, no renueva el plan. */
+  soloCompras?: boolean;
+  /** De solo compras y guardada con otro correo: esta sesión no la puede gastar. */
+  ajena?: boolean;
 }
 interface RenovacionLegacy {
   patente: string;
@@ -216,8 +220,19 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
     // registrarAceptacionX5). Sin esto el cliente con la tarjeta ya
     // guardada iba a Transbank a digitarla de nuevo. Una "suspendida"
     // sigue guardada pero el cron tampoco la cobra.
-    const t = tarjetas.find((x) => x.patente === patente && (x.estado === "activa" || x.estado === "pausada_validacion_x5"));
-    return t ? { cardTipo: t.cardTipo, cardUltimosDigitos: t.cardUltimosDigitos } : undefined;
+    // La de solo compras que guardó otro correo no se gasta desde acá (el
+    // servidor la rechaza): esa patente paga por Webpay.
+    const t = tarjetas.find(
+      (x) => x.patente === patente && !x.ajena && (x.estado === "activa" || x.estado === "pausada_validacion_x5")
+    );
+    return t
+      ? {
+          cardTipo: t.cardTipo,
+          cardUltimosDigitos: t.cardUltimosDigitos,
+          soloCompras: !!t.soloCompras,
+          pausadaX5: t.estado === "pausada_validacion_x5",
+        }
+      : undefined;
   };
 
   const vehiculoCard = (v: VehiculoSesion, vista: "completa" | "estado" | "ofertas" = "completa") => (
@@ -283,15 +298,19 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
                     ? "Renovación en pausa"
                     : t.estado === "pausada_validacion_x5"
                       ? "En pausa: falta aceptar el Plan X5"
-                      : t.proximoCobro
-                        ? "Renovación automática activa"
-                        : "Activa"}
+                      : t.ajena
+                        ? "Guardada por otra persona"
+                        : t.soloCompras
+                          ? "Para compras de un toque"
+                          : t.proximoCobro
+                            ? "Renovación automática activa"
+                            : "Activa"}
                 </span>
               </div>
               <div className="plan-nombre">
                 {t.cardTipo} terminada en {t.cardUltimosDigitos}
               </div>
-              {t.estado === "activa" && (
+              {t.estado === "activa" && !t.ajena && (
                 <CompartirTarjeta
                   patente={t.patente}
                   // Misma regla que aplica el servidor al copiarla. `tarjetas`
@@ -306,10 +325,11 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
                   onCompartida={cargarMiCuenta}
                 />
               )}
-              {(t.estado === "activa" || t.estado === "suspendida") && (
+              {/* La de solo compras no renueva nada: no hay renovación que pausar. */}
+              {(t.estado === "activa" || t.estado === "suspendida") && !t.soloCompras && (
                 <PausarTarjeta patente={t.patente} pausada={t.estado === "suspendida"} onCambio={cargarMiCuenta} />
               )}
-              <EliminarTarjeta patente={t.patente} onEliminada={cargarMiCuenta} />
+              <EliminarTarjeta patente={t.patente} onEliminada={cargarMiCuenta} soloCompras={!!t.soloCompras} />
             </div>
           ))}
           {renovacionesLegacy.map((r) => (
@@ -462,7 +482,7 @@ export default function MiCuentaTab({ registro = false }: { registro?: boolean }
   }
 
   const alDia = sesion.vehiculos.filter((v) => v.estado.cls === "ok").length;
-  const conCobro = tarjetas.filter((t) => t.estado === "activa").length;
+  const conCobro = tarjetas.filter((t) => t.estado === "activa" && !t.soloCompras).length;
   const ultima = compras[0];
   const resumen = [
     {

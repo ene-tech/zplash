@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
   // proximoCobro vencido sin mirar el estado del plan: sin dar de baja acá la
   // tarjeta guardada, el cliente que elimina su plan igual seguiría pagándolo.
   const suscripciones = await db
-    .select({ id: suscripcionesOneclick.id, estado: suscripcionesOneclick.estado })
+    .select({ id: suscripcionesOneclick.id, estado: suscripcionesOneclick.estado, soloCompras: suscripcionesOneclick.soloCompras })
     .from(suscripcionesOneclick)
     .where(and(eq(suscripcionesOneclick.patente, objetivo.patente), inArray(suscripcionesOneclick.estado, ESTADOS_TARJETA_VIVA)));
 
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
   // WordPress le sigue cobrando. Misma regla que usa renovacionesLegacy en
   // /api/cliente/mi-cuenta para esconder el botón — el que ya migró a una
   // tarjeta Oneclick activa sí puede darse de baja solo.
-  if (objetivo.renovacionAutoWooDesde && !suscripciones.some((s) => s.estado === "activa")) {
+  if (objetivo.renovacionAutoWooDesde && !suscripciones.some((s) => s.estado === "activa" && !s.soloCompras)) {
     return NextResponse.json(
       { ok: false, error: `Tu renovación automática la maneja nuestro sistema anterior. Para darla de baja escríbenos al ${WHATSAPP_SUSCRIPCIONES}.` },
       { status: 400 }

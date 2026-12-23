@@ -108,6 +108,8 @@ export function estadoRenovacion(
   estadoOneclick?: string
 ): EstadoRenovacion {
   if (estadoOneclick === "activa") return { label: "Renovación automática", cls: "ok" };
+  // Tarjeta guardada al comprar tickets (ver estadoParaAdmin): no renueva.
+  if (estadoOneclick === "solo_compras" && !c.renovacionAutoWooDesde) return { label: "Tarjeta solo compras", cls: "" };
   if (c.renovacionAutoWooDesde) return { label: "RA WOO", cls: "ok" };
   if (estadoOneclick === "suspendida") return { label: "Cancelada desde admin", cls: "warn" };
   if (estadoOneclick === "cancelada") return { label: "Cancelada", cls: "bad" };

@@ -16,6 +16,17 @@ export interface SuscripcionOneclickInfo {
   cardTipo: string | null;
   cardUltimosDigitos: string | null;
   ultimoCobro: { estado: string; fecha: string } | null;
+  /** Tarjeta guardada solo para comprar tickets: no renueva el plan. */
+  soloCompras: boolean;
+}
+
+/** Estado que ven las pantallas del admin (ficha, Suscripciones, base de
+ * clientes, contador de Stats, filtro de Correos): la tarjeta guardada solo
+ * para compras sale como "solo_compras" y no como "activa", así ninguna la
+ * cuenta ni la rotula como renovación automática (todas comparan con
+ * "activa"). En la base sigue "activa": es una tarjeta que cobra compras. */
+function estadoParaAdmin(s: { estado: string; soloCompras: boolean }): string {
+  return s.soloCompras && s.estado === "activa" ? "solo_compras" : s.estado;
 }
 
 /** Estado de la suscripción Oneclick de un cliente para mostrar en
@@ -42,11 +53,12 @@ export async function obtenerSuscripcionOneclick(patente: string): Promise<Suscr
     id: suscripcion.id,
     patente: suscripcion.patente,
     clienteNombre: cliente?.nombre || suscripcion.patente,
-    estado: suscripcion.estado,
+    estado: estadoParaAdmin(suscripcion),
     proximoCobro: suscripcion.proximoCobro,
     cardTipo: suscripcion.cardTipo,
     cardUltimosDigitos: suscripcion.cardUltimosDigitos,
     ultimoCobro: ultimoCobro ? { estado: ultimoCobro.estado, fecha: ultimoCobro.fecha } : null,
+    soloCompras: suscripcion.soloCompras,
   };
 }
 
@@ -79,7 +91,6 @@ export async function cambiarPlanSuscripcionOneclick(id: string, plan: string | 
     .set({ plan, actualizadoEn: new Date().toISOString() })
     .where(eq(suscripcionesOneclick.id, id));
 }
-
 /**
  * Deja la tarjeta ya inscrita de `patenteOrigen` cobrando también los otros
  * autos de la misma persona, sin volver a pasar por Transbank: copia el par
@@ -111,7 +122,10 @@ export async function compartirTarjetaOneclick(patenteOrigen: string, patentesDe
     // duplicar lo que ya pagó por otro medio), y sin plan vigente queda
     // guardada sin fecha — el cron solo mira proximoCobro <= ahora.
     const [cliente] = await db.select({ vencimiento: clientes.vencimiento }).from(clientes).where(eq(clientes.patente, patente)).limit(1);
-    const proximoCobro = cliente?.vencimiento && new Date(cliente.vencimiento) > new Date() ? cliente.vencimiento : null;
+    // La tarjeta compartida conserva su papel: una solo para compras no le
+    // arma renovación automática a los otros autos (sin fecha de cobro).
+    const proximoCobro =
+      !origen.soloCompras && cliente?.vencimiento && new Date(cliente.vencimiento) > new Date() ? cliente.vencimiento : null;
     const tarjeta = {
       username: origen.username,
       tbkUser: origen.tbkUser,
@@ -119,6 +133,7 @@ export async function compartirTarjetaOneclick(patenteOrigen: string, patentesDe
       cardUltimosDigitos: origen.cardUltimosDigitos,
       email: origen.email,
       estado: "activa",
+      soloCompras: origen.soloCompras,
       proximoCobro,
       tokenInscripcion: null,
       actualizadoEn: new Date().toISOString(),
@@ -161,11 +176,12 @@ export async function listarSuscripcionesOneclick(): Promise<SuscripcionOneclick
       id: suscripcion.id,
       patente: suscripcion.patente,
       clienteNombre: clienteNombre || suscripcion.patente,
-      estado: suscripcion.estado,
+      estado: estadoParaAdmin(suscripcion),
       proximoCobro: suscripcion.proximoCobro,
       cardTipo: suscripcion.cardTipo,
       cardUltimosDigitos: suscripcion.cardUltimosDigitos,
       ultimoCobro: ultimoPorSuscripcion.get(suscripcion.id) || null,
+      soloCompras: suscripcion.soloCompras,
     }))
     .sort((a, b) => (ESTADO_ORDEN[a.estado] ?? 9) - (ESTADO_ORDEN[b.estado] ?? 9));
 }

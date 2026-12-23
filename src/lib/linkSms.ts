@@ -147,7 +147,8 @@ export async function ofertaLinkSms(link: LinkSms): Promise<OfertaLinkSms> {
     // Con el precio del mesón, que es donde se cobra ese descuento.
     cuponSoloLocal: local ? { precio: precioConCupon(precioLavadoUnico(preciosMap), local), caduca: local.fechaCaducidad } : undefined,
     tarjeta:
-      suscripcion && link.campana !== CAMPANA_LINK_INSTAGRAM
+      // La de solo compras la gasta solo quien la guardó (ver cobrarCompraOneclick).
+      suscripcion && !suscripcion.soloCompras && link.campana !== CAMPANA_LINK_INSTAGRAM
         ? { tipo: suscripcion.cardTipo || "Tarjeta", ultimos: suscripcion.cardUltimosDigitos || "" }
         : undefined,
     yaPagado: pagado,

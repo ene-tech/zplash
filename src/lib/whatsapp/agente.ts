@@ -206,7 +206,7 @@ async function fichaVehiculo(c: Cliente) {
   const [cotizacion, [suscripcion], tickets, filasDescuentos, filasPrecios] = await Promise.all([
     cotizarPlanWeb(c, db),
     db
-      .select({ estado: suscripcionesOneclick.estado })
+      .select({ estado: suscripcionesOneclick.estado, soloCompras: suscripcionesOneclick.soloCompras })
       .from(suscripcionesOneclick)
       // Por patente, como el resto de la app: cliente_id nunca se llena.
       .where(eq(suscripcionesOneclick.patente, c.patente))
@@ -262,11 +262,13 @@ async function fichaVehiculo(c: Cliente) {
     // El automático viejo (WooCommerce) no pasa por suscripcionesOneclick: sin
     // esto, al cliente que sí lo tiene se le decía que no.
     cobroAutomatico:
-      suscripcion?.estado === "activa"
+      suscripcion?.estado === "activa" && !suscripcion.soloCompras
         ? "activo (tarjeta inscrita)"
         : c.renovacionAutoWooDesde && !c.suscripcionCanceladaEn
           ? "activo en el sistema antiguo (WooCommerce)"
-          : (suscripcion?.estado ?? "no inscrito"),
+          : suscripcion?.estado === "activa"
+            ? "no tiene renovación automática (tiene una tarjeta guardada solo para comprar tickets de un toque)"
+            : (suscripcion?.estado ?? "no inscrito"),
     descuentoVigente: descuentoVigente(filasDescuentos.map(cuponFromRow), c.patente, precios, c.plan === PLAN_X3 ? PLAN_X3 : PLANES[0]),
     ticketsLavadoGratis: tickets.length
       ? tickets.map((t) => `código ${t.codigo}, válido hasta el ${fmtCaducidad(t.fechaCaducidad)} (incluido)`)

@@ -189,7 +189,20 @@ export async function cobrarOfertaOneclick(patente: string, tipo: TipoOfertaCuen
       // defensivo por si algún día eso deja de ser cierto.
       await tx
         .update(suscripcionesOneclick)
-        .set({ proximoCobro: vencimientoResultante ?? proximoCicloISO(null), actualizadoEn: new Date().toISOString() })
+        // soloCompras: false = pagó el plan con esta tarjeta y Mi Cuenta le
+        // avisó antes que desde ahí renueva sola (ver VehiculoCard).
+        // Estas ofertas son del X5: una tarjeta de solo compras pasa a renovar
+        // ese plan y no el que haya quedado escrito en la fila. /inscribir es
+        // público y deja escribir el plan sobre una de solo compras antes de
+        // que Transbank confirme (ver cambiaDePlan): si ese intento se
+        // abandonaba, este cobro le dejaba al dueño renovando el plan que
+        // eligió otro.
+        .set({
+          proximoCobro: vencimientoResultante ?? proximoCicloISO(null),
+          soloCompras: false,
+          ...(suscripcion.soloCompras ? { plan: null } : {}),
+          actualizadoEn: new Date().toISOString(),
+        })
         .where(eq(suscripcionesOneclick.id, suscripcion.id));
     }
 

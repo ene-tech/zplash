@@ -1,14 +1,30 @@
 import "server-only";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
-import { comprasOneclick, precios, suscripcionesOneclick, ventas } from "@/db/schema";
+import { clientes, comprasOneclick, precios, suscripcionesOneclick, ventas } from "@/db/schema";
 import { obtenerSuscripcionOneclickCobrablePorPatente } from "@/lib/dataAccess/oneclick";
-import { LAVADO_UNICO_WEB_TIPO, MENSAJE_PAGO_NON_GRATO, precioConCupon, precioLavadoUnicoWeb } from "@/lib/helpers";
+import {
+  cuponesPromoLavados,
+  esIdPromoLavados,
+  LAVADO_UNICO_WEB_TIPO,
+  MENSAJE_PAGO_NON_GRATO,
+  precioConCupon,
+  precioLavadoUnicoWeb,
+  precioPromoLavados,
+  PROMOS_LAVADOS,
+  type IdPromoLavados,
+} from "@/lib/helpers";
 import type { LinkSms } from "@/lib/linkSms";
 import type { Precios } from "@/types";
 import { aplicarPagoAprobado } from "./aplicarPagoAprobado";
+import { insertarTickets } from "./aplicarRetornoWebpay";
 import { buscarCuponDescuentoLavado } from "./cuponPlan";
 import { autorizarCobro, consultarCobro, MSG_COBRO_SIN_CONFIRMAR } from "./oneclickCobro";
+
+/** Lo que se puede comprar de un toque: el lavado único o un pack de tickets
+ * (2 o 4). Es el `concepto` de compras_oneclick. */
+export type ConceptoCompraOneclick = "lavado_unico" | IdPromoLavados;
+export const esConceptoCompraOneclick = (v: unknown): v is ConceptoCompraOneclick => v === "lavado_unico" || esIdPromoLavados(v);
 
 /** Pasado este plazo sin respuesta de Transbank, una compra en_curso se da por
  * no cobrada (mismo criterio que reconciliarCobrosEnCurso). */
@@ -20,15 +36,27 @@ const CREADO_POR = "Cliente (Oneclick)";
  * cualquier otro (base, SDK de Transbank) sale con un mensaje genérico. */
 export class ErrorCompraOneclick extends Error {}
 
-const MSG_LAVADO_SIN_CONFIRMAR =
-  "No pudimos confirmar el pago con el banco. No lo vuelvas a intentar: lo revisamos y, si se cobró, el lavado queda cargado a tu patente.";
+export const MSG_LAVADO_SIN_CONFIRMAR =
+  "No pudimos confirmar el pago con el banco. No lo vuelvas a intentar: lo revisamos y, si se cobró, la compra queda cargada a tu patente.";
 
 type Compra = typeof comprasOneclick.$inferSelect;
 
-/** Deja la venta de un lavado ya cobrado. La misma venta "Lavado único (Web)"
- * que deja Webpay, así el mesón la canjea igual (ventaLavadoWebPendiente). */
-async function aplicarLavado(tx: DbOrTx, compra: Pick<Compra, "id" | "patente" | "monto" | "cuponCodigo">, email: string | null, telefono: string | null) {
+/** Deja la venta de una compra ya cobrada, idéntica a la que deja Webpay: el
+ * lavado como "Lavado único (Web)" (el mesón la canjea igual, ver
+ * ventaLavadoWebPendiente) y el pack como "<pack> (Web)" con sus tickets para la
+ * patente, en el mismo savepoint (o quedan la venta y los tickets, o nada). */
+async function aplicarCompra(
+  tx: DbOrTx,
+  compra: Pick<Compra, "id" | "patente" | "monto" | "cuponCodigo" | "concepto">,
+  email: string | null,
+  telefono: string | null,
+  // Correo dueño de los tickets del pack: el de quien pagó (la sesión de Mi
+  // Cuenta o quien acaba de inscribir la tarjeta). Sin él, el de la ficha.
+  emailTickets: string | null = null
+) {
   const ventaId = "oc-" + compra.id;
+  const pack = esIdPromoLavados(compra.concepto) ? compra.concepto : null;
+  const tipoVenta = pack ? `${PROMOS_LAVADOS[pack].key} (Web)` : LAVADO_UNICO_WEB_TIPO;
   try {
     await tx.transaction(async (tx2) => {
       await aplicarPagoAprobado(
@@ -39,23 +67,40 @@ async function aplicarLavado(tx: DbOrTx, compra: Pick<Compra, "id" | "patente" |
           metodoPago: "tarjeta",
           creadoPor: CREADO_POR,
           esServicioAdicional: true,
-          tipoVentaNuevo: LAVADO_UNICO_WEB_TIPO,
-          tipoVentaExistente: LAVADO_UNICO_WEB_TIPO,
+          tipoVentaNuevo: tipoVenta,
+          tipoVentaExistente: tipoVenta,
           email,
           telefono,
           cuponCodigo: compra.cuponCodigo,
         },
         tx2
       );
+      if (pack) {
+        const [ficha] = await tx2.select({ email: clientes.email }).from(clientes).where(eq(clientes.patente, compra.patente)).limit(1);
+        await insertarTickets(tx2, () =>
+          cuponesPromoLavados({
+            promo: pack,
+            patente: compra.patente,
+            email: emailTickets || ficha?.email || email,
+            precio: compra.monto,
+            existentes: new Set(),
+            creadoPor: CREADO_POR,
+            idBase: compra.id,
+          })
+        );
+      }
     });
     return ventaId;
   } catch (error) {
     // Transbank ya cobró: el cobro queda "aprobada" igual, sin venta, para
     // revisión manual (mismo criterio que cobrarOfertaOneclick).
-    console.error("Lavado Oneclick aprobado por Transbank pero no se pudo aplicar en la base — requiere revisión manual", compra.id, error);
+    console.error("Compra Oneclick aprobada por Transbank pero no se pudo aplicar en la base — requiere revisión manual", compra.id, error);
     return null;
   }
 }
+
+const mismoCorreo = (a: string | null | undefined, b: string | null | undefined) =>
+  !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 function lockPatente(tx: DbOrTx, patente: string) {
   return tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"compra-oneclick:" + patente}))`);
@@ -92,7 +137,7 @@ export async function reconciliarComprasEnCurso(patente: string): Promise<{ link
               .where(eq(suscripcionesOneclick.id, compra.suscripcionId))
               .limit(1)
           : [];
-        const ventaId = await aplicarLavado(tx, compra, contacto?.email ?? null, contacto?.telefono ?? null);
+        const ventaId = await aplicarCompra(tx, compra, contacto?.email ?? null, contacto?.telefono ?? null);
         await tx
           .update(comprasOneclick)
           .set({ estado: "aprobada", responseCode: 0, authorizationCode: detalle.authorization_code || null, ventaId })
@@ -152,49 +197,103 @@ export async function linkYaPagado(db: DbOrTx, link: Pick<LinkSms, "codigo" | "p
 
 /**
  * Cobra un lavado único con un toque contra la tarjeta que la patente ya tiene
- * en Oneclick, desde el link personal de un SMS (ver @/lib/linkSms). Sin
- * redirigir a Webpay: la pantalla de Transbank es donde la gente abandona.
+ * en Oneclick, desde el link personal de un SMS (ver @/lib/linkSms). Un solo
+ * lavado pagado por link.
+ */
+export async function cobrarLavadoOneclick(link: LinkSms): Promise<{ estado: "aprobada" | "rechazada"; buyOrder?: string }> {
+  if (link.nonGrato) throw new ErrorCompraOneclick(MENSAJE_PAGO_NON_GRATO);
+  return cobrarCompraOneclick({ patente: link.patente, concepto: "lavado_unico", link });
+}
+
+/**
+ * Cobra con un toque, contra la tarjeta que la patente ya tiene en Oneclick, un
+ * lavado único o un pack de tickets. Sin redirigir a Webpay: la pantalla de
+ * Transbank es donde la gente abandona. Lo llaman el link del SMS (solo el
+ * lavado, con `link`) y Mi Cuenta (/api/cliente/mi-cuenta/comprar-oneclick, con
+ * sesión). Quien llama ya revisó que la patente no sea non grata.
  *
  * Mismas defensas que los otros cobros Oneclick: advisory lock por patente
  * contra el doble toque, reserva con commit propio antes de autorizar (si la
  * función se corta, la fila "en_curso" sobrevive y la cierra
- * reconciliarComprasEnCurso), monto recalculado acá y un solo lavado pagado
- * por link.
+ * reconciliarComprasEnCurso) y monto recalculado acá con datos frescos.
  */
-export async function cobrarLavadoOneclick(link: LinkSms): Promise<{ estado: "aprobada" | "rechazada"; buyOrder?: string }> {
-  if (link.nonGrato) throw new ErrorCompraOneclick(MENSAJE_PAGO_NON_GRATO);
-  const suscripcion = await obtenerSuscripcionOneclickCobrablePorPatente(link.patente);
+export async function cobrarCompraOneclick(p: {
+  patente: string;
+  concepto: ConceptoCompraOneclick;
+  link?: Pick<LinkSms, "codigo" | "patente" | "enviadoEn">;
+  /** Correo de la sesión de Mi Cuenta que pide la compra. */
+  emailSesion?: string;
+  /** La pide el retorno de la inscripción: quien inscribió la tarjeta recién. */
+  trasInscribir?: boolean;
+}): Promise<{ estado: "aprobada" | "rechazada"; buyOrder?: string }> {
+  const { patente, concepto, link } = p;
+  const suscripcion = await obtenerSuscripcionOneclickCobrablePorPatente(patente);
   if (!suscripcion?.tbkUser) throw new ErrorCompraOneclick("Esta patente no tiene una tarjeta guardada activa");
   const tbkUser = suscripcion.tbkUser;
+  // Una tarjeta guardada en /pagar "solo para compras" la gasta solo quien la
+  // guardó: /pagar es público y no compara su correo con el de la ficha, así
+  // que la sesión dueña de la patente puede ser otra persona (el dueño
+  // anterior del auto, por ejemplo). Ni el link del SMS (va al celular de la
+  // ficha) ni otra sesión pueden cobrarla.
+  if (suscripcion.soloCompras && !p.trasInscribir && !mismoCorreo(suscripcion.email, p.emailSesion)) {
+    throw new ErrorCompraOneclick("Esta tarjeta la guardó otra persona y solo ella puede usarla. Puedes pagar con tu tarjeta por Webpay.");
+  }
+  const emailTickets = p.emailSesion?.trim().toLowerCase() || (p.trasInscribir ? suscripcion.email : null);
 
   // Intentos anteriores que se cortaron sin saber si Transbank cobró. Uno de
   // ESTE link que sí se cobró es el pago que el cliente está reintentando; los
   // de otros links se aplican y se sigue.
-  const previo = await reconciliarComprasEnCurso(link.patente);
-  if (previo.linksAprobados.includes(link.codigo)) return { estado: "aprobada" };
+  const previo = await reconciliarComprasEnCurso(patente);
+  if (link && previo.linksAprobados.includes(link.codigo)) return { estado: "aprobada" };
   if (previo.sinRespuesta) throw new ErrorCompraOneclick(MSG_LAVADO_SIN_CONFIRMAR);
 
   return getDb().transaction(async (tx) => {
-    await lockPatente(tx, link.patente);
+    await lockPatente(tx, patente);
 
     // Otro toque pudo dejar una reserva entre la reconciliación y este lock.
     const [enCurso] = await tx
       .select({ id: comprasOneclick.id })
       .from(comprasOneclick)
-      .where(and(eq(comprasOneclick.patente, link.patente), eq(comprasOneclick.estado, "en_curso")))
+      .where(and(eq(comprasOneclick.patente, patente), eq(comprasOneclick.estado, "en_curso")))
       .limit(1);
     if (enCurso) throw new ErrorCompraOneclick(MSG_LAVADO_SIN_CONFIRMAR);
 
-    if (await linkYaPagado(tx, link)) throw new ErrorCompraOneclick("Este lavado ya está pagado. En el local solo di tu patente.");
+    // Un doble toque desde Mi Cuenta: el lock solo los pone en fila, y el
+    // segundo veía la primera compra ya cerrada y cobraba otra. La del link ya
+    // tiene su propio candado (linkYaPagado).
+    if (!link) {
+      const [recien] = await tx
+        .select({ id: comprasOneclick.id })
+        .from(comprasOneclick)
+        .where(
+          and(
+            eq(comprasOneclick.patente, patente),
+            eq(comprasOneclick.concepto, concepto),
+            eq(comprasOneclick.estado, "aprobada"),
+            gte(comprasOneclick.creadoEn, new Date(Date.now() - 60 * 1000).toISOString())
+          )
+        )
+        .limit(1);
+      if (recien) throw new ErrorCompraOneclick("Esta compra ya se hizo recién. Revisa tus tickets antes de comprar otra.");
+    }
 
-    // Precio con datos frescos y el descuento web de la patente, resuelto
-    // dentro de la transacción: lo que se cobra y el cupón que se quema son el
-    // mismo dato (ver buscarCuponDescuentoLavado).
+    if (link && (await linkYaPagado(tx, link))) throw new ErrorCompraOneclick("Este lavado ya está pagado. En el local solo di tu patente.");
+
+    // Precio con datos frescos, resuelto dentro de la transacción. El lavado
+    // lleva el descuento web de la patente (lo que se cobra y el cupón que se
+    // quema son el mismo dato, ver buscarCuponDescuentoLavado); los packs van sin
+    // cupón, igual que en /api/pagos/webpay/crear.
     const filasPrecios = await tx.select().from(precios);
-    const preciosMap: Precios = Object.fromEntries(filasPrecios.map((p) => [p.plan, { normal: p.normal, promo: p.promo }]));
-    const cupon = await buscarCuponDescuentoLavado(link.patente, tx);
-    const monto = precioConCupon(precioLavadoUnicoWeb(preciosMap), cupon);
-    if (monto <= 0) throw new ErrorCompraOneclick("Tu descuento cubre el total: úsalo en el local, se aplica solo al pasar por el túnel");
+    const preciosMap: Precios = Object.fromEntries(filasPrecios.map((f) => [f.plan, { normal: f.normal, promo: f.promo }]));
+    const cupon = concepto === "lavado_unico" ? await buscarCuponDescuentoLavado(patente, tx) : null;
+    const monto = concepto === "lavado_unico" ? precioConCupon(precioLavadoUnicoWeb(preciosMap), cupon) : precioPromoLavados(preciosMap, concepto);
+    if (monto <= 0) {
+      throw new ErrorCompraOneclick(
+        concepto === "lavado_unico"
+          ? "Tu descuento cubre el total: úsalo en el local, se aplica solo al pasar por el túnel"
+          : "Este pack no está disponible por ahora"
+      );
+    }
 
     // buyOrder ≤ 26 caracteres (Transbank): "co" + ms en base 36 + 4 al azar.
     const buyOrder = "co" + Date.now().toString(36) + Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, "0");
@@ -203,24 +302,30 @@ export async function cobrarLavadoOneclick(link: LinkSms): Promise<{ estado: "ap
       .insert(comprasOneclick)
       .values({
         id: buyOrder,
-        patente: link.patente,
+        patente,
         suscripcionId: suscripcion.id,
-        codigoLink: link.codigo,
-        concepto: "lavado_unico",
+        codigoLink: link?.codigo ?? null,
+        concepto,
         monto,
         cuponCodigo: cupon?.codigo ?? null,
         estado: "en_curso",
       });
 
     // Sin respuesta de Transbank esto tira y la reserva queda "en_curso". El
-    // mensaje de autorizarCobro habla del plan: acá es un lavado.
+    // mensaje de autorizarCobro habla del plan: acá es una compra suelta.
     const detalle = await autorizarCobro(suscripcion.username, tbkUser, buyOrder, monto).catch((error) => {
       if (error instanceof Error && error.message === MSG_COBRO_SIN_CONFIRMAR) throw new ErrorCompraOneclick(MSG_LAVADO_SIN_CONFIRMAR);
       throw error;
     });
     const aprobada = detalle?.response_code === 0;
     const ventaId = aprobada
-      ? await aplicarLavado(tx, { id: buyOrder, patente: link.patente, monto, cuponCodigo: cupon?.codigo ?? null }, suscripcion.email, suscripcion.telefono)
+      ? await aplicarCompra(
+          tx,
+          { id: buyOrder, patente, monto, cuponCodigo: cupon?.codigo ?? null, concepto },
+          suscripcion.email,
+          suscripcion.telefono,
+          emailTickets
+        )
       : null;
     await tx
       .update(comprasOneclick)

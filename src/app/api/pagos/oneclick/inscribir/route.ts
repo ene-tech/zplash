@@ -1,11 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { perfiles, suscripcionesOneclick } from "@/db/schema";
+import { perfiles, precios, suscripcionesOneclick } from "@/db/schema";
 import { buscarClientePorPatente } from "@/lib/dataAccess/clientes";
-import { conservaTarjetaAlReinscribir, isValidEmail, isValidPatente, MARCA_SOLO_TARJETA, MENSAJE_PAGO_NON_GRATO, normPlate, PLAN_X3, PLANES_ONECLICK, planDeSuscripcion, uid } from "@/lib/helpers";
+import {
+  conservaTarjetaAlReinscribir,
+  isValidEmail,
+  isValidPatente,
+  MARCA_SOLO_TARJETA,
+  MENSAJE_PAGO_NON_GRATO,
+  normPlate,
+  PLAN_X3,
+  PLANES_ONECLICK,
+  planDeSuscripcion,
+  precioLavadoUnicoWeb,
+  precioPromoLavados,
+  uid,
+} from "@/lib/helpers";
+import { esConceptoCompraOneclick, type ConceptoCompraOneclick } from "@/lib/pagos/cobrarLavadoOneclick";
 import { guardarAtribucionPendiente } from "@/lib/atribucion/guardar";
 import { telefonoDeCompra } from "@/lib/pagos/telefonoCompra";
+import type { Precios } from "@/types";
 import { clienteIp, rateLimited } from "@/lib/rateLimit";
 import { oneclickInscription } from "@/lib/transbank";
 
@@ -23,7 +38,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Demasiados intentos, espera unos minutos" }, { status: 429 });
     }
 
-    let body: { patente?: string; email?: string; telefono?: string; soloGuardar?: boolean; operador?: string; plan?: string };
+    let body: { patente?: string; email?: string; telefono?: string; soloGuardar?: boolean; operador?: string; plan?: string; compra?: string };
     try {
       body = await request.json();
     } catch {
@@ -46,7 +61,19 @@ export async function POST(request: NextRequest) {
     // fila) para que ese callback sepa que esto vino de "Mis tarjetas" y no
     // debe cobrar de inmediato como sí hace el flujo normal de /pagar — ver
     // el comentario en /inscripcion/retorno/route.ts.
-    const estadoPendiente = body.soloGuardar ? "pendiente_solo_tarjeta" : "pendiente";
+    //
+    // `compra` = comprar tickets en /pagar con la casilla "guardar mi tarjeta":
+    // la inscripción no contrata plan; el retorno guarda la tarjeta como solo
+    // para compras (soloCompras) y cobra esa compra de un toque. Viaja igual
+    // que "solo guardar" (no cobra un plan al volver) más compraPendiente.
+    if (body.compra !== undefined && !esConceptoCompraOneclick(body.compra)) {
+      return NextResponse.json({ error: "Producto inválido" }, { status: 400 });
+    }
+    const compra = body.compra as ConceptoCompraOneclick | undefined;
+    if (compra && (body.soloGuardar || body.plan !== undefined)) {
+      return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
+    }
+    const estadoPendiente = body.soloGuardar || compra ? "pendiente_solo_tarjeta" : "pendiente";
     // Plan que va a cobrar la tarjeta (X5 o X3). Sin plan = X5, que es lo que
     // mandan Mi Cuenta y cualquier cliente viejo de /pagar.
     if (body.plan !== undefined && !(PLANES_ONECLICK as readonly string[]).includes(body.plan)) {
@@ -80,6 +107,26 @@ export async function POST(request: NextRequest) {
     // cobraba la migración al X5 con su propia tarjeta. Ver
     // /inscripcion/retorno, que la graba con la inscripción ya confirmada por
     // Transbank y antes del primer cobro.
+
+    // Una compra con "guardar tarjeta" solo sirve si la patente no tiene ya una
+    // tarjeta viva: este endpoint es público (pide solo la patente) y no puede
+    // reemplazarle la tarjeta a otro, ni convertir en "solo compras" una que ya
+    // renueva un plan. Con tarjeta viva, /pagar paga ese ticket por Webpay
+    // (`usarWebpay`) y el dueño la usa de un toque desde Mi Cuenta.
+    const [filaPrevia] = await db.select().from(suscripcionesOneclick).where(eq(suscripcionesOneclick.patente, patente)).limit(1);
+    if (compra) {
+      if (conservaTarjetaAlReinscribir(filaPrevia)) {
+        return NextResponse.json({ error: "Esta patente ya tiene una tarjeta guardada", usarWebpay: true }, { status: 409 });
+      }
+      // Un pack apagado ($0) no se ofrece: mejor saberlo antes de mandar a
+      // Transbank que guardar la tarjeta y no poder cobrar.
+      const filasPrecios = await db.select().from(precios);
+      const preciosMap: Precios = Object.fromEntries(filasPrecios.map((f) => [f.plan, { normal: f.normal, promo: f.promo }]));
+      const precio = compra === "lavado_unico" ? precioLavadoUnicoWeb(preciosMap) : precioPromoLavados(preciosMap, compra);
+      if (precio <= 0) {
+        return NextResponse.json({ error: "Este producto no está disponible por ahora" }, { status: 400 });
+      }
+    }
 
     const returnUrl = new URL("/api/pagos/oneclick/inscripcion/retorno", request.nextUrl.origin).toString();
     const respuesta = await oneclickInscription().start(patente, email, returnUrl);
@@ -120,7 +167,10 @@ export async function POST(request: NextRequest) {
     // confirme nada: sin este corte, cualquiera le cambiaba el plan a la
     // tarjeta suspendida de otro y la reactivación le cobraba ese plan.
     // "Solo guardar tarjeta" no contrata nada, así que no cuenta.
-    const cambiaDePlan = !body.soloGuardar && conservaTarjeta && planDeSuscripcion(existente!.plan) !== planElegido;
+    // Tampoco la de solo compras: no cobra ningún plan (ver soloCompras), y
+    // contratar uno con tarjeta nueva es justo lo que se le ofrece.
+    const cambiaDePlan =
+      !body.soloGuardar && conservaTarjeta && !existente!.soloCompras && planDeSuscripcion(existente!.plan) !== planElegido;
     if (cambiaDePlan) {
       return NextResponse.json(
         {
@@ -148,8 +198,15 @@ export async function POST(request: NextRequest) {
           ...(conservaTarjeta || !telefono ? {} : { telefono }),
           tokenInscripcion: conservaTarjeta && body.soloGuardar ? respuesta.token + MARCA_SOLO_TARJETA : respuesta.token,
           ...(conservaTarjeta ? {} : { estado: estadoPendiente }),
-          // "Mis tarjetas" solo cambia el medio de pago: no toca el plan.
-          ...(body.soloGuardar ? {} : { plan: planColumna }),
+          // "Mis tarjetas" solo cambia el medio de pago: no toca el plan. Una
+          // compra de tickets tampoco contrata nada.
+          // Una compra (que nunca llega sobre una tarjeta viva) deja la fila sin
+          // el plan de una baja anterior: si después paga un plan con esta
+          // tarjeta, que cobre el que elija y no ese.
+          ...(body.soloGuardar ? {} : compra ? { plan: null } : { plan: planColumna }),
+          // Siempre se escribe: una inscripción de otra puerta borra la compra
+          // que quedó colgada de un intento abandonado.
+          compraPendiente: compra ?? null,
           operadorQr,
           actualizadoEn: new Date().toISOString(),
         })
@@ -163,7 +220,8 @@ export async function POST(request: NextRequest) {
         telefono,
         tokenInscripcion: respuesta.token,
         estado: estadoPendiente,
-        plan: body.soloGuardar ? null : planColumna,
+        plan: body.soloGuardar || compra ? null : planColumna,
+        compraPendiente: compra ?? null,
         operadorQr,
       });
     }

@@ -37,7 +37,8 @@ export async function POST(request: NextRequest) {
   const db = getDb();
   const [suscripcion] = await db.select().from(suscripcionesOneclick).where(eq(suscripcionesOneclick.patente, patente)).limit(1);
   const desde = body.pausar ? "activa" : "suspendida";
-  if (!suscripcion || suscripcion.estado !== desde) {
+  // Una tarjeta guardada solo para compras no tiene renovación que pausar.
+  if (!suscripcion || suscripcion.estado !== desde || suscripcion.soloCompras) {
     return NextResponse.json(
       { ok: false, error: body.pausar ? "No tienes una renovación automática activa para ese vehículo" : "Esa renovación automática no está pausada" },
       { status: 409 }

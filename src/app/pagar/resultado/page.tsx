@@ -40,6 +40,29 @@ const MENSAJES: Record<string, { titulo: string; texto: string; cls: "ok" | "war
     volverHref: "/cliente",
     volverLabel: "Volver a Mi Cuenta",
   },
+  // Compra de tickets guardando la tarjeta (ver /inscripcion/retorno): la
+  // tarjeta quedó guardada pero el cobro no salió.
+  compra_rechazada: {
+    titulo: "Pago rechazado",
+    texto: "Tu tarjeta quedó guardada, pero el banco rechazó el cobro. Puedes intentar de nuevo o pagar con otra tarjeta.",
+    cls: "bad",
+    volverHref: "/",
+    volverLabel: "Volver",
+  },
+  compra_no_cobrada: {
+    titulo: "No se hizo el cobro",
+    texto: "Tu tarjeta quedó guardada, pero esta compra no se cobró. Puedes comprarla de nuevo desde Mi Cuenta.",
+    cls: "warn",
+    volverHref: "/cliente",
+    volverLabel: "Ir a Mi Cuenta",
+  },
+  compra_error: {
+    titulo: "No pudimos confirmar el pago",
+    texto: "Tu tarjeta quedó guardada, pero no pudimos confirmar el cobro con el banco. No lo vuelvas a intentar: lo revisamos y, si se cobró, la compra queda cargada a tu patente.",
+    cls: "warn",
+    volverHref: "/",
+    volverLabel: "Volver",
+  },
   tarjeta_anulada: {
     titulo: "Inscripción cancelada",
     texto: "Cancelaste el proceso antes de completarlo. No se guardó ninguna tarjeta.",

@@ -554,7 +554,9 @@ export default function ClienteInfoModal({ data: c }: { data: Cliente }) {
           "Sin cobro automático (tarjeta guardada)"
         : suscripcion.estado === "cancelada"
           ? "Cancelada"
-          : "Pendiente";
+          : suscripcion.estado === "solo_compras"
+            ? "Solo compras (no renueva)"
+            : "Pendiente";
   const varianteRenovacion: VarianteTile =
     suscripcion?.estado === "activa" ? "indigo" : suscripcion?.estado === "suspendida" || c.renovacionAutoWooDesde ? "amber" : "neutral";
   const tieneRenovacion = !!(suscripcion || c.renovacionAutoWooDesde);

@@ -20,6 +20,9 @@ import Desplegable from "@/components/ui/desplegable";
 
 const ESTADO_LABEL: Record<string, string> = {
   activa: "Activa",
+  // Tarjeta guardada al comprar tickets: cobra compras de un toque, nunca un
+  // plan. Por eso no tiene "Cobrar ahora" ni "Suspender", solo "Cancelar".
+  solo_compras: "Solo compras",
   suspendida: "Suspendida",
   pendiente: "Pendiente",
   cancelada: "Cancelada",
@@ -27,6 +30,7 @@ const ESTADO_LABEL: Record<string, string> = {
 
 const ESTADO_CLASE: Record<string, string> = {
   activa: "ok",
+  solo_compras: "ok",
   suspendida: "warn",
   pendiente: "warn",
   cancelada: "bad",
@@ -124,6 +128,8 @@ export default function SuscripcionesTab() {
       // se ejecutó y no hay intento previo que mirar.
       acciones.push({ label: "Cobrar ahora", disabled: procesandoId === s.id, onClick: () => cobrar(s) });
       acciones.push({ label: "Suspender", disabled: procesandoId === s.id, onClick: () => suspender(s) });
+      acciones.push({ label: "Cancelar", destructive: true, disabled: procesandoId === s.id, onClick: () => cancelar(s) });
+    } else if (s.estado === "solo_compras") {
       acciones.push({ label: "Cancelar", destructive: true, disabled: procesandoId === s.id, onClick: () => cancelar(s) });
     } else if (s.estado === "suspendida") {
       acciones.push({
@@ -240,6 +246,17 @@ export default function SuscripcionesTab() {
                             Cancelar
                           </Button>
                         </>
+                      )}
+                      {s.estado === "solo_compras" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={procesandoId === s.id}
+                          onClick={() => cancelar(s)}
+                        >
+                          Cancelar
+                        </Button>
                       )}
                       {s.estado === "suspendida" && (
                         <>

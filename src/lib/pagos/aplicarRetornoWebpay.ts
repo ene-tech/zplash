@@ -386,7 +386,7 @@ export async function aplicarRetornoWebpay(
 // Inserta los tickets de un pack, regenerando los códigos si alguno choca con
 // uno existente. Se chequean solo los recién generados, no la tabla entera
 // (que se leía completa en cada compra): un choque de 6 caracteres es rarísimo.
-async function insertarTickets(db: DbOrTx, generar: () => Cupon[]) {
+export async function insertarTickets(db: DbOrTx, generar: () => Cupon[]) {
   let tickets = generar();
   while ((await db.select({ codigo: cupones.codigo }).from(cupones).where(inArray(cupones.codigo, tickets.map((t) => t.codigo)))).length) {
     tickets = generar();

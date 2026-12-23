@@ -130,6 +130,7 @@ export default function PagarForm({ precios }: { precios: PreciosPublicos }) {
           err={r.err}
           pagando={r.pagando}
           onPagar={(tipo, datosDocumento) => r.pagar(tipo, undefined, undefined, datosDocumento)}
+          onPagarGuardandoTarjeta={(email) => r.pagarGuardandoTarjeta("lavado_unico", email)}
         />
       )}
 
@@ -162,6 +163,7 @@ export default function PagarForm({ precios }: { precios: PreciosPublicos }) {
           err={r.err}
           pagando={r.pagando}
           onPagar={(tipo, datosDocumento) => r.pagar(tipo, undefined, undefined, datosDocumento)}
+          onPagarGuardandoTarjeta={(email) => r.pagarGuardandoTarjeta(r.item as "promo_2_lavados" | "promo_5_lavados", email)}
         />
       )}
 

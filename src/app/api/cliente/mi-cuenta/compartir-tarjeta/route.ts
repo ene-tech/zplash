@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { leerSesionCliente } from "@/lib/auth/clienteSession";
 import { getClientesByIds } from "@/lib/dataAccess/clientes";
-import { compartirTarjetaOneclick } from "@/lib/dataAccess/oneclick";
+import { compartirTarjetaOneclick, obtenerSuscripcionOneclickCobrablePorPatente } from "@/lib/dataAccess/oneclick";
 import { normPlate } from "@/lib/helpers";
 import { migrarDeWooCommerceLegacy } from "@/lib/pagos";
 
@@ -33,6 +33,13 @@ export async function POST(request: NextRequest) {
   const misPatentes = misClientes.map((c) => normPlate(c.patente));
   if (!misPatentes.includes(patenteOrigen)) {
     return NextResponse.json({ ok: false, error: "Ese vehículo no está en tu cuenta" }, { status: 404 });
+  }
+
+  // Una tarjeta de solo compras guardada con otro correo no es de esta sesión
+  // (ver cobrarCompraOneclick): no se reparte a sus otros autos.
+  const origen = await obtenerSuscripcionOneclickCobrablePorPatente(patenteOrigen);
+  if (origen?.soloCompras && origen.email.trim().toLowerCase() !== sesion.email.trim().toLowerCase()) {
+    return NextResponse.json({ ok: false, error: "Esa tarjeta la guardó otra persona" }, { status: 403 });
   }
 
   const destinos = misPatentes.filter((p) => p !== patenteOrigen);

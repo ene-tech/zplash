@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { clientes, cobrosOneclick, suscripcionesOneclick, ventas } from "@/db/schema";
+import { clientes, cobrosOneclick, comprasOneclick, suscripcionesOneclick, ventas } from "@/db/schema";
 import {
   conservaTarjetaAlReinscribir,
   diasVencido,
@@ -17,7 +17,16 @@ import {
 import { enlazarAtribucionOneclick, enlazarAtribucionOneclickReciente } from "@/lib/atribucion/guardar";
 import { buscarClientePorPatente, registrarAceptacionPoliticas } from "@/lib/dataAccess/clientes";
 import { calcularOfertasPlanDeCliente } from "@/lib/dataAccess/ofertasPlan";
-import { cobrarOfertaOneclick, cobrarSuscripcion, migrarDeWooCommerceLegacy, otorgarTicketReactivacion } from "@/lib/pagos";
+import {
+  cobrarCompraOneclick,
+  cobrarOfertaOneclick,
+  cobrarSuscripcion,
+  ErrorCompraOneclick,
+  esConceptoCompraOneclick,
+  migrarDeWooCommerceLegacy,
+  MSG_LAVADO_SIN_CONFIRMAR,
+  otorgarTicketReactivacion,
+} from "@/lib/pagos";
 import { oneclickInscription } from "@/lib/transbank";
 
 export const runtime = "nodejs";
@@ -62,6 +71,11 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
   // suspendida/pausada) a propósito, así que el estado no sirve para saber si
   // hay algo en vuelo — el token con el que la encontramos ya lo dice.
   const conservaTarjeta = conservaTarjetaAlReinscribir(suscripcion);
+  // Compra de tickets en /pagar con "guardar mi tarjeta" (ver /inscribir): la
+  // tarjeta queda solo para compras y se cobra esa compra al volver. /inscribir
+  // no la deja pasar sobre una tarjeta viva, así que acá nunca conserva una.
+  const compra =
+    esSoloTarjeta && !conservaTarjeta && esConceptoCompraOneclick(suscripcion.compraPendiente) ? suscripcion.compraPendiente : null;
   if (suscripcion.estado !== "pendiente" && !esSoloTarjeta && !conservaTarjeta) {
     // Ya procesado (doble callback): no repetir el cobro inmediato. Si el
     // primero alcanzó a cobrar pero no a unir la campaña, se reintenta: solo
@@ -88,6 +102,10 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
             : esSoloTarjeta
               ? INSCRIPCION_FALLIDA.soloTarjeta
               : INSCRIPCION_FALLIDA.plan,
+        compraPendiente: null,
+        // Una de solo compras no cobra plan: el que escribió /inscribir para
+        // este intento no queda (lo pudo pedir cualquiera con la patente).
+        ...(suscripcion.soloCompras ? { plan: null } : {}),
         actualizadoEn: new Date().toISOString(),
       })
       // Solo si la inscripción sigue en vuelo: si Transbank avisa dos veces a
@@ -96,18 +114,69 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
       .where(and(eq(suscripcionesOneclick.id, suscripcion.id), eq(suscripcionesOneclick.tokenInscripcion, suscripcion.tokenInscripcion!)));
   }
 
+  // "Mis tarjetas" habla de guardar una tarjeta; la compra de tickets, de un pago.
+  const mensajesDeTarjeta = esSoloTarjeta && !compra;
   let resultado: { response_code: number; tbk_user?: string; authorization_code?: string; card_type?: string; card_number?: string };
   try {
     resultado = await oneclickInscription().finish(tbkToken);
   } catch (error) {
     console.error("Error confirmando inscripción Oneclick", error);
     await inscripcionFallida();
-    return redirectResultado(origin, esSoloTarjeta ? "tarjeta_error" : "error");
+    return redirectResultado(origin, mensajesDeTarjeta ? "tarjeta_error" : "error");
   }
 
   if (resultado.response_code !== 0 || !resultado.tbk_user) {
     await inscripcionFallida();
-    return redirectResultado(origin, esSoloTarjeta ? "tarjeta_anulada" : "anulado");
+    return redirectResultado(origin, mensajesDeTarjeta ? "tarjeta_anulada" : "anulado");
+  }
+
+  if (compra) {
+    // Ni aceptación del X5, ni políticas de plan, ni migración de Woo, ni fecha
+    // de cobro: esta tarjeta no renueva nada (ver soloCompras). Solo queda lista
+    // para comprar de un toque, empezando por esta compra.
+    const activadas = await db
+      .update(suscripcionesOneclick)
+      .set({
+        username: suscripcion.patente,
+        tbkUser: resultado.tbk_user,
+        cardTipo: resultado.card_type || null,
+        cardUltimosDigitos: resultado.card_number || null,
+        estado: "activa",
+        proximoCobro: null,
+        soloCompras: true,
+        compraPendiente: null,
+        tokenInscripcion: null,
+        actualizadoEn: new Date().toISOString(),
+      })
+      .where(and(eq(suscripcionesOneclick.id, suscripcion.id), eq(suscripcionesOneclick.tokenInscripcion, suscripcion.tokenInscripcion!)))
+      .returning({ id: suscripcionesOneclick.id });
+    if (!activadas.length) return redirectResultado(origin, "compra_error");
+    try {
+      const { estado, buyOrder } = await cobrarCompraOneclick({ patente: suscripcion.patente, concepto: compra, trasInscribir: true });
+      if (estado !== "aprobada" || !buyOrder) return redirectResultado(origin, "compra_rechazada");
+      // Como el primer cobro de un plan: la venta queda con el operador del QR
+      // y la campaña de la que vino (guardarAtribucionPendiente en /inscribir).
+      try {
+        const [hecha] = await db
+          .select({ ventaId: comprasOneclick.ventaId })
+          .from(comprasOneclick)
+          .where(eq(comprasOneclick.id, buyOrder))
+          .limit(1);
+        if (hecha?.ventaId) {
+          if (suscripcion.operadorQr) await db.update(ventas).set({ operadorQr: suscripcion.operadorQr }).where(eq(ventas.id, hecha.ventaId));
+          await enlazarAtribucionOneclick(suscripcion.id, { buyOrder, ventaId: hecha.ventaId });
+        }
+      } catch (error) {
+        console.error("No se pudo atribuir la compra con tarjeta guardada", suscripcion.patente, buyOrder, error);
+      }
+      return redirectResultado(origin, "ok", buyOrder);
+    } catch (error) {
+      console.error("Error en la compra tras inscribir la tarjeta", suscripcion.patente, compra, error);
+      // Un rechazo de negocio (el descuento cubre el total, el pack se apagó)
+      // no cobró nada: no se le dice "si se cobró, lo revisamos".
+      const sinCobro = error instanceof ErrorCompraOneclick && error.message !== MSG_LAVADO_SIN_CONFIRMAR;
+      return redirectResultado(origin, sinCobro ? "compra_no_cobrada" : "compra_error");
+    }
   }
 
   // Consentimiento del cliente del ilimitado viejo: la pantalla le mostró el
@@ -169,6 +238,11 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
         cardUltimosDigitos: resultado.card_number || null,
         estado: conservaTarjeta ? suscripcion.estado : "activa",
         proximoCobro,
+        // Una tarjeta nueva desde "Mis tarjetas" es para la renovación
+        // automática; cambiar la tarjeta de una que ya existía conserva su
+        // papel (la de solo compras sigue siendo solo para compras).
+        soloCompras: conservaTarjeta ? suscripcion.soloCompras : false,
+        compraPendiente: null,
         tokenInscripcion: null,
         actualizadoEn: new Date().toISOString(),
       })
@@ -196,6 +270,9 @@ async function procesarRetorno(origin: string, tbkToken: string | null): Promise
       cardUltimosDigitos: resultado.card_number || null,
       estado: "activa",
       proximoCobro: activada.proximoCobro,
+      // Contrató un plan con esta tarjeta: desde ahora sí renueva.
+      soloCompras: false,
+      compraPendiente: null,
       tokenInscripcion: null,
       actualizadoEn: new Date().toISOString(),
     })

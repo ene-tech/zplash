@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LAVADO_UNICO_WEB_TIPO } from "@/lib/helpers";
+import { LAVADO_UNICO_WEB_TIPO, PROMOS_LAVADOS } from "@/lib/helpers";
 
 // Lo que se fija acá: el cobro de un toque del link del SMS nunca cobra dos
 // veces (un lavado pagado por link, sea por el toque o por Webpay; un intento
@@ -58,6 +58,13 @@ vi.mock("./aplicarPagoAprobado", () => ({
     return Promise.resolve({ vencimiento: null });
   },
 }));
+const tickets: Record<string, unknown>[] = [];
+vi.mock("./aplicarRetornoWebpay", () => ({
+  insertarTickets: (_db: unknown, generar: () => Record<string, unknown>[]) => {
+    tickets.push(...generar());
+    return Promise.resolve();
+  },
+}));
 const autorizarCobro = vi.fn((..._args: unknown[]) => Promise.resolve<{ response_code?: number; authorization_code?: string } | null>({ response_code: 0, authorization_code: "a1" }));
 let estadoTransbank: { response_code?: number; authorization_code?: string } | null = null;
 vi.mock("./oneclickCobro", () => ({
@@ -66,7 +73,7 @@ vi.mock("./oneclickCobro", () => ({
   consultarCobro: () => Promise.resolve(estadoTransbank),
 }));
 
-import { cobrarLavadoOneclick } from "./cobrarLavadoOneclick";
+import { cobrarCompraOneclick, cobrarLavadoOneclick } from "./cobrarLavadoOneclick";
 
 const link = {
   codigo: "K7P2QXAB",
@@ -83,6 +90,7 @@ const cortada = (codigoLink: string) => ({
   patente: "ABCD12",
   monto: 9990,
   cuponCodigo: null,
+  concepto: "lavado_unico",
   codigoLink,
   suscripcionId: "s1",
   creadoEn: new Date().toISOString(),
@@ -96,6 +104,7 @@ describe("cobrarLavadoOneclick", () => {
     updates.length = 0;
     inserts.length = 0;
     pagosAplicados.length = 0;
+    tickets.length = 0;
     suscripcion = { id: "s1", patente: "ABCD12", username: "ABCD12", tbkUser: "tbk1", email: "c@x.cl", telefono: "+56911112222" };
     cupon = null;
     estadoTransbank = null;
@@ -184,5 +193,125 @@ describe("cobrarLavadoOneclick", () => {
     await expect(cobrarLavadoOneclick(link)).rejects.toThrow(/tarjeta guardada/);
     await expect(cobrarLavadoOneclick({ ...link, nonGrato: true })).rejects.toThrow();
     expect(autorizarCobro).not.toHaveBeenCalled();
+  });
+});
+
+// Mi Cuenta (con sesión, sin link): el lavado y los packs de tickets. Orden de
+// las lecturas: compras en curso (reconciliación), reserva en curso, precios
+// y, si es pack, la ficha (correo de los tickets).
+describe("cobrarCompraOneclick desde Mi Cuenta", () => {
+  const precioPack4 = [{ plan: PROMOS_LAVADOS.promo_5_lavados.key, normal: 19990, promo: 0 }];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    respuestas = [];
+    updates.length = 0;
+    inserts.length = 0;
+    pagosAplicados.length = 0;
+    tickets.length = 0;
+    suscripcion = { id: "s1", patente: "ABCD12", username: "ABCD12", tbkUser: "tbk1", email: "c@x.cl", telefono: "+56911112222" };
+    cupon = null;
+    estadoTransbank = null;
+  });
+
+  it("cobra el pack de 4 sin cupón, deja la venta del pack y sus 4 tickets para la patente", async () => {
+    cupon = { codigo: "VUELVE1", valor: 3000, esPorcentaje: false };
+    respuestas = [[], [], [], precioPack4, [{ email: "ficha@x.cl" }]];
+
+    const { estado } = await cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados" });
+
+    expect(estado).toBe("aprobada");
+    expect(autorizarCobro).toHaveBeenCalledWith("ABCD12", "tbk1", expect.any(String), 19990);
+    expect(inserts).toEqual([expect.objectContaining({ concepto: "promo_5_lavados", codigoLink: null, cuponCodigo: null, monto: 19990 })]);
+    expect(pagosAplicados).toEqual([
+      expect.objectContaining({ monto: 19990, cuponCodigo: null, esServicioAdicional: true, tipoVentaNuevo: `${PROMOS_LAVADOS.promo_5_lavados.key} (Web)` }),
+    ]);
+    expect(tickets).toHaveLength(4);
+    expect(tickets.every((t) => t.patenteAsignada === "ABCD12" && t.email === "ficha@x.cl" && t.valor === Math.round(19990 / 4))).toBe(true);
+  });
+
+  it("los tickets quedan con el correo de quien compra desde Mi Cuenta", async () => {
+    respuestas = [[], [], [], precioPack4, [{ email: "ficha@x.cl" }]];
+
+    await cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados", emailSesion: "Sesion@X.cl" });
+
+    expect(tickets).toHaveLength(4);
+    expect(tickets.every((t) => t.email === "sesion@x.cl")).toBe(true);
+  });
+
+  it("una tarjeta solo para compras guardada por otro correo no se cobra desde otra sesión ni desde el link", async () => {
+    suscripcion = { ...suscripcion, soloCompras: true, email: "pagador@x.cl" };
+
+    await expect(cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados", emailSesion: "dueno-ficha@x.cl" })).rejects.toThrow(
+      /la guardó otra persona/
+    );
+    await expect(cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados" })).rejects.toThrow(/la guardó otra persona/);
+    expect(autorizarCobro).not.toHaveBeenCalled();
+    expect(inserts).toEqual([]);
+  });
+
+  it("la tarjeta solo para compras sí la cobra quien la guardó, y tras inscribirla", async () => {
+    suscripcion = { ...suscripcion, soloCompras: true, email: "pagador@x.cl" };
+    respuestas = [[], [], [], precioPack4, [{ email: "ficha@x.cl" }]];
+
+    const { estado } = await cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados", emailSesion: " PAGADOR@x.cl " });
+    expect(estado).toBe("aprobada");
+
+    respuestas = [[], [], [], precioPack4, [{ email: "ficha@x.cl" }]];
+    tickets.length = 0;
+    const r2 = await cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados", trasInscribir: true });
+    expect(r2.estado).toBe("aprobada");
+    // Los tickets del pack son de quien pagó, no del correo de la ficha.
+    expect(tickets.every((t) => t.email === "pagador@x.cl")).toBe(true);
+  });
+
+  it("la misma compra aprobada hace menos de un minuto no se cobra otra vez (doble toque)", async () => {
+    respuestas = [[], [], [{ id: "co-recien" }]];
+
+    await expect(cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados", emailSesion: "c@x.cl" })).rejects.toThrow(/ya se hizo recién/);
+    expect(autorizarCobro).not.toHaveBeenCalled();
+    expect(inserts).toEqual([]);
+  });
+
+  it("un pack apagado ($0 o sin fila de precio) no se cobra", async () => {
+    respuestas = [[], [], [], []];
+
+    await expect(cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_2_lavados" })).rejects.toThrow(/no está disponible/);
+    expect(autorizarCobro).not.toHaveBeenCalled();
+  });
+
+  it("el lavado sin link no mira los links del SMS y cobra el precio con el descuento", async () => {
+    cupon = { codigo: "VUELVE1", valor: 3000, esPorcentaje: false };
+    respuestas = [[], [], [], []];
+
+    const { estado } = await cobrarCompraOneclick({ patente: "ABCD12", concepto: "lavado_unico" });
+
+    expect(estado).toBe("aprobada");
+    expect(autorizarCobro).toHaveBeenCalledWith("ABCD12", "tbk1", expect.any(String), 6990);
+    expect(tickets).toEqual([]);
+  });
+
+  it("un pack cortado que el banco sí cobró se aplica con sus tickets antes de cobrar lo nuevo", async () => {
+    const packCortado = { ...cortada("x"), codigoLink: null, concepto: "promo_5_lavados", monto: 19990 };
+    respuestas = [[packCortado], contacto, [{ email: "ficha@x.cl" }], [{ id: "otro-en-curso" }]];
+    estadoTransbank = { response_code: 0, authorization_code: "a9" };
+
+    // Lo nuevo choca con otra reserva en curso: se frena sin cobrar, pero lo
+    // cortado ya quedó aplicado con sus 4 tickets.
+    await expect(cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados" })).rejects.toThrow(/No pudimos confirmar/);
+    expect(pagosAplicados).toEqual([expect.objectContaining({ ventaId: "oc-cocortado", tipoVentaNuevo: `${PROMOS_LAVADOS.promo_5_lavados.key} (Web)` })]);
+    expect(tickets).toHaveLength(4);
+    expect(autorizarCobro).not.toHaveBeenCalled();
+  });
+
+  it("rechazo del banco en un pack: sin venta ni tickets", async () => {
+    respuestas = [[], [], [], precioPack4];
+    autorizarCobro.mockResolvedValueOnce({ response_code: -1 });
+
+    const { estado } = await cobrarCompraOneclick({ patente: "ABCD12", concepto: "promo_5_lavados" });
+
+    expect(estado).toBe("rechazada");
+    expect(pagosAplicados).toEqual([]);
+    expect(tickets).toEqual([]);
   });
 });

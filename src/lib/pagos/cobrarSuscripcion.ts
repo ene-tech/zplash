@@ -143,7 +143,13 @@ export async function aplicarCobroRecuperado(tx: Tx, suscripcion: SuscripcionOne
     .where(eq(cobrosOneclick.id, cobro.id));
   await tx
     .update(suscripcionesOneclick)
-    .set({ proximoCobro: proximoCobroTrasPago(vencimiento, suscripcion.proximoCobro), actualizadoEn: new Date().toISOString() })
+    // soloCompras: false = se pagó un plan con esta tarjeta (ver la rama
+    // aprobada de cobrarSuscripcion): desde ahí renueva.
+    .set({
+      proximoCobro: proximoCobroTrasPago(vencimiento, suscripcion.proximoCobro),
+      soloCompras: false,
+      actualizadoEn: new Date().toISOString(),
+    })
     .where(eq(suscripcionesOneclick.id, suscripcion.id));
 }
 
@@ -215,6 +221,11 @@ export async function cobrarSuscripcion(
   const tbkUser = suscripcion.tbkUser;
   if (!tbkUser) {
     throw new Error("Suscripción sin tbkUser, no se puede cobrar");
+  }
+  // Segunda barrera (la primera es el WHERE del cron): una tarjeta guardada
+  // solo para compras nunca se cobra un plan sin alguien que lo pida.
+  if (suscripcion.soloCompras && opciones.sinCliente) {
+    return { estado: "en_espera" };
   }
 
   // Todo el ciclo (chequeo de "¿ya se cobró?", el cargo a Transbank y las
@@ -531,6 +542,9 @@ export async function cobrarSuscripcion(
         // acciones para ese estado). La rama que despausa en el cron no alcanza:
         // exige !requiereValidacionX5, que para estos clientes sigue siendo true.
         ...(suscripcion.estado === "pausada_validacion_x5" ? { estado: "activa" } : {}),
+        // Pagó un plan con esta tarjeta (alguien lo pidió: el cron no llega
+        // acá con una de solo compras): desde ahora renueva.
+        ...(estado === "aprobada" ? { soloCompras: false } : {}),
       })
       .where(eq(suscripcionesOneclick.id, suscripcion.id));
 

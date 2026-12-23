@@ -56,6 +56,9 @@ export async function GET(request: NextRequest) {
     .where(
       and(
         inArray(suscripcionesOneclick.estado, ["activa", "pausada_validacion_x5"]),
+        // Tarjeta guardada al comprar tickets: no es renovación automática, el
+        // cron nunca le cobra ni le agenda un plan (ver soloCompras).
+        eq(suscripcionesOneclick.soloCompras, false),
         or(
           lte(suscripcionesOneclick.proximoCobro, ahora),
           and(isNull(suscripcionesOneclick.proximoCobro), gt(clientes.vencimiento, ahora))

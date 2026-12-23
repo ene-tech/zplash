@@ -1,4 +1,4 @@
-import { integer, jsonb, numeric, pgTable, text } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, numeric, pgTable, text } from "drizzle-orm/pg-core";
 import { clientes } from "./clientes";
 import { timestamptz } from "./shared";
 import { ventas } from "./ventas";
@@ -128,6 +128,17 @@ export const suscripcionesOneclick = pgTable("suscripciones_oneclick", {
   // /inscribir; cobrarSuscripcion cobra el precio de ese plan y lo deja en la
   // ficha. Ver planDeSuscripcion.
   plan: text("plan"),
+  // Tarjeta guardada al comprar tickets en /pagar (casilla "guardar mi tarjeta
+  // para próximas compras", dic-2026): sirve para comprar de un toque desde Mi
+  // Cuenta, pero NO es renovación automática. El cron de cobro nunca le cobra
+  // un plan y nada la cuenta como "tiene cobro automático". Vuelve a false
+  // cuando el cliente contrata un plan con esa tarjeta o la guarda desde "Mis
+  // tarjetas" para renovar.
+  soloCompras: boolean("solo_compras").notNull().default(false),
+  // Compra que /inscripcion/retorno cobra apenas Transbank confirma la tarjeta
+  // ("lavado_unico" | "promo_2_lavados" | "promo_5_lavados", ver
+  // cobrarCompraOneclick). La escribe /inscribir y el retorno la limpia.
+  compraPendiente: text("compra_pendiente"),
   creadoEn: timestamptz("creado_en").notNull().defaultNow(),
   actualizadoEn: timestamptz("actualizado_en"),
 });
@@ -152,9 +163,10 @@ export const cobrosOneclick = pgTable("cobros_oneclick", {
   creadoEn: timestamptz("creado_en").notNull().defaultNow(),
 });
 
-// Compras sueltas (hoy: un lavado único) cobradas con un toque contra la
-// tarjeta que la patente ya tiene inscrita en Oneclick, desde el link personal
-// de un SMS (/v/[codigo], ver cobrarLavadoOneclick). Van APARTE de
+// Compras sueltas (un lavado único o un pack de 2/4 tickets) cobradas con un
+// toque contra la tarjeta que la patente ya tiene inscrita en Oneclick, desde
+// el link personal de un SMS (/v/[codigo], solo lavado) o desde Mi Cuenta (ver
+// cobrarCompraOneclick). Van APARTE de
 // cobrosOneclick a propósito: esa tabla es la mensualidad del plan, y
 // cobrarSuscripcion/cobrarOfertaOneclick leen cualquier cobro aprobado del
 // ciclo como "el mes ya está pagado" y reconcilian sus en_curso como plan. Un
@@ -165,7 +177,7 @@ export const comprasOneclick = pgTable("compras_oneclick", {
   suscripcionId: text("suscripcion_id").references(() => suscripcionesOneclick.id, { onDelete: "set null" }),
   // mensajes_sms.codigo_baja del link que la originó: un cobro aprobado por link.
   codigoLink: text("codigo_link"),
-  concepto: text("concepto").notNull(), // "lavado_unico"
+  concepto: text("concepto").notNull(), // "lavado_unico" | "promo_2_lavados" | "promo_5_lavados"
   monto: numeric("monto", { mode: "number" }).notNull(),
   cuponCodigo: text("cupon_codigo"),
   estado: text("estado").notNull(), // en_curso|aprobada|rechazada

@@ -318,13 +318,21 @@ export async function GET() {
       // un plan vigente la deja "activa" (guardada, lista para usarse) pero
       // sin ningún cobro programado, ver /inscripcion/retorno.
       proximoCobro: t.proximoCobro,
+      // Guardada al comprar tickets: sirve para comprar de un toque, no renueva
+      // el plan (ver suscripcionesOneclick.soloCompras).
+      soloCompras: t.soloCompras,
+      // De solo compras y guardada con otro correo: no se puede gastar desde
+      // esta sesión (ver cobrarCompraOneclick), así que no se ofrece de un toque.
+      ajena: t.soloCompras && t.email.trim().toLowerCase() !== sesion.email.trim().toLowerCase(),
     })),
     // Clientes con renovación automática detectada en pedidos de WooCommerce
     // Subscriptions (ver renovacionAutoWooDesde) que todavía no tienen una
     // suscripción Oneclick propia activa — si ya migraron a esta app no hace
     // falta mostrarles también la tarjeta del sistema anterior.
     renovacionesLegacy: clientesEncontrados
-      .filter((c) => c.renovacionAutoWooDesde && !tarjetasRows.some((t) => t.patente === c.patente && t.estado === "activa"))
+      .filter(
+        (c) => c.renovacionAutoWooDesde && !tarjetasRows.some((t) => t.patente === c.patente && t.estado === "activa" && !t.soloCompras)
+      )
       .map((c) => ({ patente: c.patente, desde: c.renovacionAutoWooDesde as string })),
     // Promociones por patente (renovación anticipada, reactivación, upgrade
     // a Promo 4 Lavados) — ver @/lib/helpers/ofertasPlan.

@@ -146,6 +146,51 @@ export function usePagarForm() {
     }
   }
 
+  // Lavado o pack con la casilla "guardar mi tarjeta": en vez de Webpay se
+  // inscribe la tarjeta en Oneclick (solo para compras, sin plan) y el retorno
+  // cobra esta compra (ver /api/pagos/oneclick/inscribir, `compra`). Si la
+  // patente ya tiene una tarjeta guardada, se paga por Webpay como siempre:
+  // desde /pagar no se puede reemplazar una tarjeta ajena.
+  async function pagarGuardandoTarjeta(tipo: "lavado_unico" | "promo_2_lavados" | "promo_5_lavados", correo: string) {
+    const p = normPlate(patente);
+    if (!isValidPatente(p)) {
+      setErr("Patente inválida. Ej: AB1234 o ABCD12.");
+      return;
+    }
+    if (!isValidEmail(correo.trim())) {
+      setErr("Escribe tu correo para guardar la tarjeta.");
+      return;
+    }
+    const errTel = errorCelular(telefono);
+    if (errTel) {
+      setErr(errTel);
+      return;
+    }
+    setErr("");
+    setPagando(tipo);
+    try {
+      const res = await fetch("/api/pagos/oneclick/inscribir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ patente: p, email: correo.trim(), telefono, compra: tipo, operador: params.get("op") || undefined }),
+      });
+      const data = await res.json();
+      if (res.status === 409 && data.usarWebpay) {
+        await pagar(tipo, undefined, undefined, { tipoDocumento: "Boleta" });
+        return;
+      }
+      if (!res.ok) {
+        setErr(data.error || "No se pudo iniciar el pago");
+        setPagando(null);
+        return;
+      }
+      redirigirAInscripcionOneclick(data.url, data.token, true);
+    } catch {
+      setErr("Sin conexión. Intenta de nuevo.");
+      setPagando(null);
+    }
+  }
+
   function elegirServicio(id: string, nombre: string, precio: number) {
     setErr("");
     setAccionServicio({ id, nombre, precio });
@@ -216,6 +261,7 @@ export function usePagarForm() {
     accionServicio,
     buscar,
     pagar,
+    pagarGuardandoTarjeta,
     elegirServicio,
     cancelarServicio,
     confirmarServicio,
