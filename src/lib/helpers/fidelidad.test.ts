@@ -24,9 +24,21 @@ describe("tarjetaFidelidad", () => {
   });
 
   it("parte el 19-dic-2026 en hora de Chile", () => {
-    // 23:30 del 18 en Chile ya es 19 en UTC: no entra.
-    expect(tarjetaFidelidad([{ fecha: "2026-12-19T02:30:00Z" }]).sellos).toBe(2);
+    // 23:30 del 18 en Chile ya es 19 en UTC: no da sello, y lo deja de antiguo.
+    expect(tarjetaFidelidad([{ fecha: "2026-12-19T02:30:00Z" }]).sellos).toBe(0);
     expect(tarjetaFidelidad([{ fecha: "2026-12-19T12:00:00Z" }]).sellos).toBe(3);
+  });
+
+  it("el cliente antiguo (pasó antes del 19-dic-2026) parte en 0 y llena con el lavado 10", () => {
+    const antes = { fecha: "2026-11-02T15:00:00Z" };
+    expect(tarjetaFidelidad([antes])).toEqual({ sellos: 0, completas: 0 });
+    expect(tarjetaFidelidad([antes, ...lavados(9)])).toEqual({ sellos: 9, completas: 0 });
+    expect(tarjetaFidelidad([antes, ...lavados(10)])).toEqual({ sellos: 10, completas: 1 });
+  });
+
+  it("una garantía o una cita de antes no lo hacen antiguo", () => {
+    expect(tarjetaFidelidad([{ fecha: "2026-11-02T15:00:00Z", esGarantia: true }]).sellos).toBe(2);
+    expect(tarjetaFidelidad([{ fecha: "2026-11-02T15:00:00Z", citaId: "c1" }]).sellos).toBe(2);
   });
 });
 
@@ -41,5 +53,10 @@ describe("cierresFidelidad", () => {
   it("lo que no da sello no corre la cuenta", () => {
     const garantia = { id: "g", fecha: "2026-12-20T14:00:00Z", esGarantia: true };
     expect(cierresFidelidad([garantia, ...conId(8)])).toEqual(["i8"]);
+  });
+
+  it("el del cliente antiguo es el lavado 10 y el 20", () => {
+    const antes = { id: "viejo", fecha: "2026-11-02T15:00:00Z" };
+    expect(cierresFidelidad([antes, ...conId(20)])).toEqual(["i10", "i20"]);
   });
 });

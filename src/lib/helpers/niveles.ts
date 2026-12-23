@@ -6,7 +6,9 @@
 // VIP $40.000); ese día el dueño la pasó a pasadas (Bronce hasta 4, Plata 5-9,
 // Oro 10-15, VIP 16+) y el 22-dic-2026 la volvió a gasto con los mismos cortes,
 // cada lavado a $9.990 (primero a $10.000, corregido el mismo día): Plata desde
-// $49.950, Oro desde $99.900 y VIP desde $159.840.
+// $49.950, Oro desde $99.900 y VIP desde $159.840. Del 20 al 22-dic-2026 nadie
+// bajaba de Plata (piso de partida); desde el 23-dic-2026 cada uno tiene la
+// categoría que le da su gasto, pedido del dueño.
 //
 // Qué suma (ver cuentaParaNivel): todo lo de lavado — lavado único del mesón y
 // de la web, packs, promos, VIP, upgrades, chasis y cuotas de plan — con
@@ -40,11 +42,6 @@ export const NIVELES: readonly Nivel[] = [
 ];
 
 export const DIAS_VENTANA_NIVEL = 90;
-
-/** El dueño puso a todos en Plata para partir (20-dic-2026). Nadie baja de ahí
- * hasta haber tenido una ventana completa desde ese día: desde el 19-mar-2027
- * manda solo el gasto, y quien tenga menos del corte de Plata pasa a Bronce. */
-export const PARTIDA_EN_PLATA = "2026-12-20";
 
 /** Los lotes de tickets que Administración le vende a una empresa. El Pack de
  * Tickets que el cliente compra en la web sí es gasto suyo. */
@@ -133,13 +130,6 @@ export interface EstadoNivel {
   avance: number;
 }
 
-/** El nivel que corresponde al gasto de la ventana, con el piso de Plata
- * mientras dure la partida (ver PARTIDA_EN_PLATA). */
-function nivelVigente(gasto: number, ahora: Date): Nivel {
-  const enPartida = inicioVentanaNivel(ahora) < PARTIDA_EN_PLATA;
-  return nivelPorGasto(enPartida ? Math.max(gasto, NIVELES[1].desde) : gasto);
-}
-
 /** Nivel de cada ficha de la base de una sola pasada, para filtrar listas
  * largas: llamar estadoNivel por ficha recorrería todas las ventas miles de
  * veces. Mismo criterio que estadoNivel + fichasDeLaCuenta: las fichas con el
@@ -163,14 +153,14 @@ export function nivelesPorFicha(
   for (const c of clientes) {
     const correo = correoDeCuenta(c.email);
     const gasto = correo ? (gastoCorreo.get(correo) ?? 0) : (gastoFicha.get(c.id) ?? 0);
-    niveles.set(c.id, nivelVigente(Math.max(0, gasto), ahora).id);
+    niveles.set(c.id, nivelPorGasto(Math.max(0, gasto)).id);
   }
   return niveles;
 }
 
 export function estadoNivel(ventas: readonly VentaNivel[], ahora: Date = new Date()): EstadoNivel {
   const gasto = gastoVentana(ventas, ahora);
-  const nivel = nivelVigente(gasto, ahora);
+  const nivel = nivelPorGasto(gasto);
   const siguiente = NIVELES[NIVELES.indexOf(nivel) + 1] ?? null;
   if (!siguiente) return { nivel, gasto, siguiente: null, faltaParaSubir: 0, avance: 1 };
   return {

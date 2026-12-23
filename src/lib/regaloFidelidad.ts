@@ -57,20 +57,20 @@ export async function emitirRegalosFidelidad(clienteIds: string[]): Promise<numb
       // Candado por cuenta: dos autos del mismo correo que pasan a la vez no
       // emiten dos regalos por la misma tarjeta.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"fidelidad:" + email}))`);
-      const deLaCuenta = and(
-        inArray(
-          ingresos.clienteId,
-          tx
-            .select({ id: clientes.id })
-            .from(clientes)
-            .where(and(sql`lower(trim(${clientes.email})) = ${email}`, isNotNull(clientes.patente)))
-        ),
-        gte(ingresos.fecha, inicioDelDiaSantiago(FIDELIDAD_DESDE))
+      const deSusAutos = inArray(
+        ingresos.clienteId,
+        tx
+          .select({ id: clientes.id })
+          .from(clientes)
+          .where(and(sql`lower(trim(${clientes.email})) = ${email}`, isNotNull(clientes.patente)))
       );
+      const deLaCuenta = and(deSusAutos, gte(ingresos.fecha, inicioDelDiaSantiago(FIDELIDAD_DESDE)));
+      // Todo el historial: con lo de antes de FIDELIDAD_DESDE se sabe si la
+      // cuenta es antigua y parte sin los 2 sellos (ver sellosDePartida).
       const lavados = await tx
         .select({ id: ingresos.id, fecha: ingresos.fecha, esGarantia: ingresos.esGarantia, citaId: ingresos.citaId })
         .from(ingresos)
-        .where(deLaCuenta);
+        .where(deSusAutos);
       if (!cierresFidelidad(lavados).length) return 0;
       const deSusLavados = inArray(
         cupones.id,

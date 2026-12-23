@@ -99,15 +99,10 @@ describe("niveles", () => {
     expect(top).toMatchObject({ siguiente: null, faltaParaSubir: 0, avance: 1 });
   });
 
-  it("todos parten en Plata, y desde el 19-mar-2027 manda el gasto", () => {
-    const dia = (d: string) => new Date(`${d}T15:00:00Z`);
-    const una = [venta(10_000, { fecha: "2027-03-10T12:00:00-03:00" })];
-    const partida = estadoNivel(una, dia("2027-03-18"));
-    expect(partida).toMatchObject({ gasto: 10_000, faltaParaSubir: 89_900, avance: 0 });
-    expect(partida.nivel.id).toBe("plata");
-    expect(partida.siguiente?.id).toBe("oro");
-    expect(estadoNivel([], dia("2026-12-22")).nivel.id).toBe("plata");
-    expect(estadoNivel(una, dia("2027-03-19"))).toMatchObject({ nivel: { id: "bronce" }, faltaParaSubir: 39_950 });
+  it("sin piso de Plata: cada uno tiene la categoría de su gasto", () => {
+    const hoy = new Date("2026-12-23T15:00:00Z");
+    expect(estadoNivel([], hoy)).toMatchObject({ nivel: { id: "bronce" }, faltaParaSubir: 49_950 });
+    expect(estadoNivel([venta(10_000, { fecha: "2026-12-20T12:00:00-03:00" })], hoy).nivel.id).toBe("bronce");
   });
 });
 
@@ -136,7 +131,7 @@ describe("nivelesPorFicha", () => {
     expect(Object.fromEntries(niveles)).toEqual({ a: "oro", b: "oro", c: "bronce", d: "plata", e: "bronce" });
   });
 
-  it("respeta el piso de Plata de la partida", () => {
-    expect(nivelesPorFicha([{ id: "a" }], [], new Date("2026-12-22T15:00:00Z")).get("a")).toBe("plata");
+  it("sin gasto es Bronce, también en los primeros días", () => {
+    expect(nivelesPorFicha([{ id: "a" }], [], new Date("2026-12-23T15:00:00Z")).get("a")).toBe("bronce");
   });
 });
