@@ -85,10 +85,12 @@ export default function DesgloseCosto({ materias, consumos, totalPropias, deFabr
                   suave
                 />
               )}
+              {(deFabrica.length > 0 || totalMateriasFabrica > 0) && <Fila label="Subtotal materias primas" valor={totalMateriasFabrica} fuerte />}
               {conMaquila.length > 0 && <Grupo titulo="Maquila" />}
               {conMaquila.map((l, i) => (
-                <Fila key={i} label={l.nombre} cantidad={`${fmtCantidad(l.unidades)} un`} precio={Math.round(l.maquila / l.unidades)} valor={l.maquila} />
+                <Fila key={i} label={`Maquila ${l.nombre}`} cantidad={`${fmtCantidad(l.unidades)} un`} precio={Math.round(l.maquila / l.unidades)} valor={l.maquila} />
               ))}
+              {conMaquila.length > 0 && <Fila label="Subtotal maquila" valor={totalMaquila} fuerte />}
             </TableBody>
             <TableFooter>
               <Fila label="Neto" valor={neto} />
