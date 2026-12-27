@@ -130,12 +130,21 @@ export async function cargarFabricacion(): Promise<DatosFabricacion | { error: s
       db.select().from(movimientosMateriaPrima).orderBy(desc(movimientosMateriaPrima.fecha)).limit(1000),
     ]);
     const recIds = recs.map((r) => r.id);
-    const [lineas, deFabrica] = recIds.length
+    const [lineas, deFabrica, consumos] = recIds.length
       ? await Promise.all([
           db.select().from(recepcionFabricaLineas).where(inArray(recepcionFabricaLineas.recepcionId, recIds)),
           db.select().from(recepcionFabricaMaterias).where(inArray(recepcionFabricaMaterias.recepcionId, recIds)),
+          db
+            .select()
+            .from(movimientosMateriaPrima)
+            .where(inArray(movimientosMateriaPrima.recepcionId, recIds))
+            .orderBy(desc(movimientosMateriaPrima.fecha)),
         ])
-      : [[], []];
+      : [[], [], []];
+    // El detalle de cada fabricación necesita todos sus consumos, también los
+    // que ya no caben en los últimos 1000 movimientos.
+    const movIds = new Set(movs.map((m) => m.id));
+    const movimientos = [...movs, ...consumos.filter((m) => !movIds.has(m.id))];
     return {
       materiasPrimas: mps.map(materiaPrimaFromRow),
       lotes: lotes.map(loteFromRow),
@@ -176,7 +185,7 @@ export async function cargarFabricacion(): Promise<DatosFabricacion | { error: s
             monto: d.monto,
           })),
       })),
-      movimientos: movs.map((m) => ({
+      movimientos: movimientos.map((m) => ({
         id: m.id,
         materiaPrimaId: m.materiaPrimaId,
         loteId: m.loteId || undefined,

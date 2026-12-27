@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Formula, LoteMateriaPrima, MateriaPrima, Presentacion, RecepcionFabrica } from "@/types";
-import { calcularRecepcion, compararCategoria, consumirFifo, costoEstimadoPorUnidad, costoMezclaPorLitro, filasProductosTerminados, resumenCuentaQuimica, totalesConIva, validarFormula, validarPresentacion } from "./fabricacion";
+import { calcularRecepcion, compararCategoria, consumirFifo, costoEstimadoPorUnidad, costoMezclaPorLitro, filasProductosTerminados, resumenCuentaQuimica, totalesConIva, usoDeLoNuestro, validarFormula, validarPresentacion } from "./fabricacion";
 
 const mp = (id: string, precioFabrica?: number, unidad = "L"): MateriaPrima => ({
   id,
@@ -69,12 +69,13 @@ describe("calcularRecepcion", () => {
     expect(r.faltantes).toEqual([]);
   });
 
-  it("lo que pone la fábrica se costea con la ficha si tiene costo, aunque su precio de fábrica sea 0", () => {
-    const conFicha = materias.map((m) => (m.id === "alcohol" ? { ...m, precioFabrica: 0, precioCompra: 3000 } : m));
+  it("lo que pone la fábrica se paga a su precio, aunque la ficha tenga costo de compra", () => {
+    const conFicha = materias.map((m) => (m.id === "alcohol" ? { ...m, precioCompra: 3000, fleteTotal: 1000, fleteCantidad: 10 } : m));
     const r = calcularRecepcion([{ presentacionId: "p120", unidades: 10 }], pres, formulas, conFicha, lotes, destinos);
     if ("error" in r) throw new Error(r.error);
-    // 0,4 L de alcohol que faltan × $3.000 de la ficha
-    expect(r.totalMateriasFabrica).toBe(1200);
+    // 0,4 L de alcohol que faltan × $2.500 de la fábrica; el total cuadra con el detalle
+    expect(r.totalMateriasFabrica).toBe(1000);
+    expect(r.deFabrica.reduce((s, d) => s + d.monto, 0)).toBe(1000);
   });
 
   it("bloquea lo que la fábrica no pone, sumando todas las líneas", () => {
@@ -98,6 +99,21 @@ describe("calcularRecepcion", () => {
     expect(calcularRecepcion([{ presentacionId: "p120", unidades: 1.5 }], pres, formulas, materias, lotes, destinos)).toHaveProperty("error");
     expect(calcularRecepcion([{ presentacionId: "p20l", unidades: 0 }], pres, formulas, materias, lotes, destinos)).toHaveProperty("error");
     expect(calcularRecepcion([{ presentacionId: "p20l", unidades: 0.5 }], pres, formulas, materias, [lote("f", "fragancia", 5, 1)], destinos)).not.toHaveProperty("error");
+  });
+});
+
+describe("usoDeLoNuestro", () => {
+  it("junta los lotes de una misma materia prima y cuadra con el total de lo nuestro", () => {
+    const lotes = [lote("fragA", "fragancia", 0.05, 20000), lote("fragB", "fragancia", 1, 30000), lote("alc", "alcohol", 0.5, 2000), lote("fra", "frasco", 50, 170)];
+    const r = calcularRecepcion([{ presentacionId: "p120", unidades: 10 }], pres, formulas, materias, lotes, destinos);
+    if ("error" in r) throw new Error(r.error);
+    const usos = usoDeLoNuestro(r.consumos);
+    expect(usos).toEqual([
+      { materiaPrimaId: "fragancia", cantidad: 0.1, monto: 2500 },
+      { materiaPrimaId: "alcohol", cantidad: 0.5, monto: 1000 },
+      { materiaPrimaId: "frasco", cantidad: 10, monto: 1700 },
+    ]);
+    expect(usos.reduce((s, u) => s + u.monto, 0)).toBe(r.totalPropias);
   });
 });
 

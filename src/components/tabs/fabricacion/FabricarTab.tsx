@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
+import DesgloseCosto from "./DesgloseCosto";
 import SelectFab from "./SelectFab";
 import { fmtCantidad, fmtFormato, parseDecimal, type FabricacionTabProps } from "./shared";
 
@@ -61,7 +62,6 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
       )
     : null;
   const valido = calc && !("error" in calc) && calc.faltantes.length === 0;
-  const totales = calc && !("error" in calc) ? totalesConIva(calc.totalMaquila, calc.totalMateriasFabrica) : null;
 
   const setFila = (i: number, cambio: Partial<FilaFabricacion>) => setFilas(filas.map((f, j) => (j === i ? { ...f, ...cambio } : f)));
 
@@ -160,41 +160,34 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
 
         {calc && "error" in calc && <p className="mt-3 text-sm text-destructive">{calc.error}</p>}
         {calc && !("error" in calc) && (
-          <div className="mt-4 grid gap-4 text-sm lg:grid-cols-2">
-            <div>
-              <div className="mb-1 font-medium">Materias primas</div>
-              <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-muted-foreground">
-                <span />
-                <span>De lo nuestro</span>
-                <span>Pone la química</span>
-              </div>
-              {calc.usos.map((u) => {
-                const mp = mpPorId.get(u.materiaPrimaId)!;
-                const falta = calc.faltantes.find((f) => f.materiaPrimaId === u.materiaPrimaId);
-                return (
-                  <div key={u.materiaPrimaId} className={`grid grid-cols-[1fr_auto_auto] gap-x-4 ${falta ? "font-semibold text-destructive" : ""}`}>
-                    <span>{mp.nombre}</span>
-                    <span className="text-right">
-                      {fmtCantidad(u.propia)} {mp.unidad}
-                    </span>
-                    <span className="text-right">
-                      {falta ? `FALTAN ${fmtCantidad(falta.falta)} ${mp.unidad}` : u.fabrica ? `${fmtCantidad(u.fabrica)} ${mp.unidad}` : "-"}
-                    </span>
+          <div className="mt-4 grid gap-4 text-sm">
+            <DesgloseCosto
+              materias={datos.materiasPrimas}
+              consumos={[
+                ...calc.consumos,
+                // La mano de obra no sale de lotes: va aparte.
+                ...calc.usos.flatMap((u) => {
+                  const mp = mpPorId.get(u.materiaPrimaId);
+                  return mp?.tipo === "mano_obra" ? [{ materiaPrimaId: mp.id, cantidad: u.propia, costoUnitario: mp.costoManoObra ?? 0 }] : [];
+                }),
+              ]}
+              totalPropias={calc.totalPropias}
+              deFabrica={calc.deFabrica}
+              totalMateriasFabrica={calc.totalMateriasFabrica}
+              lineas={calc.lineas}
+              totalMaquila={calc.totalMaquila}
+            />
+            {calc.faltantes.length > 0 && (
+              <div className="font-semibold text-destructive">
+                {calc.faltantes.map((f) => (
+                  <div key={f.materiaPrimaId}>
+                    {f.nombre}: FALTAN {fmtCantidad(f.falta)} {f.unidad}
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
             <div>
-              {totales && totales.neto > 0 && (
-                <>
-                  <div className="mb-1 font-medium">Por pagar a la química</div>
-                  <FilaMonto label="Maquila" valor={calc.totalMaquila} />
-                  <FilaMonto label="Materias primas de la química" valor={calc.totalMateriasFabrica} />
-                  <FilaMonto label="IVA 19%" valor={totales.iva} />
-                  <FilaMonto label="Total" valor={totales.total} fuerte />
-                </>
-              )}
-              <div className="mb-1 mt-3 font-medium">Costo real por unidad</div>
+              <div className="mb-1 font-medium">Costo real por unidad</div>
               {calc.lineas.map((l, i) => (
                 <div key={i} className="flex justify-between">
                   <span>{l.nombre}</span>
@@ -249,20 +242,27 @@ export default function FabricarTab({ datos, recargar }: FabricacionTabProps) {
                   {r.creadoPor ? ` — ${r.creadoPor}` : ""}
                   {r.notas ? ` — ${r.notas}` : ""}
                 </div>
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-muted-foreground">Ver detalle: nuestro stock y química</summary>
+                  <div className="mt-2">
+                    <DesgloseCosto
+                      materias={datos.materiasPrimas}
+                      consumos={datos.movimientos
+                        .filter((m) => m.recepcionId === r.id && m.tipo === "consumo")
+                        .map((m) => ({ materiaPrimaId: m.materiaPrimaId, cantidad: -m.cantidad, costoUnitario: m.costoUnitario }))}
+                      totalPropias={r.totalPropias}
+                      deFabrica={r.deFabrica}
+                      totalMateriasFabrica={r.totalMateriasFabrica}
+                      lineas={r.lineas}
+                      totalMaquila={r.totalMaquila}
+                    />
+                  </div>
+                </details>
               </div>
             ))}
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function FilaMonto({ label, valor, fuerte }: { label: string; valor: number; fuerte?: boolean }) {
-  return (
-    <div className={`flex justify-between ${fuerte ? "border-t border-border pt-1 font-semibold" : ""}`}>
-      <span>{label}</span>
-      <span>{fmtCLP(valor)}</span>
     </div>
   );
 }

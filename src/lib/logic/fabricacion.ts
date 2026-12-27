@@ -354,8 +354,8 @@ export function calcularRecepcion(
       if (pendiente > 0) {
         if (!fabricaLaPone(mp)) faltan.set(mpId, redondearCantidad((faltan.get(mpId) ?? 0) + pendiente));
         else {
-          // El costo no depende de quién la pone: si la ficha tiene costo (valor + flete), ese manda.
-          materiasFabrica += pendiente * (costoCompraConFlete(mp) ?? mp.precioFabrica!);
+          // Es lo que se le paga a la química: siempre su precio, aunque la ficha tenga costo de compra.
+          materiasFabrica += pendiente * mp.precioFabrica!;
           uso.fabrica = redondearCantidad(uso.fabrica + pendiente);
         }
       }
@@ -392,6 +392,26 @@ export function calcularRecepcion(
     totalMateriasFabrica: lineas.reduce((s, l) => s + l.materiasFabrica, 0),
     totalPropias: lineas.reduce((s, l) => s + l.propias, 0),
   };
+}
+
+/** Algo nuestro que se usó: un lote, un movimiento de consumo o mano de obra. */
+export interface ConsumoNuestro {
+  materiaPrimaId: string;
+  cantidad: number;
+  costoUnitario: number;
+}
+
+/** Junta por materia prima lo nuestro que se usó: cantidad y costo neto. */
+export function usoDeLoNuestro(consumos: ConsumoNuestro[]): { materiaPrimaId: string; cantidad: number; monto: number }[] {
+  const porId = new Map<string, { materiaPrimaId: string; cantidad: number; monto: number }>();
+  for (const c of consumos) {
+    if (!(c.cantidad > 0)) continue;
+    const acc = porId.get(c.materiaPrimaId) ?? { materiaPrimaId: c.materiaPrimaId, cantidad: 0, monto: 0 };
+    acc.cantidad = redondearCantidad(acc.cantidad + c.cantidad);
+    acc.monto += c.cantidad * c.costoUnitario;
+    porId.set(c.materiaPrimaId, acc);
+  }
+  return [...porId.values()].map((u) => ({ ...u, monto: Math.round(u.monto) }));
 }
 
 /** Una materia prima en la cuenta con la química: cuánto entregó y cuánto se le debe. */
