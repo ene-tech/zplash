@@ -29,8 +29,18 @@ workflows:
         script: |
           npm ci
           npx cap sync ios
+      # Acepta el plist en base64 (como dice el README) o pegado tal cual, y
+      # corta acá con un mensaje claro si lo que quedó no es un plist válido.
       - name: Config de Firebase
-        script: echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > app-movil/ios/App/App/GoogleService-Info.plist
+        script: |
+          DEST=app-movil/ios/App/App/GoogleService-Info.plist
+          if printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" | grep -q '<plist'; then
+            printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > "$DEST"
+          else
+            printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" | tr -d ' \r\n\t' | base64 --decode > "$DEST"
+          fi
+          plutil -lint "$DEST" || { echo "GOOGLE_SERVICE_INFO_PLIST no es un GoogleService-Info.plist valido: revisar la variable en Codemagic"; exit 1; }
+          grep -q 'cl.zplash.app' "$DEST" || { echo "El plist no es de la app cl.zplash.app"; exit 1; }
       - name: Pods
         working_directory: app-movil/ios/App
         script: pod install
